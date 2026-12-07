@@ -37,6 +37,8 @@ import { palette } from '../components/DesignSystem/tokens';
 const DeviceKeyCard = lazy(() => import('../components/wallet/DeviceKeyCard').catch(() => ({ default: () => null })));
 // Chain-enforced protections (12-word wallet only; flag + node gated inside the card).
 const ChainProtectionsCard = lazy(() => import('../components/wallet/ChainProtectionsCard').catch(() => ({ default: () => null })));
+// Post-quantum hybrid account upgrade (`pq_hybrid_sig_v1`; node-gated inside the card).
+const PostQuantumCard = lazy(() => import('../components/wallet/PostQuantumCard').catch(() => ({ default: () => null })));
 
 /** `0x7d29a4c1…6c5e0cb2`: the first 10 and last 8 characters. */
 export function maskAddress(address: string): string {
@@ -234,6 +236,11 @@ export default function OwnWalletAddress() {
             {FEATURES.chainProtections && ownsVault && (
               <Suspense fallback={null}>
                 <ChainProtectionsCard ownerAddress={ownerAddress} />
+              </Suspense>
+            )}
+            {ownsVault && (
+              <Suspense fallback={null}>
+                <PostQuantumCard ownerAddress={ownerAddress} />
               </Suspense>
             )}
             {FEATURES.myStations && <MyStationsCard ownerAddress={ownerAddress} />}
