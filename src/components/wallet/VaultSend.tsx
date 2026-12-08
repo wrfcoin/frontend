@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
@@ -8,6 +8,11 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { previewVaultTransfer, submitVaultTransfer, type TransferPreview } from '../../services/walletCrypto/vaultTransfer';
+import {
+  fetchTaggedKeyStatus,
+  suiteFromTaggedKeyStatus,
+  type TaggedKeyStatus,
+} from '../../services/walletCrypto/pqWalletClient';
 import { wrfToBaseUnits } from '../../services/walletCrypto/transferPayload';
 import { recipientStatus, LEGACY_RECIPIENT_MESSAGE, UNKNOWN_RECIPIENT_MESSAGE } from '../../services/walletCrypto/recipientStatus';
 import {
@@ -107,7 +112,17 @@ export default function VaultSend({ address, availableUnits }: { address: string
   const [hash, setHash] = useState('');
   // Whether this browser's device key (a session key with limits) can sign the reviewed send by itself.
   const [device, setDevice] = useState<DeviceSendDecision | null>(null);
+  const [taggedKey, setTaggedKey] = useState<TaggedKeyStatus | null>(null);
   const password = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!open || !address) return;
+    let active = true;
+    fetchTaggedKeyStatus(address)
+      .then((s) => { if (active) setTaggedKey(s); })
+      .catch(() => { if (active) setTaggedKey(null); });
+    return () => { active = false; };
+  }, [open, address]);
+  const hybridPqSuite = suiteFromTaggedKeyStatus(taggedKey);
   const inFlight = useRef(false);
   const knownLegacy = recipientStatus(recipient) === 'known-legacy-receive-only';
   // App-level allowlist (device-only, opt-in): refuses recipients outside the address book before any preview.
@@ -165,13 +180,15 @@ export default function VaultSend({ address, availableUnits }: { address: string
     const refusal = guard.refusal(preview.to, Date.now()) ?? chainCheck(preview.to);
     if (refusal) { if (password.current) password.current.value = ''; setPreview(null); setError(refusal); return; }
     // The device path signs without a password, so it also needs the stored address book loaded (fail closed).
-    // A YubiKey-protected account never uses it: every send needs the key.
-    if (device?.ok && guard.ready && !keyRequired) { await confirmWithDevice(); return; }
+    // A YubiKey-protected or PQ-upgraded account never uses classical device-key auto-sign.
+    if (device?.ok && guard.ready && !keyRequired && hybridPqSuite === null) { await confirmWithDevice(); return; }
     if (!password.current?.value) return;
     inFlight.current = true; setBusy(true); setError('');
-    const pending = keyRequired
-      ? submitVaultTransfer(preview, password.current.value, securityKeySpendCoSigner(keys))
-      : submitVaultTransfer(preview, password.current.value);
+    const pending = hybridPqSuite !== null
+      ? submitVaultTransfer(preview, password.current.value, undefined, { hybridPqSuite })
+      : keyRequired
+        ? submitVaultTransfer(preview, password.current.value, securityKeySpendCoSigner(keys))
+        : submitVaultTransfer(preview, password.current.value);
     password.current.value = '';
     try { setHash((await pending).txHash); setPreview(null); }
     catch (e) {
@@ -185,7 +202,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
     setOpen(false); setPreview(null);
   };
   const openSend = () => { setOpen(true); setHash(''); setError(''); setDevice(null); };
-  const deviceSigns = device?.ok === true && guard.ready && !keyRequired;
+  const deviceSigns = device?.ok === true && guard.ready && !keyRequired && hybridPqSuite === null;
   const fallbackNote = deviceFallbackMessage(device);
 
   const stage: 'form' | 'review' | 'submitted' = hash ? 'submitted' : preview ? 'review' : 'form';

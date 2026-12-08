@@ -1,5 +1,11 @@
 import { WRFCOIN_CHAIN_ID } from '../../config/network';
 import { deriveAccount } from './firstPartyKeys';
+import {
+  buildHybridSignedTransfer,
+  deriveHybridAccountFromMnemonic,
+  type HybridPqAccount,
+  type HybridPqSuite,
+} from './pqHybrid';
 import { buildSignedTransfer, transparentTransferMessage, wrfToBaseUnits } from './transferPayload';
 import { readVault, unlockVault } from '../walletVault';
 import { ApiClient } from '../apiClient/client';
@@ -57,6 +63,11 @@ export async function previewVaultTransfer(fromInput: string, to: string, amount
   return p;
 }
 
+export interface VaultTransferOptions {
+  /** When set, signs the transfer with hybrid Ed25519 + ML-DSA-65/87 (`tagged_key_auth`). */
+  hybridPqSuite?: HybridPqSuite;
+}
+
 /** Only typed transfers reach this signer. No account/key/words escape. */
 export async function signVaultTransfer(p: TransferPreview, password: string) {
   validatePreview(p);
@@ -82,13 +93,45 @@ export async function signVaultTransfer(p: TransferPreview, password: string) {
   }
 }
 
+/** Signs a typed transfer with hybrid Ed25519 + ML-DSA-65/87 (`tagged_key_auth`, Stage 2D). */
+export async function signHybridVaultTransfer(
+  p: TransferPreview,
+  password: string,
+  suite: HybridPqSuite,
+) {
+  validatePreview(p);
+  if (readVault()?.address.toLowerCase() !== p.from) throw new Error('Wallet changed; review again');
+  let words: Awaited<ReturnType<typeof unlockVault>> | null = null;
+  let pqAccount: HybridPqAccount | null = null;
+  try {
+    words = await unlockVault(password);
+    pqAccount = deriveHybridAccountFromMnemonic(words.mnemonic, '', suite);
+    words.mnemonic = '';
+    if (words.address.toLowerCase() !== p.from) throw new Error('Wallet changed');
+    return buildHybridSignedTransfer(
+      { ...p, amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce) },
+      pqAccount,
+    );
+  } catch {
+    throw new Error('Unable to sign. Check your password and wallet, then review again.');
+  } finally {
+    if (words) words.mnemonic = '';
+    pqAccount?.destroy();
+  }
+}
+
 /**
  * Co-signs one transfer with a registered security key (`security_key_spend`): given the sender and the
  * exact ed25519 transfer preimage, returns core4's `security_key_auth` assertion.
  */
 export type SpendCoSigner = (from: string, debitMessage: Uint8Array) => Promise<unknown>;
 
-export async function submitVaultTransfer(input: TransferPreview, password: string, coSign?: SpendCoSigner) {
+export async function submitVaultTransfer(
+  input: TransferPreview,
+  password: string,
+  coSign?: SpendCoSigner,
+  options?: VaultTransferOptions,
+) {
   if (!FEATURES.walletSend) throw new Error('WALLET_SEND_UNAVAILABLE');
   // Snapshot so later mutation of the caller's object (async edits) cannot change what is signed.
   const p: TransferPreview = Object.freeze({ ...input });
@@ -96,13 +139,18 @@ export async function submitVaultTransfer(input: TransferPreview, password: stri
   // Sign first (PBKDF2 unlock is slow), then recheck the nonce immediately before submit:
   // a nonce that moved during the KDF discards the signed body and needs a fresh review.
   // `p` is frozen and is the exact object the user confirmed; the body is built only from it.
-  const body = await signVaultTransfer(p, password);
+  const body =
+    options?.hybridPqSuite !== undefined
+      ? await signHybridVaultTransfer(p, password, options.hybridPqSuite)
+      : await signVaultTransfer(p, password);
   password = '';
   if (await getNonce(p.from) !== p.nonce) throw new Error('Nonce changed. Review the transfer again.');
-  // A protected account also needs the security key's touch over the same preimage the phrase key signed.
-  const securityKeyAuth = coSign
-    ? await coSign(p.from, transparentTransferMessage({ ...p, amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce) }))
-    : undefined;
+  // A protected classical account also needs the security key's touch over the same preimage.
+  // Hybrid PQ spends carry `tagged_key_auth` and never mix with `security_key_auth`.
+  const securityKeyAuth =
+    coSign && options?.hybridPqSuite === undefined
+      ? await coSign(p.from, transparentTransferMessage({ ...p, amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce) }))
+      : undefined;
   const response = await client.post<{ hash?: string; status?: string }>(
     '/wallet/send',
     securityKeyAuth ? { ...body, security_key_auth: securityKeyAuth } : body,
