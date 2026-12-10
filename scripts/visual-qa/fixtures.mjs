@@ -383,7 +383,34 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
       producer_settlement: { amount: '50000000', height: 44807 },
     },
   };
-  return { EXPLORE_TX, EXPLORE_TX_ANSWER, EXPLORE_BLOCK_ANSWER, NETWORK_NODES, NETWORK_STATUS, PEER, jwtFor, challengeFor, BLOCKS, STATIONS, ZONES, LEADERBOARD, PROPOSALS, TREASURY, CURRENT, hourly, daily, wallet, OBSERVATIONS, SUBMISSIONS, PROFILE, FORECASTERS, FORECASTERS_EMPTY, FORECASTER, COMPETITIONS, COMPETITION, BOND_GRANTS, PROOF_COMMIT, PROOF_CARD, WOLFRAM_ANSWER, CALIBRATION, FORECAST_CHECK, FORECAST_CHECK_EMPTY, MY_FORECASTS, CHALLENGE_CODE, CHALLENGE: challengeFor_, TEAM_CHALLENGE, DUEL_ID, DUELS, DUEL_DECIDED, downloadsManifest: readFixture('downloads-manifest.json') };
+  // Daily high bucket forecasts (epic 14) in the shape bucket-forecast-routes.ts serves. Days are UTC dates around now.
+  const dayOf = offset => new Date(Math.floor(now / 86_400_000) * 86_400_000 + offset * 86_400_000).toISOString().slice(0, 10);
+  const BUCKET_LABELS = ['below 50.0 °F', '50.0 to 51.8 °F', '51.8 to 53.6 °F', '53.6 to 55.4 °F', '55.4 to 57.2 °F', '57.2 to 59.0 °F', '59.0 to 60.8 °F', '60.8 °F or above']
+    .map((labelF, index) => ({ index, labelF, labelC: ['below 10 °C', '10 to 11 °C', '11 to 12 °C', '12 to 13 °C', '13 to 14 °C', '14 to 15 °C', '15 to 16 °C', '16 °C or above'][index] }));
+  const bucketQ = (stationAlias, offset, tab, over = {}) => ({
+    stationAlias, day: dayOf(offset), tab, status: 'open', closesAt: new Date(Math.floor(now / 86_400_000) * 86_400_000 + offset * 86_400_000 + 6 * 3_600_000).toISOString(),
+    entries: 4, variable: 'daily_high_temperature', displayUnit: 'F', buckets: BUCKET_LABELS, result: null, ...over,
+  });
+  const BUCKET_STATUS = { enabled: true, variable: 'daily_high_temperature', bucketWidthC: 1, bucketCount: 8, displayUnit: 'F', walletSchemes: ['ed25519', 'passkey'], closes: 'local_day_start', stations: ['st_7d29a4c1e0b8', 'st_41c0de9a7b22', 'st_9e0f1a2b3c4d'], note: 'Points only. Nothing is paid or staked.' };
+  const BUCKET_QUESTIONS = { note: 'Points only. Nothing is paid or staked.', questions: [
+    bucketQ('st_7d29a4c1e0b8', 1, 'tomorrow', { entries: 7 }),
+    bucketQ('st_41c0de9a7b22', 1, 'tomorrow', { entries: 3 }),
+    bucketQ('st_9e0f1a2b3c4d', 1, 'tomorrow', { entries: 0 }),
+    bucketQ('st_7d29a4c1e0b8', 0, 'today', { entries: 6 }),
+    bucketQ('st_41c0de9a7b22', 0, 'today', { status: 'settled', entries: 5, result: { highC: '12.48', highF: '54.5', bucket: 3 } }),
+  ] };
+  const BUCKET_LEADERS = (window) => ({ window, minForecasts: 3, note: 'Points only. Nothing is paid or staked.', leaders: window === 7 ? [
+    { rank: 1, profileKey: 'c_0123456789abcdef01234567', forecasts: 6, meanPoints: 934120 },
+    { rank: 2, profileKey: 'c_89abcdef0123456789abcdef', forecasts: 7, meanPoints: 902500 },
+    { rank: 3, profileKey: 'c_fedcba9876543210fedcba98', forecasts: 3, meanPoints: 861333 },
+    { rank: 4, profileKey: 'c_00112233445566778899aabb', forecasts: 4, meanPoints: 790000 },
+  ] : [] });
+  const BUCKET_MINE = { note: 'Points only. Nothing is paid or staked.', forecasts: [
+    { stationAlias: 'st_7d29a4c1e0b8', day: dayOf(1), probs: [0, 500, 1500, 3000, 3000, 1500, 500, 0], submittedAt: iso(3_600_000), closesAt: bucketQ('st_7d29a4c1e0b8', 1, 'tomorrow').closesAt, status: 'open', buckets: BUCKET_LABELS, result: null },
+    { stationAlias: 'st_41c0de9a7b22', day: dayOf(0), probs: [0, 0, 1000, 6000, 3000, 0, 0, 0], submittedAt: iso(26 * 3_600_000), closesAt: bucketQ('st_41c0de9a7b22', 0, 'today').closesAt, status: 'settled', buckets: BUCKET_LABELS, result: { highC: '12.48', highF: '54.5', bucket: 3, points: 962500, chanceOnOutcome: 6000 } },
+    { stationAlias: 'st_7d29a4c1e0b8', day: dayOf(-1), probs: [0, 0, 0, 2000, 6000, 2000, 0, 0], submittedAt: iso(50 * 3_600_000), closesAt: iso(40 * 3_600_000), status: 'settled', buckets: BUCKET_LABELS, result: { highC: '13.9', highF: '57.0', bucket: 4, points: 940000, chanceOnOutcome: 6000 } },
+  ] };
+  return { BUCKET_STATUS, BUCKET_QUESTIONS, BUCKET_LEADERS, BUCKET_MINE, EXPLORE_TX, EXPLORE_TX_ANSWER, EXPLORE_BLOCK_ANSWER, NETWORK_NODES, NETWORK_STATUS, PEER, jwtFor, challengeFor, BLOCKS, STATIONS, ZONES, LEADERBOARD, PROPOSALS, TREASURY, CURRENT, hourly, daily, wallet, OBSERVATIONS, SUBMISSIONS, PROFILE, FORECASTERS, FORECASTERS_EMPTY, FORECASTER, COMPETITIONS, COMPETITION, BOND_GRANTS, PROOF_COMMIT, PROOF_CARD, WOLFRAM_ANSWER, CALIBRATION, FORECAST_CHECK, FORECAST_CHECK_EMPTY, MY_FORECASTS, CHALLENGE_CODE, CHALLENGE: challengeFor_, TEAM_CHALLENGE, DUEL_ID, DUELS, DUEL_DECIDED, downloadsManifest: readFixture('downloads-manifest.json') };
 }
 
 /**
@@ -627,6 +654,10 @@ export async function installRoutes(page, fx, options = {}) {
       if (forecastCheckMode === 'off') return json(route, { error: 'Not found' }, 404);
       return json(route, forecastCheckMode === 'empty' ? fx.FORECAST_CHECK_EMPTY : fx.FORECAST_CHECK);
     }
+    if (p === '/api/bucket-forecasts/status') return json(route, fx.BUCKET_STATUS);
+    if (p === '/api/bucket-forecasts/questions') return json(route, fx.BUCKET_QUESTIONS);
+    if (p === '/api/bucket-forecasts/leaderboard') return json(route, fx.BUCKET_LEADERS(Number(url.searchParams.get('window')) === 30 ? 30 : 7));
+    if (p === '/api/bucket-forecasts/mine') return json(route, fx.BUCKET_MINE);
     if (websiteForecastMode === 'scored' && p === '/api/forecasts/status') return json(route, { enabled: true, leads: [1, 6, 12, 24], variables: ['temperature_c', 'pressure_hpa'], stations: ['st_7d29a4c1e0b8'] });
     if (websiteForecastMode === 'scored' && p === '/api/forecasts/mine') return json(route, fx.MY_FORECASTS);
     if ((m = /^\/api\/challenges\/code\/([A-Z0-9]{4}-[A-Z0-9]{4})$/.exec(p))) {

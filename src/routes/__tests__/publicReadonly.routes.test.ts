@@ -22,6 +22,7 @@ describe('Stage 1.5 public route policy', () => {
       '/forecast/new', '/forecast/new/x', '/forecast/studio',
       '/forecast-skill', '/forecast-skill/x',
       '/coverage', '/coverage/x',
+      '/forecast/daily-high', '/forecast/daily-high/x', '/forecast/daily',
       '/wallet', '/onboarding', '/nfts', '/miner', '/dashboard',
       '/earnings', '/weather/dashboard', '/connect-station', '/earn', '/connect-station/x', '/earn/x',
       '/leaderboard', '/leaderboard/contributors/x', '/leaderboard/nearby', '/leaderboard/profile/:address',
@@ -105,6 +106,7 @@ describe('Stage 1.5 station detail', () => {
       '/forecast/new',
       '/forecast-skill',
       '/coverage',
+      '/forecast/daily-high',
     ]);
   });
 
