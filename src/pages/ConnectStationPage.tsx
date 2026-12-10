@@ -647,13 +647,59 @@ export function FundStep({ address, onContinue }: FundStepProps) {
 }
 
 // ---------------------------------------------------------------------------
-// Step 3 — Station details + Ambient key verification
+// Step 3 — Station details + provider key verification (Ambient; Ecowitt behind a switch)
 // ---------------------------------------------------------------------------
+
+/** The brands a station can connect through from this page. */
+export type StationBrand = 'ambient' | 'ecowitt';
+
+/**
+ * Ecowitt on the connect page. Only the exact build value `true` shows the brand choice; the backend has its
+ * own switch (ECOWITT_INGESTION_ENABLED) and refuses Ecowitt keys while that is off.
+ */
+export function isEcowittBrandEnabled(): boolean {
+  return import.meta.env?.VITE_STATION_BRAND_ECOWITT === 'true';
+}
+
+interface BrandCopy {
+  label: string;
+  apiKeyLabel: string;
+  appKeyLabel: string;
+  whereKeys: string;
+  hardwareExample: string;
+}
+
+export const BRAND_COPY: Record<StationBrand, BrandCopy> = {
+  ambient: {
+    label: 'Ambient Weather',
+    apiKeyLabel: 'Ambient API Key',
+    appKeyLabel: 'Ambient Application Key',
+    whereKeys: 'from your Ambient account',
+    hardwareExample: 'e.g. Ambient WS-2902',
+  },
+  ecowitt: {
+    label: 'Ecowitt',
+    apiKeyLabel: 'Ecowitt API Key',
+    appKeyLabel: 'Ecowitt Application Key',
+    whereKeys: 'from ecowitt.net: User Center, then Private Center',
+    hardwareExample: 'e.g. Ecowitt GW1100 with WS69',
+  },
+};
+
+function brandOf(form: { provider?: StationBrand }): StationBrand {
+  return form.provider === 'ecowitt' ? 'ecowitt' : 'ambient';
+}
 
 export interface StationFormData {
   name: string;
   /** The owner explicitly chose this name, even if it matches the device name. */
   nameEdited?: boolean;
+  /**
+   * The values a detected device last wrote into name / latitude / longitude ('' where it wrote nothing). Kept
+   * in the form, not read from the current device list, so a value is still known as the device's after the list
+   * is emptied (a key edit, refused keys, a brand switch). Never sent anywhere.
+   */
+  deviceFill?: DeviceFill;
   latitude: string;
   longitude: string;
   location: string;
@@ -661,6 +707,8 @@ export interface StationFormData {
   appKey: string;
   hardware: string;
   mac?: string;
+  /** Absent means Ambient (the only brand before the Ecowitt switch). */
+  provider?: StationBrand;
 }
 
 interface StationStepProps {
@@ -680,23 +728,44 @@ interface StationStepProps {
 // Keep labels clear of values that verification or the browser may fill in.
 const stationFieldSlots = { inputLabel: { shrink: true, disableAnimation: true }, input: { notched: true } };
 
-/** Replaces device defaults, or clears them when the verified keys change. */
-function applyDevice(
-  prev: StationFormData,
-  next: DetectedDevice | null,
-  previous: DetectedDevice | null,
-): StationFormData {
-  const lat = (d: DetectedDevice | null) =>
-    d?.latitude != null ? toRegistrationCoordinate(Number(d.latitude)) : '';
-  const lon = (d: DetectedDevice | null) =>
-    d?.longitude != null ? toRegistrationCoordinate(Number(d.longitude)) : '';
-  const fromPrevious = (value: string, previousValue: string) => value === '' || value === previousValue;
+interface DeviceFill {
+  name: string;
+  latitude: string;
+  longitude: string;
+}
+
+const NO_FILL: DeviceFill = { name: '', latitude: '', longitude: '' };
+
+function fillOf(d: DetectedDevice | null): DeviceFill {
+  if (!d) return NO_FILL;
+  return {
+    name: d.name || '',
+    latitude: d.latitude != null ? toRegistrationCoordinate(Number(d.latitude)) : '',
+    longitude: d.longitude != null ? toRegistrationCoordinate(Number(d.longitude)) : '',
+  };
+}
+
+/**
+ * Puts `next`'s name / coordinates (and MAC) in the form, or with `null` takes the last device's out. A field is
+ * replaced only while it is blank or still holds what the last device wrote; a value the owner typed stays.
+ */
+function applyDevice(prev: StationFormData, next: DetectedDevice | null): StationFormData {
+  const was = prev.deviceFill ?? NO_FILL;
+  const fill = fillOf(next);
+  const takeName = !prev.nameEdited && (prev.name === '' || prev.name === was.name);
+  const takeLat = prev.latitude === '' || prev.latitude === was.latitude;
+  const takeLon = prev.longitude === '' || prev.longitude === was.longitude;
   return {
     ...prev,
-    name: !prev.nameEdited && fromPrevious(prev.name, previous?.name || '') ? next?.name || '' : prev.name,
-    latitude: fromPrevious(prev.latitude, lat(previous)) ? lat(next) : prev.latitude,
-    longitude: fromPrevious(prev.longitude, lon(previous)) ? lon(next) : prev.longitude,
+    name: takeName ? fill.name : prev.name,
+    latitude: takeLat ? fill.latitude : prev.latitude,
+    longitude: takeLon ? fill.longitude : prev.longitude,
     mac: next?.mac,
+    deviceFill: {
+      name: takeName ? fill.name : '',
+      latitude: takeLat ? fill.latitude : '',
+      longitude: takeLon ? fill.longitude : '',
+    },
   };
 }
 
@@ -717,8 +786,24 @@ export function StationStep({
   // Monotonic token for the latest verify request. Editing a key bumps this so
   // any in-flight verify response for stale credentials is ignored on return.
   const verifySeq = useRef(0);
+  const brand = brandOf(form);
+  const copy = BRAND_COPY[brand];
+  const ecowittOffered = isEcowittBrandEnabled();
 
-  const update = (key: Exclude<keyof StationFormData, 'nameEdited'>) => (
+  // A new brand starts over: its keys, its device list and its MAC are not the old brand's.
+  const pickBrand = (next: StationBrand) => {
+    if (next === brand) return;
+    verifySeq.current += 1;
+    setVerified(false);
+    setDevices([]);
+    setVerifying(false);
+    setError('');
+    // Name and coordinates the old device filled in go too (the new brand's device fills its own); a value the
+    // owner typed or took from "Use my device's location" stays.
+    setForm((prev) => ({ ...applyDevice(prev, null), provider: next, apiKey: '', appKey: '' }));
+  };
+
+  const update = (key: Exclude<keyof StationFormData, 'nameEdited' | 'deviceFill'>) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { value } = e.target;
@@ -731,9 +816,12 @@ export function StationStep({
       // The request in flight is now stale and its `finally` will not clear the spinner, so clear it
       // here; otherwise Verify Keys stays disabled with nothing running.
       setVerifying(false);
-      setForm((prev) => ({ ...applyDevice(prev, null, device), [key]: value }));
+      setForm((prev) => ({ ...applyDevice(prev, null), [key]: value }));
     } else if (key === 'name') {
       setForm((prev) => ({ ...prev, name: value, nameEdited: value !== '' }));
+    } else if (key === 'latitude' || key === 'longitude') {
+      // A typed coordinate is the owner's, even in the same 0.1 degree cell as the device's.
+      setForm((prev) => ({ ...prev, [key]: value, deviceFill: { ...(prev.deviceFill ?? NO_FILL), [key]: '' } }));
     } else {
       setForm((prev) => ({ ...prev, [key]: value }));
     }
@@ -741,7 +829,7 @@ export function StationStep({
 
   const pickDevice = (next: DetectedDevice) => {
     setError('');
-    setForm((prev) => applyDevice(prev, next, device));
+    setForm((prev) => applyDevice(prev, next));
   };
 
   const useMyLocation = useCallback(() => {
@@ -756,6 +844,8 @@ export function StationStep({
           ...prev,
           latitude: toRegistrationCoordinate(pos.coords.latitude),
           longitude: toRegistrationCoordinate(pos.coords.longitude),
+          // The owner's position now, not the device's, even if both round to the same cell.
+          deviceFill: { ...(prev.deviceFill ?? NO_FILL), latitude: '', longitude: '' },
         }));
         setLocating(false);
       },
@@ -772,7 +862,7 @@ export function StationStep({
     const submittedApiKey = form.apiKey.trim();
     const submittedAppKey = form.appKey.trim();
     if (!submittedApiKey || !submittedAppKey) {
-      setError('Enter both your Ambient API key and Application key.');
+      setError(`Enter both your ${copy.label} API key and Application key.`);
       return;
     }
     // Token for this request; if the user edits a key while we're in flight,
@@ -783,7 +873,7 @@ export function StationStep({
     setVerifying(true);
     try {
       const result = await stationRegistrationService.verifyStationKey({
-        provider: 'ambient',
+        provider: brand,
         apiKey: submittedApiKey,
         appKey: submittedAppKey,
       });
@@ -796,17 +886,19 @@ export function StationStep({
       if (!result.valid) {
         setVerified(false);
         setDevices([]);
-        setError(result.message || 'Those keys were not accepted. Double-check them in your Ambient account.');
+        // No device any more: its MAC, name and coordinates go with it.
+        setForm((prev) => applyDevice(prev, null));
+        setError(result.message || `Those keys were not accepted. Double-check them in your ${copy.label} account.`);
         return;
       }
       const found = Array.isArray(result.devices) ? result.devices : [];
       setDevices(found);
       setVerified(true);
       if (found.length === 1) {
-        setForm((prev) => applyDevice(prev, found[0], null));
+        setForm((prev) => applyDevice(prev, found[0]));
       } else {
         // Several devices (or none): nothing is picked for the owner. They choose below.
-        setForm((prev) => ({ ...prev, mac: undefined }));
+        setForm((prev) => applyDevice(prev, null));
       }
     } catch (err) {
       // Only surface errors for the still-current request.
@@ -822,7 +914,7 @@ export function StationStep({
         setVerifying(false);
       }
     }
-  }, [form.apiKey, form.appKey, setForm, setVerified, setDevices]);
+  }, [form.apiKey, form.appKey, brand, copy.label, setForm, setVerified, setDevices]);
 
   const latNum = Number(form.latitude);
   const lonNum = Number(form.longitude);
@@ -841,16 +933,41 @@ export function StationStep({
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Typography variant="h6" component="h2">Your weather station</Typography>
+      {ecowittOffered && (
+        <Box
+          component="fieldset"
+          sx={{ border: 1, borderColor: 'divider', borderRadius: 1, m: 0, p: 2, display: 'flex', flexWrap: 'wrap', gap: 2 }}
+          data-testid="station-brand-picker"
+        >
+          <Typography component="legend" variant="subtitle2" sx={{ px: 0.5 }}>
+            Which brand is your station?
+          </Typography>
+          {(['ambient', 'ecowitt'] as const).map((b) => (
+            <Box key={b} component="label" htmlFor={`station-brand-${b}`} sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 44, cursor: 'pointer' }}>
+              <input
+                type="radio"
+                id={`station-brand-${b}`}
+                name="station-brand"
+                value={b}
+                checked={brand === b}
+                onChange={() => pickBrand(b)}
+                aria-label={BRAND_COPY[b].label}
+              />
+              <Typography variant="body2" component="span">{BRAND_COPY[b].label}</Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
       <Typography variant="body2" color="text.secondary">
-        Provider: <strong>Ambient Weather</strong>. Enter your API and
-        Application keys (from your Ambient account) so we can verify and read
+        Provider: <strong>{copy.label}</strong>. Enter your API and
+        Application keys ({copy.whereKeys}) so we can verify and read
         your station.
       </Typography>
 
       {error && <WrfAlert severity="error">{error}</WrfAlert>}
 
       <WrfInput
-        label="Ambient API Key"
+        label={copy.apiKeyLabel}
         slotProps={stationFieldSlots}
         type="password"
         value={form.apiKey}
@@ -860,11 +977,11 @@ export function StationStep({
             void verifyKey();
           }
         }}
-        placeholder="Your Ambient API key"
+        placeholder={`Your ${copy.apiKeyLabel}`}
         fullWidth
       />
       <WrfInput
-        label="Ambient Application Key"
+        label={copy.appKeyLabel}
         slotProps={stationFieldSlots}
         type="password"
         value={form.appKey}
@@ -874,7 +991,7 @@ export function StationStep({
             void verifyKey();
           }
         }}
-        placeholder="Your Ambient Application key"
+        placeholder={`Your ${copy.appKeyLabel}`}
         fullWidth
       />
 
@@ -888,7 +1005,7 @@ export function StationStep({
           sx={{ border: 1, borderColor: 'divider', borderRadius: 1, m: 0, p: 2, display: 'flex', flexDirection: 'column', gap: 1 }}
         >
           <Typography component="legend" variant="subtitle2" sx={{ px: 0.5 }} data-testid="ambient-device-picker">
-            Your Ambient account has {devices.length} stations. Which one do you want to connect?
+            Your {copy.label} account has {devices.length} stations. Which one do you want to connect?
           </Typography>
           {devices.map((d, i) => {
             const id = `ambient-device-${i}`;
@@ -946,7 +1063,7 @@ export function StationStep({
       )}
 
       <WrfAlert severity="info">
-        Your Ambient keys are transmitted over HTTPS and stored{' '}
+        Your {copy.label} keys are transmitted over HTTPS and stored{' '}
         <strong>encrypted server-side</strong>. They are only used to read your
         station&apos;s observations.
       </WrfAlert>
@@ -999,7 +1116,7 @@ export function StationStep({
         slotProps={stationFieldSlots}
         value={form.hardware}
         onChange={update('hardware')}
-        placeholder="e.g. Ambient WS-2902"
+        placeholder={copy.hardwareExample}
         fullWidth
       />
 
@@ -1016,7 +1133,7 @@ export function StationStep({
       </WrfButton>
       {!verified && (
         <Typography variant="caption" color="text.secondary">
-          Verify your Ambient keys to continue.
+          Verify your {copy.label} keys to continue.
         </Typography>
       )}
       {verified && multiple && !device && (
@@ -1265,7 +1382,7 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
         latitude: coarsenCoordinate(Number(form.latitude)),
         longitude: coarsenCoordinate(Number(form.longitude)),
         location: form.location.trim() || undefined,
-        provider: 'ambient',
+        provider: brandOf(form),
         apiKey: form.apiKey.trim(),
         appKey: form.appKey.trim() || undefined,
         hardware: form.hardware.trim() || undefined,
@@ -1317,7 +1434,7 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
       {macTaken && (
         <WrfAlert severity="error" title="This station is already connected">
           The station {form.mac ? <strong>{form.mac}</strong> : null} is already registered on WRFCoin (a station
-          can be connected only once), so it was not registered again. If your Ambient account has another station, go
+          can be connected only once), so it was not registered again. If your {BRAND_COPY[brandOf(form)].label} account has another station, go
           back and pick it.
         </WrfAlert>
       )}
@@ -1346,7 +1463,7 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
             </>
           )}
           <Typography variant="body2" color="text.secondary">Provider</Typography>
-          <Typography variant="body2">Ambient Weather</Typography>
+          <Typography variant="body2">{BRAND_COPY[brandOf(form)].label}</Typography>
           {form.mac && (
             <>
               <Typography variant="body2" color="text.secondary">Device MAC</Typography>
@@ -1498,7 +1615,7 @@ export default function ConnectStationPage() {
         Connect Your Weather Station
       </Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 4, textAlign: 'center' }}>
-        Register your Ambient station. Observation and reward progress are
+        {isEcowittBrandEnabled() ? 'Register your Ambient Weather or Ecowitt station.' : 'Register your Ambient station.'} Observation and reward progress are
         reported separately when authoritative evidence is available.
       </Typography>
 
