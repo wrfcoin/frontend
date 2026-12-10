@@ -11,6 +11,7 @@ import {
 import { readForecastStatus, readMyForecasts, requestForecastDraft, submitForecast } from '../services/websiteForecastApi';
 import { useForecasterThemeVars, When } from './publicForecastersShared';
 import ForecastPracticeScore, { hasPracticePanel } from './ForecastPracticeScore';
+import ForecastDailyStreak from './ForecastDailyStreak';
 import { useSignedInWallet } from './friendChallengesShared';
 import { FEATURES } from '../config/features';
 import { UNLOCK_RETURN_STATE } from './unlockReturn';
@@ -336,6 +337,7 @@ export default function ForecastNewPage() {
               <strong>{done.status === 'committing' ? 'Sending to chain.' : 'Committed.'}</strong> Your forecast ({VARIABLES[done.variable].label.toLowerCase()} {fmtValue(done.value, done.variable)}, {done.leadHours} h ahead) {done.status === 'committing' ? 'is on its way to the chain; the server keeps checking.' : <>is in the chain's queue: commit <TxLink hash={done.commitTxHash} />.</>} The server reveals it in the next block, even if you close this tab. After <When value={new Date(done.validAt * 1000).toISOString()} withTime /> it is scored on <Link to="/forecast-check">Forecast check</Link>.
             </WrfAlert>
           ) : null}
+          <ForecastDailyStreak rows={mine.rows} />
           <MyForecasts rows={mine.rows} loading={mine.loading} error={mine.error} onRefresh={() => void loadMine()} />
         </>
       ) : null}

@@ -656,6 +656,10 @@ async function runViewport(browser, vp, tall, theme) {
           await page.evaluate(() => { const el = document.querySelector('.page-content'); const h = document.querySelector('.ps--scored')?.closest('article'); if (el && h) el.scrollTop += h.getBoundingClientRect().top - el.getBoundingClientRect().top - 12; });
           await page.waitForTimeout(400);
           await capture(page, errors, 'forecast-new-scored-list', '/forecast/new (my forecasts, practice scores)', suffix);
+          // The daily challenge card (streak and practice counts) sits just above My forecasts.
+          await page.evaluate(() => { const el = document.querySelector('.page-content'); const h = document.querySelector('[data-testid="forecast-daily-streak"]')?.closest('section'); if (el && h) el.scrollTop += h.getBoundingClientRect().top - el.getBoundingClientRect().top - 12; });
+          await page.waitForTimeout(400);
+          await capture(page, errors, 'forecast-new-scored-streak', '/forecast/new (daily challenge: streak and practice counts)', suffix);
           await page.unroute(() => true);
           await installRoutes(page, fx);
         }
