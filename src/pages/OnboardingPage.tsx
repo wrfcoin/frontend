@@ -102,6 +102,13 @@ export const PASSKEY_PRIMARY_POINTS = [
 ] as const;
 export const PASSKEY_PRIMARY_NOTE =
   'This browser keeps the link to your wallet address. In another browser, open it with "Use an existing passkey" on the passkey wallet page. There is no recovery yet if the passkey is lost: keep test-sized amounts on it.';
+/**
+ * Under the passkey create buttons: what a passkey wallet can't do yet, so a newcomer who wants to earn picks the
+ * 12-word wallet up front instead of finding out later. The chain can't register a passkey-owned station or take a
+ * passkey-signed forecast yet; remove this line when it can.
+ */
+export const PASSKEY_EARNING_NOTE =
+  'To connect a weather station that earns rewards, or to make a forecast, choose the 12-word wallet below: passkey wallets can\'t do those yet.';
 /** Shown when the visitor came from /forecast/new: forecasts need the 12-word wallet, so its section starts open. */
 export const FORECAST_NEEDS_PHRASE =
   'To make a forecast you need a wallet with 12 recovery words: passkey wallets can\'t sign a forecast yet. '
@@ -164,6 +171,9 @@ function PasskeyWalletPrimary() {
             {busy === 'security-key' ? 'Touch your security key…' : 'Use a security key (YubiKey)'}
           </WrfButton>
         </Box>
+        <Typography variant="body2" sx={{ mb: 1 }} data-testid="onboarding-passkey-earning-note">
+          {PASSKEY_EARNING_NOTE}
+        </Typography>
         <Typography variant="body2" color="text.secondary" data-testid="onboarding-passkey-note">
           {PASSKEY_PRIMARY_NOTE} The passkey page has its own Get test coins button.
         </Typography>
