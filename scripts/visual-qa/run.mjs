@@ -253,6 +253,9 @@ async function capture(page, errors, name, route, suffix, extra = {}) {
 async function runViewport(browser, vp, tall, theme) {
   const context = await browser.newContext({ viewport: { width: vp.width, height: tall ? vp.tall : vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch, deviceScaleFactor: vp.deviceScaleFactor || 1 });
   await context.addInitScript(([key, mode]) => { try { window.localStorage.setItem(key, mode); } catch { /* storage blocked: the app falls back to dark */ } }, [THEME_STORAGE_KEY, theme]);
+  if (only.includes('connect-station-review')) {
+    await context.route(url => url.origin !== origin, route => route.abort());
+  }
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e).slice(0, 200)));
@@ -639,7 +642,7 @@ async function runViewport(browser, vp, tall, theme) {
       } catch (e) { console.log('FAIL wallet-remove-locked', suffix, String(e).slice(0, 160)); report.push({ name: 'wallet-remove-locked', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
     const myStationsOn = process.env.VITE_ENABLE_MY_STATIONS === 'true';
-    if (want('wallet-unlocked') || want('wallet-backup-warning') || want('connect-station-unlocked') || (myStationsOn && want('wallet-my-stations')) || want('wallet-send-review') || want('wallet-address-book') || want('wallet-send-allowlist-refused') || want('challenges-signed-in') || want('forecast-new-scored')) {
+    if (want('wallet-unlocked') || want('wallet-backup-warning') || want('connect-station-unlocked') || want('connect-station-review') || (myStationsOn && want('wallet-my-stations')) || want('wallet-send-review') || want('wallet-address-book') || want('wallet-send-allowlist-refused') || want('challenges-signed-in') || want('forecast-new-scored')) {
       try {
         await createWallet(page, errors);
         if (want('forecast-new-scored')) {
@@ -714,6 +717,22 @@ async function runViewport(browser, vp, tall, theme) {
             await page.getByRole('button', { name: /Continue without test tokens|Skip for now/ }).click();
             await capture(page, errors, 'connect-station-form', '/connect-station (station details)', suffix);
           }
+        }
+        if (want('connect-station-review')) {
+          await goClientSide(page, '/connect-station');
+          await page.getByRole('button', { name: 'Use this wallet' }).click();
+          await page.getByRole('button', { name: /Continue without test tokens|Skip for now/ }).click();
+          await page.getByLabel('Ambient API Key', { exact: true }).fill('fixture-api');
+          await page.getByLabel('Ambient Application Key', { exact: true }).fill('fixture-app');
+          await page.getByRole('button', { name: 'Verify Keys' }).click();
+          const review = page.getByRole('button', { name: 'Review & Register' });
+          await page.getByLabel('Station name', { exact: true }).scrollIntoViewIfNeeded();
+          await review.scrollIntoViewIfNeeded();
+          await capture(page, errors, 'connect-station-prefilled', '/connect-station (verified station details)', suffix);
+          await review.click();
+          const confirm = page.getByRole('heading', { name: 'Confirm & register' });
+          await confirm.scrollIntoViewIfNeeded();
+          await capture(page, errors, 'connect-station-review', '/connect-station (confirmation)', suffix);
         }
         if (want('wallet-send-review')) {
           await goClientSide(page, '/wallet');
@@ -857,7 +876,7 @@ function writeIndex() {
   const browser = await chromium.launch({ executablePath: chromeExecutable(), headless: true });
   try {
     for (const vp of VIEWPORTS) {
-      if (viewportFilter.length && !viewportFilter.includes(vp.name)) continue;
+      if (viewportFilter.length ? !viewportFilter.includes(vp.name) : vp.optIn) continue;
       for (const theme of themes) {
         for (const tall of tallToo ? [false, true] : [false]) await runViewport(browser, vp, tall, theme);
       }

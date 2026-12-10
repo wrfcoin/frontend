@@ -209,6 +209,46 @@ describe('F2: editing a key while Verify Keys is running', () => {
   });
 });
 
+describe('replacing verified Ambient credentials', () => {
+  it.each([
+    { key: 'Ambient API Key', ownerName: '', devices: [A] },
+    { key: 'Ambient API Key', ownerName: A.name, devices: [A] },
+    { key: 'Ambient Application Key', ownerName: 'My own name', devices: [A, B] },
+  ])('refreshes device defaults after editing $key (owner name: $ownerName)', async ({ key, ownerName, devices }) => {
+    verifyStationKeyMock
+      .mockResolvedValueOnce({ valid: true, devices })
+      .mockResolvedValueOnce({ valid: true, devices: [B] });
+    let latest = EMPTY;
+    render(<Harness onForm={(f) => { latest = f; }} />);
+    const verify = () => act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Verify Keys' }));
+    });
+    await verify();
+
+    if (devices.length > 1) {
+      fireEvent.click(screen.getByLabelText(`Fake Garden (${A.mac})`));
+    }
+    expect(latest).toMatchObject({ name: A.name, latitude: '10.1', longitude: '-20.1', mac: A.mac });
+    if (ownerName) {
+      const name = screen.getByLabelText('Station name');
+      fireEvent.change(name, { target: { value: '' } });
+      fireEvent.change(name, { target: { value: ownerName } });
+    }
+
+    fireEvent.change(screen.getByLabelText(key), { target: { value: 'replacement-key' } });
+    expect(review()).toBeDisabled();
+    await verify();
+
+    expect(latest).toMatchObject({
+      name: ownerName || B.name,
+      latitude: '11.2',
+      longitude: '-21.2',
+      mac: B.mac,
+    });
+    expect(review()).toBeEnabled();
+  });
+});
+
 describe('F7: Confirm has a way back', () => {
   it('Back to edit details calls back without registering', () => {
     const onBack = jest.fn();

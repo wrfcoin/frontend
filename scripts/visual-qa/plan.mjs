@@ -66,6 +66,7 @@ export const SCENARIOS = [
   { name: 'wallet-backup-warning', route: '/wallet', note: 'unlocked phrase wallet: the Back up recovery phrase warning (nothing revealed)' },
   { name: 'onboarding-advanced', route: '/onboarding', note: 'passkey build: the Advanced 12-word section opened' },
   { name: 'connect-station-unlocked', route: '/connect-station', note: 'same signed-in session' },
+  { name: 'connect-station-review', route: '/connect-station', note: 'prefilled station details and the confirmation before registration' },
   { name: 'wallet-send-review', route: '/wallet', note: 'Send form filled and reviewed, not confirmed' },
   { name: 'wallet-address-book', route: '/wallet', note: 'Send → Address book: allowlist on, one contact allowed, one waiting 24 h (device-only)' },
   { name: 'wallet-send-allowlist-refused', route: '/wallet', note: 'Send to an address outside the address book while the allowlist is on' },
@@ -139,6 +140,7 @@ export const PARAM_ROUTE_EXAMPLES = {
 };
 
 export const VIEWPORTS = [
+  { name: 'desktop-1280', width: 1280, height: 900, tall: 2400, optIn: true },
   { name: 'desktop-1440', width: 1440, height: 900, tall: 2400 },
   { name: 'phone-390', width: 390, height: 844, tall: 3200, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
 ];
