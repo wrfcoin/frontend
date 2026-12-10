@@ -153,6 +153,11 @@ export const PUBLIC_READONLY_PATHS = new Set([
   //                    a checksum-pinned copy of the wrfcomp results file bundled with the build.
   // Exact entry.
   '/forecast-skill',
+  // Epic 17 (fill the gap): where a new station is paid more.
+  //   /coverage  reads GET /api/weather/coverage-zones (public edge matcher weather_coverage_zones), the backend's
+  //              proxy of core4 GET /network/scarcity: ~2 degree cell centres and station counts only.
+  // Exact entry.
+  '/coverage',
 ]);
 
 // Owner ruling 2026-10-02 FULL WEB JOIN PATH, frontend#437: admit the exact

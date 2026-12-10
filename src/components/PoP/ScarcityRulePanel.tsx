@@ -1,5 +1,6 @@
 import React from 'react';
 import { useScarcityRule, type ScarcityRuleView } from '../../hooks/useScarcityRule';
+import './ScarcityRulePanel.css';
 
 /** Minimum map span so a lone cell is not blown up to fill the frame. */
 const MIN_SPAN_LNG = 24;

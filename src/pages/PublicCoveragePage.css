@@ -1,0 +1,9 @@
+/* /coverage: the chain's data-scarcity map on the public forecaster page shell. Phone first. */
+.cov-card { margin-bottom: 16px; }
+.cov-card .scarcity-panel { color: var(--fc-text); }
+.cov-card .scarcity-panel h3 { margin: 0 0 8px; font-size: 1.125rem; }
+.cov-card .scarcity-map { max-width: 100%; }
+.cov-card .scarcity-table { max-width: 100%; font-size: 0.875rem; }
+.cov-h2 { margin: 0 0 8px; font-size: 1.125rem; font-weight: 600; color: var(--fc-text); }
+.cov-line { margin: 0; font-size: 0.9375rem; color: var(--fc-text); max-width: 68ch; }
+.cov-note { margin: 10px 0 0; font-size: 0.8125rem; color: var(--fc-text-muted); max-width: 68ch; }
