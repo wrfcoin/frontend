@@ -310,6 +310,21 @@ async function runViewport(browser, vp, tall, theme) {
         await installRoutes(page, fx);
       } catch (e) { console.log('FAIL downloads-unpublished', suffix, String(e).slice(0, 160)); report.push({ name: 'downloads-unpublished', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
+    if (want('downloads-signing-pending')) {
+      const name = 'downloads-signing-pending';
+      try {
+        // The shipped manifest publishes the Windows installer; the populated fixture has no Windows entry.
+        await page.unroute(() => true);
+        await installRoutes(page, fx, { manifest: 'shipped' });
+        await loadRoute(page, '/downloads', errors);
+        const line = page.getByTestId('windows-node-signing-pending');
+        await line.waitFor({ timeout: 10_000 });
+        await line.scrollIntoViewIfNeeded();
+        await capture(page, errors, name, '/downloads (code signing pending)', suffix);
+        await page.unroute(() => true);
+        await installRoutes(page, fx);
+      } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
+    }
     for (const [name, mode, route] of [['forecasters-empty', 'empty', '/forecasters'], ['forecaster-empty', 'empty', '/forecasters/c_0123456789abcdef01234567'], ['forecasters-unavailable', 'unavailable', '/forecasters']]) {
       if (!want(name)) continue;
       try {
