@@ -64,6 +64,7 @@ export const SCENARIOS = [
   { name: 'home-dismissed', route: '/', note: 'testnet banner dismissed; chip in the taskbar' },
   { name: 'menu-open', route: '/', note: 'the Start menu opened: every public menu entry' },
   { name: 'downloads-unpublished', route: '/downloads', note: 'the shipped manifest (nothing published)' },
+  { name: 'downloads-signing-pending', route: '/downloads', note: 'shipped manifest: Windows installer card scrolled to the unsigned note and the pending code-signing line' },
   { name: 'wallet-unlocked', route: '/wallet', note: 'after the real web-wallet setup and ed25519 login (stubbed challenge)' },
   { name: 'wallet-pq-upgrade-station', route: '/wallet', note: 'signed in, owns a phone station: post-quantum upgrade card with the station notice and extra confirmation' },
   { name: 'wallet-pq-upgrade', route: '/wallet', note: 'signed in, no station: post-quantum upgrade card with the general station notice ("could not check" with VITE_ENABLE_MY_STATIONS off)' },

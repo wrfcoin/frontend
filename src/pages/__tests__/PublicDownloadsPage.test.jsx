@@ -347,3 +347,18 @@ it('never shows a Windows hash or download from a published flag without a well-
   expect(within(screen.getByTestId('windows-node')).getByText('Release manifest unavailable')).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Download for Windows/ })).toBeNull();
 });
+
+it('says code signing is applied for and pending, never that it is provided', async () => {
+  mockManifest(SHIPPED);
+  mount();
+  await screen.findByTestId('manifest-json');
+  const pending = screen.getByTestId('windows-node-signing-pending');
+  expect(within(screen.getByTestId('windows-node')).getByTestId('windows-node-signing-pending')).toBe(pending);
+  expect(pending).toHaveTextContent('We have applied to SignPath Foundation for free code signing for open-source projects. The application is pending. Until it is accepted, the Windows installers stay unsigned: check each one against SHA256SUMS.');
+  expect(within(pending).getByRole('link', { name: 'SignPath Foundation' })).toHaveAttribute('href', LINKS.signPath);
+  expect(LINKS.signPath).toBe('https://signpath.org');
+  expect(within(pending).getByRole('link', { name: 'SignPath Foundation' })).toHaveAttribute('rel', 'noopener noreferrer');
+  const page = screen.getByTestId('public-downloads').textContent;
+  expect(page).not.toMatch(/Free code signing provided by/i);
+  expect(page).not.toMatch(/signed by SignPath|SignPath (has )?accepted|code signing provided/i);
+});
