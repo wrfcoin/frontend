@@ -10,6 +10,14 @@ const PAD_DEG = 4;
 const fmtMultiplier = (m: number) => `×${Number(m.toFixed(2))}`;
 const fmtInt = (n: number) => n.toLocaleString('en-US');
 
+/**
+ * The cell's multiplier by the rule if one more active station joins: the bonus holds only while the count stays
+ * strictly below the threshold, so a cell at threshold − 1 loses it when the next station is counted.
+ */
+export function withOneMore(rule: ScarcityRuleView['rule'], stationCount: number): number {
+  return stationCount + 1 < rule.minStationDensity ? rule.desertBonusMultiplier : rule.baselineMultiplier;
+}
+
 function frameFor(view: ScarcityRuleView) {
   const half = view.rule.cellSizeDegrees / 2;
   const lats = view.zones.map(z => z.lat);
@@ -104,6 +112,7 @@ export default function ScarcityRulePanel() {
   }
 
   const { rule, zones, observedAtHeight } = result;
+  const when = rule.active ? 'today' : 'once the bonus is active';
   return (
     <div className="scarcity-panel">
       <div className="section-header">
@@ -119,26 +128,31 @@ export default function ScarcityRulePanel() {
 
       {zones.length === 0 ? (
         <p data-testid="scarcity-empty">
-          No cell has an active registered station yet, so the next station in any cell would be paid{' '}
-          {fmtMultiplier(rule.desertBonusMultiplier)}.
+          No cell has an active registered station yet. While a cell has fewer than {rule.minStationDensity} active
+          registered stations, the rule above gives its stations {fmtMultiplier(rule.desertBonusMultiplier)}
+          {rule.active ? '' : ' once the bonus is active'}.
         </p>
       ) : (
         <>
           <ScarcityMap view={result} />
           <ul className="scarcity-legend" aria-label="Legend">
-            <li><span className="scarcity-swatch scarcity-cell-bonus" aria-hidden="true" /> {fmtMultiplier(rule.desertBonusMultiplier)} paid (fewer than {rule.minStationDensity} stations)</li>
-            <li><span className="scarcity-swatch scarcity-cell-base" aria-hidden="true" /> {fmtMultiplier(rule.baselineMultiplier)} paid</li>
+            <li><span className="scarcity-swatch scarcity-cell-bonus" aria-hidden="true" /> {fmtMultiplier(rule.desertBonusMultiplier)} {when} (fewer than {rule.minStationDensity} active registered stations)</li>
+            <li><span className="scarcity-swatch scarcity-cell-base" aria-hidden="true" /> {fmtMultiplier(rule.baselineMultiplier)} {when} ({rule.minStationDensity} or more)</li>
           </ul>
           <table className="scarcity-table">
             <thead>
-              <tr><th scope="col">Cell centre</th><th scope="col">Active stations</th><th scope="col">Paid</th></tr>
+              <tr>
+                <th scope="col">Cell centre</th><th scope="col">Active stations</th>
+                <th scope="col">{rule.active ? 'Today' : 'Once active'}</th><th scope="col">With one more station</th>
+              </tr>
             </thead>
             <tbody>
               {zones.map(z => (
-                <tr key={`${z.lat}_${z.lng}`}>
+                <tr key={`${z.lat}_${z.lng}`} data-testid={`scarcity-row-${z.lat}_${z.lng}`}>
                   <td>{z.lat}°, {z.lng}°</td>
                   <td>{z.stationCount}</td>
                   <td>{fmtMultiplier(z.rewardMultiplier)}</td>
+                  <td>{fmtMultiplier(withOneMore(rule, z.stationCount))}</td>
                 </tr>
               ))}
             </tbody>

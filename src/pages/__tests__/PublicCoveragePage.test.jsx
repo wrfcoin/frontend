@@ -16,6 +16,8 @@ const BODY = {
   zones: [
     { lat: 45, lng: -93, radius: 111, type: 'covered', rewardMultiplier: 1, stationCount: 4 },
     { lat: 45, lng: -91, radius: 111, type: 'sparse', rewardMultiplier: 1.5, stationCount: 1 },
+    { lat: 43, lng: -93, radius: 111, type: 'sparse', rewardMultiplier: 1.5, stationCount: 2 },
+    { lat: 47, lng: -95, radius: 111, type: 'covered', rewardMultiplier: 1, stationCount: 3 },
   ],
 };
 
@@ -33,7 +35,7 @@ const renderPage = () => render(<MemoryRouter><PublicCoveragePage /></MemoryRout
 
 it('shows the chain rule and the cells from the one public read, without cookies', async () => {
   renderPage();
-  expect(screen.getByRole('heading', { level: 1, name: 'Where a new station is paid more' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Where stations are scarce' })).toBeInTheDocument();
   expect(await screen.findByTestId('scarcity-map')).toBeInTheDocument();
   expect(screen.getByTestId('scarcity-rule')).toHaveTextContent('fewer than 3 active registered stations is paid ×1.5');
   expect(screen.getByTestId('scarcity-cell-45_-91')).toHaveAttribute('data-multiplier', '1.5');
@@ -49,7 +51,8 @@ it('never asks for the visitor\'s location and says so', async () => {
   expect(getCurrentPosition).not.toHaveBeenCalled();
   expect(screen.getByTestId('coverage-privacy')).toHaveTextContent('it does not ask where you are');
   // Only cell centres: no coordinate finer than the cell grid appears on the page.
-  expect(document.body.textContent).not.toMatch(/-?\d+\.\d{2,}°/);
+  // Checked per element: adjacent cells concatenate in body text ("×1.5" + "45°").
+  for (const el of document.body.querySelectorAll('p, td, li, text')) expect(el.textContent).not.toMatch(/-?\d+\.\d{2,}°/);
 });
 
 it('says the rule is unavailable on a failed read, and shows no map', async () => {
@@ -57,4 +60,45 @@ it('says the rule is unavailable on a failed read, and shows no map', async () =
   renderPage();
   expect(await screen.findByTestId('scarcity-unavailable')).toHaveTextContent('No rule is shown rather than a guessed one');
   expect(screen.queryByTestId('scarcity-map')).toBeNull();
+});
+
+const rowFor = (lat, lng) => screen.getByTestId(`scarcity-row-${lat}_${lng}`);
+
+it('names the multiplier as today\'s, never as a promised payout for a new station', async () => {
+  renderPage();
+  await screen.findByTestId('scarcity-map');
+  expect(document.body.textContent).not.toMatch(/paid more|would be paid|next station .* paid/i);
+  expect(screen.getByTestId('coverage-lede')).toHaveTextContent('today\'s multiplier for that cell');
+  expect(screen.getByTestId('coverage-lede')).toHaveTextContent('not a promise of payout');
+  const legend = screen.getByRole('list', { name: 'Legend' });
+  expect(legend).toHaveTextContent('×1.5 today (fewer than 3 active registered stations)');
+  expect(legend).toHaveTextContent('×1 today (3 or more)');
+});
+
+it('threshold edge: a cell one below the threshold loses the bonus with one more station', async () => {
+  renderPage();
+  await screen.findByTestId('scarcity-map');
+  // threshold 3: 1 station → 2 after one more, still below; 2 → 3, not below; 3 → 4.
+  expect(rowFor(45, -91)).toHaveTextContent(/1\s*×1\.5\s*×1\.5/);
+  expect(rowFor(43, -93)).toHaveTextContent(/2\s*×1\.5\s*×1$/);
+  expect(rowFor(47, -95)).toHaveTextContent(/3\s*×1\s*×1$/);
+  expect(screen.getByRole('columnheader', { name: 'With one more station' })).toBeInTheDocument();
+});
+
+it('inactive rule: says the multiplier applies once active, not today', async () => {
+  answer = { status: 200, body: { ...BODY, rule: { ...BODY.rule, active: false, activationHeight: 90000 } } };
+  renderPage();
+  await screen.findByTestId('scarcity-map');
+  const legend = screen.getByRole('list', { name: 'Legend' });
+  expect(legend).toHaveTextContent('×1.5 once the bonus is active');
+  expect(legend).not.toHaveTextContent('today');
+  expect(screen.getByRole('columnheader', { name: 'Once active' })).toBeInTheDocument();
+  expect(screen.getByTestId('scarcity-rule')).toHaveTextContent('not active until block 90,000');
+});
+
+it('no cells yet: no promise that the next station is paid', async () => {
+  answer = { status: 200, body: { ...BODY, zones: [] } };
+  renderPage();
+  expect(await screen.findByTestId('scarcity-empty')).toHaveTextContent('No cell has an active registered station yet');
+  expect(screen.getByTestId('scarcity-empty')).not.toHaveTextContent(/would be paid/);
 });

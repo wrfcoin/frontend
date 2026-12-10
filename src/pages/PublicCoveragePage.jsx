@@ -6,7 +6,8 @@ import './PublicForecastersPage.css';
 import './PublicCoveragePage.css';
 
 /**
- * Where a new station is paid more (/coverage; epic 17 "fill the gap").
+ * Where stations are scarce (/coverage; epic 17 "fill the gap"). Shows today's multiplier per cell, never a
+ * promised payout: a new station raises its own cell's count, so the table also shows the cell with one more.
  *
  * The map and the rule are the chain's own data-scarcity bonus (core4#28, ADR 2026-10-23-3563, answer A1), read
  * by ScarcityRulePanel from the public GET /api/weather/coverage-zones (the backend's proxy of core4
@@ -19,16 +20,17 @@ export default function PublicCoveragePage() {
     <div className="public-read-page fc-page cov-page" data-testid="public-coverage" style={themeVars}>
       <header className="fc-head">
         <div>
-          <h1>Where a new station is paid more</h1>
-          <p className="fc-lede">
-            The chain pays a bonus to stations in grid cells that have few stations, so coverage grows where it is
-            missing. The map below is read from the chain: each shaded cell has at least one active registered
-            station; an empty cell has none.
+          <h1>Where stations are scarce</h1>
+          <p className="fc-lede" data-testid="coverage-lede">
+            The chain gives a reward multiplier to stations in grid cells that have few stations, so coverage grows
+            where it is missing. The map below is read from the chain: each shaded cell has at least one active
+            registered station and shows today&apos;s multiplier for that cell; an empty cell has none. It is not a
+            promise of payout: it changes as stations join or leave, and a station you add counts toward its own cell.
           </p>
         </div>
       </header>
 
-      <WrfCard component="section" aria-label="Data scarcity bonus" className="fc-section cov-card">
+      <WrfCard component="section" aria-label="Data scarcity multiplier" className="fc-section cov-card">
         <ScarcityRulePanel />
       </WrfCard>
 
