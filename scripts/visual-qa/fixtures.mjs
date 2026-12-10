@@ -540,6 +540,13 @@ export async function installRoutes(page, fx, options = {}) {
     if ((m = /\/wallet\/(0x[0-9a-fA-F]{40})\/transactions$/.exec(p))) return json(route, fx.wallet(m[1].toLowerCase()).history);
     if ((m = /\/(0x[0-9a-fA-F]{40})\/nonce$/.exec(p))) return json(route, fx.wallet(m[1].toLowerCase()).nonce);
     if (/\/send$/.test(p) && req.method() === 'POST') return json(route, fx.wallet('0x0').send);
+    // Post-quantum upgrade card (pq_hybrid_sig_v1 active at the next height, account not upgraded yet).
+    if ((m = /^\/api\/wallet\/(0x[0-9a-fA-F]{40})\/tagged-key$/.exec(p))) return json(route, {
+      address: m[1].toLowerCase(), next_height: 62_200, feature_active_at_next_height: true, next_nonce: 1, generation: 0,
+      upgraded: false, suite_tag: null, suite_name: null, key_id: null, classical_disabled: false,
+    });
+    // pqNoStation: the signed-in wallet has no phone station (the backend's 404 NOT_REGISTERED).
+    if (p === '/api/weather/stations/mobile' && options.pqNoStation) return json(route, { error: { code: 'NOT_REGISTERED', message: 'No mobile station is registered for this wallet' } }, 404);
     if (p === '/api/weather/stations/mobile') return json(route, fx.wallet('0x0').mobileStation);
     if (p === '/api/weather/stations/verify-key' && req.method() === 'POST') {
       return json(route, { valid: true, devices: [
@@ -549,6 +556,7 @@ export async function installRoutes(page, fx, options = {}) {
     // "Your stations" (backend GET /stations/mine): synthetic aliases, no coordinates, as the backend answers.
     // Like the live edge (@station_mine): proxied only with an `Authorization: Bearer` header, else 404.
     if (p === '/api/weather/stations/mine' && !/^Bearer \S/.test(req.headers().authorization || '')) return json(route, { error: 'not found' }, 404);
+    if (p === '/api/weather/stations/mine' && options.pqNoStation) return json(route, { success: true, truncated: false, stations: [] });
     if (p === '/api/weather/stations/mine') return json(route, { success: true, truncated: false, stations: [
       { alias: 'st_0a1b2c3d4e5f', name: 'Back garden', status: 'live', lastReadingAt: new Date(Date.now() - 4 * 60_000).toISOString(), onChain: { state: 'earning' } },
       { alias: 'st_5f4e3d2c1b0a', name: 'Roof', status: 'registered', lastReadingAt: null, onChain: { state: 'waiting', waitingFor: 'batch' } },
