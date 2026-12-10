@@ -506,6 +506,11 @@ export async function installRoutes(page, fx, options = {}) {
     if ((m = /\/(0x[0-9a-fA-F]{40})\/nonce$/.exec(p))) return json(route, fx.wallet(m[1].toLowerCase()).nonce);
     if (/\/send$/.test(p) && req.method() === 'POST') return json(route, fx.wallet('0x0').send);
     if (p === '/api/weather/stations/mobile') return json(route, fx.wallet('0x0').mobileStation);
+    if (p === '/api/weather/stations/verify-key' && req.method() === 'POST') {
+      return json(route, { valid: true, devices: [
+        { name: 'Fixture Garden', mac: '00:00:5E:00:53:01', latitude: 10.1, longitude: -20.1 },
+      ] });
+    }
     // "Your stations" (backend GET /stations/mine): synthetic aliases, no coordinates, as the backend answers.
     // Like the live edge (@station_mine): proxied only with an `Authorization: Bearer` header, else 404.
     if (p === '/api/weather/stations/mine' && !/^Bearer \S/.test(req.headers().authorization || '')) return json(route, { error: 'not found' }, 404);

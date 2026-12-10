@@ -61,6 +61,7 @@ import { loadStoredPasskey } from '../services/walletCrypto/passkeySend';
 import { passkeyRecordAddress } from '../services/walletCrypto/passkey';
 import { readVault } from '../services/walletVault';
 import { UNLOCK_RETURN_STATE } from './unlockReturn';
+import { darkDisabledButton, lightDisabledButton } from '../theme';
 
 /**
  * The public build (W28, owner ruling 2026-10-02 #14): a station joins with the visitor's ONE wallet, the one
@@ -651,6 +652,8 @@ export function FundStep({ address, onContinue }: FundStepProps) {
 
 export interface StationFormData {
   name: string;
+  /** The owner explicitly chose this name, even if it matches the device name. */
+  nameEdited?: boolean;
   latitude: string;
   longitude: string;
   location: string;
@@ -674,10 +677,13 @@ interface StationStepProps {
   setDevices?: (devices: DetectedDevice[]) => void;
 }
 
-/** Fills name / coords from `next`, replacing values that were blank or came from the previous device. */
+// Keep labels clear of values that verification or the browser may fill in.
+const stationFieldSlots = { inputLabel: { shrink: true, disableAnimation: true }, input: { notched: true } };
+
+/** Replaces device defaults, or clears them when the verified keys change. */
 function applyDevice(
   prev: StationFormData,
-  next: DetectedDevice,
+  next: DetectedDevice | null,
   previous: DetectedDevice | null,
 ): StationFormData {
   const lat = (d: DetectedDevice | null) =>
@@ -687,10 +693,10 @@ function applyDevice(
   const fromPrevious = (value: string, previousValue: string) => value === '' || value === previousValue;
   return {
     ...prev,
-    name: fromPrevious(prev.name, previous?.name || '') ? next.name || '' : prev.name,
+    name: !prev.nameEdited && fromPrevious(prev.name, previous?.name || '') ? next?.name || '' : prev.name,
     latitude: fromPrevious(prev.latitude, lat(previous)) ? lat(next) : prev.latitude,
     longitude: fromPrevious(prev.longitude, lon(previous)) ? lon(next) : prev.longitude,
-    mac: next.mac,
+    mac: next?.mac,
   };
 }
 
@@ -712,11 +718,10 @@ export function StationStep({
   // any in-flight verify response for stale credentials is ignored on return.
   const verifySeq = useRef(0);
 
-  const update = (key: keyof StationFormData) => (
+  const update = (key: Exclude<keyof StationFormData, 'nameEdited'>) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { value } = e.target;
-    setForm((prev) => ({ ...prev, [key]: value }));
     // Any key change invalidates a prior verification and supersedes any
     // verify request currently in flight (its late response must be ignored).
     if (key === 'apiKey' || key === 'appKey') {
@@ -726,7 +731,11 @@ export function StationStep({
       // The request in flight is now stale and its `finally` will not clear the spinner, so clear it
       // here; otherwise Verify Keys stays disabled with nothing running.
       setVerifying(false);
-      setForm((prev) => ({ ...prev, mac: undefined }));
+      setForm((prev) => ({ ...applyDevice(prev, null, device), [key]: value }));
+    } else if (key === 'name') {
+      setForm((prev) => ({ ...prev, name: value, nameEdited: value !== '' }));
+    } else {
+      setForm((prev) => ({ ...prev, [key]: value }));
     }
   };
 
@@ -794,19 +803,7 @@ export function StationStep({
       setDevices(found);
       setVerified(true);
       if (found.length === 1) {
-        // One device: auto-fill name / coords / mac from it when blank (unchanged single-station flow).
-        const detected = found[0];
-        setForm((prev) => ({
-          ...prev,
-          name: prev.name || detected.name || '',
-          latitude:
-            prev.latitude ||
-            (detected.latitude != null ? toRegistrationCoordinate(Number(detected.latitude)) : ''),
-          longitude:
-            prev.longitude ||
-            (detected.longitude != null ? toRegistrationCoordinate(Number(detected.longitude)) : ''),
-          mac: detected.mac,
-        }));
+        setForm((prev) => applyDevice(prev, found[0], null));
       } else {
         // Several devices (or none): nothing is picked for the owner. They choose below.
         setForm((prev) => ({ ...prev, mac: undefined }));
@@ -854,6 +851,7 @@ export function StationStep({
 
       <WrfInput
         label="Ambient API Key"
+        slotProps={stationFieldSlots}
         type="password"
         value={form.apiKey}
         onChange={update('apiKey')}
@@ -867,6 +865,7 @@ export function StationStep({
       />
       <WrfInput
         label="Ambient Application Key"
+        slotProps={stationFieldSlots}
         type="password"
         value={form.appKey}
         onChange={update('appKey')}
@@ -954,6 +953,7 @@ export function StationStep({
 
       <WrfInput
         label="Station name"
+        slotProps={stationFieldSlots}
         value={form.name}
         onChange={update('name')}
         placeholder="e.g. Backyard Station"
@@ -964,6 +964,7 @@ export function StationStep({
       <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
         <WrfInput
           label="Latitude"
+          slotProps={stationFieldSlots}
           value={form.latitude}
           onChange={update('latitude')}
           placeholder="37.7749"
@@ -971,6 +972,7 @@ export function StationStep({
         />
         <WrfInput
           label="Longitude"
+          slotProps={stationFieldSlots}
           value={form.longitude}
           onChange={update('longitude')}
           placeholder="-122.4194"
@@ -986,6 +988,7 @@ export function StationStep({
 
       <WrfInput
         label="Location label (optional)"
+        slotProps={stationFieldSlots}
         value={form.location}
         onChange={update('location')}
         placeholder="e.g. San Francisco, CA"
@@ -993,13 +996,22 @@ export function StationStep({
       />
       <WrfInput
         label="Hardware model (optional)"
+        slotProps={stationFieldSlots}
         value={form.hardware}
         onChange={update('hardware')}
         placeholder="e.g. Ambient WS-2902"
         fullWidth
       />
 
-      <WrfButton variant="primary" onClick={onContinue} disabled={!canContinue}>
+      <WrfButton
+        variant="primary"
+        onClick={onContinue}
+        disabled={!canContinue}
+        sx={(theme) => ({
+          transitionProperty: 'box-shadow',
+          '&.Mui-disabled': theme.palette.mode === 'light' ? lightDisabledButton : darkDisabledButton,
+        })}
+      >
         Review &amp; Register
       </WrfButton>
       {!verified && (
