@@ -16,8 +16,22 @@ const ATTRIBUTION = 'Free code signing provided by SignPath.io, certificate by S
 
 beforeEach(() => {
   global.fetch = jest.fn(async () => new Response('{}', { status: 503 }));
+  globalThis.__VITE_ENV__ = { VITE_SHOW_CODE_SIGNING_POLICY: 'true' };
 });
-afterEach(() => { cleanup(); jest.restoreAllMocks(); delete global.fetch; });
+afterEach(() => { cleanup(); jest.restoreAllMocks(); delete global.fetch; delete globalThis.__VITE_ENV__; });
+
+// Merged by accident before SignPath accepts, it must show nothing.
+it('with the flag off (the default), neither page shows the policy or the link', async () => {
+  for (const env of [undefined, { VITE_SHOW_CODE_SIGNING_POLICY: 'false' }, { VITE_SHOW_CODE_SIGNING_POLICY: '1' }]) {
+    if (env) globalThis.__VITE_ENV__ = env; else delete globalThis.__VITE_ENV__;
+    render(<MemoryRouter initialEntries={['/downloads']}><PublicDownloadsPage /></MemoryRouter>);
+    render(<MemoryRouter><PublicTestnetLandingPage /></MemoryRouter>);
+    expect(screen.queryByTestId('code-signing-policy')).toBeNull();
+    expect(screen.queryByTestId('landing-code-signing')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/SignPath|Code signing policy/);
+    cleanup();
+  }
+});
 
 it('the Downloads page carries the code signing policy with the exact SignPath attribution', async () => {
   render(<MemoryRouter initialEntries={['/downloads']}><PublicDownloadsPage /></MemoryRouter>);

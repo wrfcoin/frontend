@@ -8,8 +8,13 @@ import { WrfCard } from '../DesignSystem';
  * the team roles and members, and a privacy-policy link. The Downloads page renders it; the
  * home page links to it by name.
  *
- * Only true once SignPath Foundation has accepted the project: merge it then.
+ * Only true once SignPath Foundation has accepted the project, so it is behind a build flag:
+ * VITE_SHOW_CODE_SIGNING_POLICY, exact "true" only, default off. Off, neither page shows it.
  */
+export function isCodeSigningPolicyEnabled(value) {
+  return value === 'true';
+}
+
 export const CODE_SIGNING_POLICY_ID = 'code-signing-policy';
 export const CODE_SIGNING_POLICY_PATH = `/downloads#${CODE_SIGNING_POLICY_ID}`;
 
@@ -26,7 +31,7 @@ function Ext({ href, children }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 }
 
-export default function CodeSigningPolicy() {
+export default function CodeSigningPolicy({ enabled = isCodeSigningPolicyEnabled(import.meta.env?.VITE_SHOW_CODE_SIGNING_POLICY) }) {
   const ref = useRef(null);
   // The app scrolls inside .page-content, so a #code-signing-policy link needs a nudge. The cards
   // above grow when the release manifest arrives, so nudge again once the layout has settled.
@@ -37,6 +42,8 @@ export default function CodeSigningPolicy() {
     const timers = [400, 1200].map(ms => setTimeout(scroll, ms));
     return () => timers.forEach(clearTimeout);
   }, []);
+
+  if (!enabled) return null;
 
   return (
     <div ref={ref} id={CODE_SIGNING_POLICY_ID}>
