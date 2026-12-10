@@ -158,6 +158,11 @@ export const PUBLIC_READONLY_PATHS = new Set([
   //              proxy of core4 GET /network/scarcity: ~2 degree cell centres and station counts only.
   // Exact entry.
   '/coverage',
+  // Epic 14 daily high bucket forecasts (Tony 2026-12-10), points only.
+  //   /forecast/daily-high  reads GET /api/bucket-forecasts/{status,questions,leaderboard} (public) and, as the
+  //                         signed-in wallet, GET /mine and POST /forecast. Exact entry. The route itself exists
+  //                         only with VITE_ENABLE_BUCKET_FORECASTS=true.
+  '/forecast/daily-high',
 ]);
 
 // Owner ruling 2026-10-02 FULL WEB JOIN PATH, frontend#437: admit the exact

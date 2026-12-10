@@ -643,9 +643,21 @@ async function runViewport(browser, vp, tall, theme) {
     }
     const myStationsOn = process.env.VITE_ENABLE_MY_STATIONS === 'true';
     const ecowittOn = process.env.VITE_STATION_BRAND_ECOWITT === 'true';
-    if ((ecowittOn && want('connect-station-ecowitt')) || want('wallet-unlocked') || want('wallet-backup-warning') || want('connect-station-unlocked') || want('connect-station-review') || (myStationsOn && want('wallet-my-stations')) || want('wallet-send-review') || want('wallet-address-book') || want('wallet-send-allowlist-refused') || want('challenges-signed-in') || want('forecast-new-scored')) {
+    const bucketsOn = process.env.VITE_ENABLE_BUCKET_FORECASTS === 'true';
+    if ((ecowittOn && want('connect-station-ecowitt')) || want('wallet-unlocked') || want('wallet-backup-warning') || want('connect-station-unlocked') || want('connect-station-review') || (myStationsOn && want('wallet-my-stations')) || want('wallet-send-review') || want('wallet-address-book') || want('wallet-send-allowlist-refused') || want('challenges-signed-in') || want('forecast-new-scored') || (bucketsOn && (want('daily-high-signed-in') || want('daily-high-today')))) {
       try {
         await createWallet(page, errors);
+        if (bucketsOn && (want('daily-high-signed-in') || want('daily-high-today'))) {
+          await goClientSide(page, '/forecast/daily-high');
+          await page.getByTestId('dh-stats').first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+          if (want('daily-high-signed-in')) await capture(page, errors, 'daily-high-signed-in', '/forecast/daily-high (signed in)', suffix);
+          if (want('daily-high-today')) {
+            await page.getByRole('tab', { name: 'Today' }).click();
+            await page.getByTestId('dh-card-st_41c0de9a7b22').click();
+            await page.waitForTimeout(300);
+            await capture(page, errors, 'daily-high-today', '/forecast/daily-high (Today, settled)', suffix);
+          }
+        }
         if (want('forecast-new-scored')) {
           await page.unroute(() => true);
           await installRoutes(page, fx, { websiteForecast: 'scored' });

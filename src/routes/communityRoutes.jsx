@@ -26,6 +26,7 @@ const FriendChallengeBoardPage = lazy(() => import('../pages/FriendChallengeBoar
 const ForecastDuelsPage = lazy(() => import('../pages/ForecastDuelsPage'));
 const ForecastDuelPage = lazy(() => import('../pages/ForecastDuelPage'));
 const ForecastNewPage = lazy(() => import('../pages/ForecastNewPage'));
+const DailyHighPage = lazy(() => import('../pages/DailyHighPage'));
 
 // Community & Social
 const CommunityForums = lazy(() => import('../components/CommunityForums'));
@@ -100,6 +101,8 @@ export default function communityRoutes({ isFeatureEnabled = () => false } = {})
     <Route path="/duels/:id" element={<PageWrapper tabType="community"><ForecastDuelPage /></PageWrapper>} />
     {/* Make a forecast from the website (design 2026-11-05, epic 7): 12-word wallets only; the public route policy decides reachability */}
     <Route path="/forecast/new" element={<PageWrapper tabType="community"><ForecastNewPage /></PageWrapper>} />
+    {/* Daily high bucket forecasts (epic 14): flagged, VITE_ENABLE_BUCKET_FORECASTS; points only */}
+    {FEATURES.bucketForecasts && <Route path="/forecast/daily-high" element={<PageWrapper tabType="community"><DailyHighPage /></PageWrapper>} />}
 
     {/* Community */}
     {isFeatureEnabled('community') && <Route path="/community" element={<PageWrapper tabType="weather"><CommunityForums /></PageWrapper>} />}
