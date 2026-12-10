@@ -21,6 +21,7 @@ await jest.unstable_mockModule('../../../services/walletCrypto/pqWalletClient', 
 
 const {
   default: PostQuantumCard, PQ_STATION_NOTICE, PQ_STATION_OWNER_TITLE, PQ_STATION_OWNER_NOTICE, PQ_STATION_UNKNOWN_NOTICE,
+  PQ_STATION_CHECKING_NOTICE,
 } = await import('../PostQuantumCard');
 const { markStationBound } = await import('../../../services/stationBoundWallets');
 
@@ -89,8 +90,32 @@ describe('PostQuantumCard station notice', () => {
     expect(submit()).toBeDisabled();
   });
 
+  it('treats "my stations" switched off as unknown: stronger notice and the extra confirmation', async () => {
+    await mount({ hasPhoneStation: async () => false });
+    expect(screen.getByTestId('pq-station-unknown-notice')).toHaveTextContent(PQ_STATION_UNKNOWN_NOTICE);
+    expect(screen.queryByTestId('pq-station-notice')).toBeNull();
+    await openConfirm();
+    typePassword();
+    expect(submit()).toBeDisabled();
+    await act(async () => { fireEvent.click(screen.getByTestId('pq-station-ack')); });
+    expect(submit()).toBeEnabled();
+  });
+
+  it('while the station check is still loading, shows the stronger notice and needs the extra confirmation', async () => {
+    const never = () => new Promise<boolean>(() => {});
+    await mount({ hasPhoneStation: never, hasServerStation: never });
+    expect(screen.getByTestId('pq-station-checking-notice')).toHaveTextContent(PQ_STATION_CHECKING_NOTICE);
+    expect(screen.queryByTestId('pq-station-notice')).toBeNull();
+    await openConfirm();
+    typePassword();
+    expect(screen.getByTestId('pq-station-ack')).toBeInTheDocument();
+    expect(submit()).toBeDisabled();
+    await act(async () => { fireEvent.click(submit()); });
+    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
+  });
+
   it('uses neutral product wording only', () => {
-    for (const text of [PQ_STATION_NOTICE, PQ_STATION_OWNER_NOTICE, PQ_STATION_UNKNOWN_NOTICE]) {
+    for (const text of [PQ_STATION_NOTICE, PQ_STATION_OWNER_NOTICE, PQ_STATION_UNKNOWN_NOTICE, PQ_STATION_CHECKING_NOTICE]) {
       expect(text).toMatch(/later release/);
       expect(text).not.toMatch(/attack|vulnerab|exploit|steal|hijack|weakness|insecure|old key/i);
     }

@@ -28,13 +28,19 @@ export const PQ_STATION_NOTICE =
 export const PQ_STATION_OWNER_TITLE = 'You own a station — please wait';
 export const PQ_STATION_OWNER_NOTICE =
   'This account owns a weather station. Managing stations (transfer, relay key, recovery) with an upgraded account is coming in a later release, so we recommend waiting before you upgrade.';
-/** Shown when the station check could not finish: the same extra confirmation applies. */
+/** Shown while the station check runs. */
+export const PQ_STATION_CHECKING_NOTICE =
+  'Checking whether this account owns a weather station. Station owners, please wait: managing stations with an upgraded account is coming in a later release.';
+/** Shown when the station check could not finish or could not cover every station: the same extra confirmation applies. */
 export const PQ_STATION_UNKNOWN_NOTICE =
   'We could not check whether this account owns a weather station. If it does, please wait: managing stations with an upgraded account is coming in a later release.';
 export const PQ_STATION_CONFIRM_LABEL =
   'I understand that managing my station with an upgraded account is coming in a later release, and I still want to upgrade now.';
 
-/** 'none' only when every check answered "no station"; anything else asks for the extra confirmation. */
+/**
+ * 'none' only when every check ran and answered "no station" (this browser's record, the phone station and the
+ * "my stations" list); anything else, including a check that is switched off, asks for the extra confirmation.
+ */
 export type PqStationCheck = 'checking' | 'none' | 'owns' | 'unknown';
 
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -91,7 +97,7 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
       .then(found => {
         if (!live) return;
         if (found.some(Boolean)) setStationCheck('owns');
-        else setStationCheck(local.unreadable || !hasPhoneStation ? 'unknown' : 'none');
+        else setStationCheck(local.unreadable || !hasPhoneStation || !hasServerStation ? 'unknown' : 'none');
       })
       .catch(() => { if (live) setStationCheck('unknown'); });
     return () => { live = false; };
@@ -164,6 +170,8 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
               </WrfAlert>
             ) : stationCheck === 'unknown' ? (
               <WrfAlert severity="warning" data-testid="pq-station-unknown-notice">{PQ_STATION_UNKNOWN_NOTICE}</WrfAlert>
+            ) : stationCheck === 'checking' ? (
+              <WrfAlert severity="warning" data-testid="pq-station-checking-notice">{PQ_STATION_CHECKING_NOTICE}</WrfAlert>
             ) : (
               <WrfAlert severity="info" data-testid="pq-station-notice">{PQ_STATION_NOTICE}</WrfAlert>
             )}
