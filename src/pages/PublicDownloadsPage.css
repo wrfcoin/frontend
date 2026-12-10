@@ -243,6 +243,16 @@ body.light-mode .dl-hero { background: linear-gradient(135deg, #EFF6FF 0%, var(-
 .dl-verify-cmds dt { color: var(--dl-text-secondary); font-weight: 600; margin: 0 0 4px; }
 .dl-verify-cmds dd { margin: 0; }
 
+/* Code signing policy (SignPath Foundation terms) */
+.dl-signing { margin-top: 16px; }
+.dl-signing h2 { font-size: 1rem; }
+.dl-signing p { margin: 6px 0 12px; font-size: 0.9375rem; }
+.dl-signing a { color: var(--dl-primary-light); }
+.dl-signing-credit { color: var(--dl-text); font-weight: 600; }
+.dl-signing-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0 0 12px; }
+.dl-signing-roles dt { color: var(--dl-text-secondary); font-weight: 600; margin: 0 0 4px; font-size: 0.875rem; }
+.dl-signing-roles dd { margin: 0; font-size: 0.9375rem; }
+
 .dl-manifest {
   margin-top: 16px;
   border: 1px solid var(--dl-border);
@@ -270,7 +280,7 @@ body.light-mode .dl-hero { background: linear-gradient(135deg, #EFF6FF 0%, var(-
   .dl-cmd--nowrap code { font-size: 0.6875rem; }
   .dl-page { padding: 24px 16px 56px; }
   .dl-page h1 { font-size: 1.5rem; }
-  .dl-grid, .dl-verify-grid { grid-template-columns: 1fr; }
+  .dl-grid, .dl-verify-grid, .dl-signing-roles { grid-template-columns: 1fr; }
   .dl-hero { flex-direction: column; align-items: stretch; padding: 20px 16px; }
   .dl-hero-actions { flex-direction: column; }
   .dl-plat li { flex-wrap: wrap; }

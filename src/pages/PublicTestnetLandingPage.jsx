@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { usePublicTestnetStats } from '../hooks/usePublicTestnetStats';
 import { getPublicNavEntries, isPasskeyWalletEnabled, isStatusPageEnabled } from '../config/publicNavigation';
 import { isPublicReadonlyEnabled } from '../config/contractSurfacePolicy';
+import { CODE_SIGNING_POLICY_PATH, isCodeSigningPolicyEnabled } from '../components/downloads/CodeSigningPolicy';
 import './PublicTestnetLandingPage.css';
 
 /**
@@ -45,6 +46,8 @@ const PublicTestnetLandingPage = () => {
   const faucetPath = mainLinks.some(e => e.path === '/onboarding') ? '/onboarding' : null;
   // The one thing a visitor can do in a couple of minutes; only offered where the route is published.
   const forecastPath = mainLinks.some(e => e.path === '/forecast/new') ? '/forecast/new' : null;
+  // SignPath Foundation's code signing policy, only once the project is accepted (flag, default off).
+  const codeSigningPath = isCodeSigningPolicyEnabled(import.meta.env?.VITE_SHOW_CODE_SIGNING_POLICY) ? CODE_SIGNING_POLICY_PATH : null;
 
   return (
     <div className="public-testnet">
@@ -165,6 +168,8 @@ const PublicTestnetLandingPage = () => {
         {policyLinks.map(entry => (
           <Link key={entry.path} to={entry.path}>{entry.name}</Link>
         ))}
+        {/* Named "Code signing policy" on the home page, as SignPath Foundation's terms require. */}
+        {codeSigningPath && <Link to={codeSigningPath} data-testid="landing-code-signing">Code signing policy</Link>}
       </nav>
     </div>
   );

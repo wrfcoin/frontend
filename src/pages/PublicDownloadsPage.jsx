@@ -8,6 +8,7 @@ import {
   textMuted, textPrimary, textSecondary,
 } from '../components/DesignSystem/tokens';
 import ReleaseFacts, { CommandLine, CopyButton } from '../components/downloads/ReleaseFacts';
+import CodeSigningPolicy from '../components/downloads/CodeSigningPolicy';
 import { DOWNLOADS_MANIFEST_PATH, fileNameOf, formatBytes, loadDownloadsManifest } from '../services/downloadsManifest';
 import { WRFCOIN_CHAIN_ID } from '../config/network';
 import './PublicDownloadsPage.css';
@@ -486,6 +487,8 @@ export default function PublicDownloadsPage() {
           {manifestText ? <pre className="dl-mono" data-testid="manifest-json" tabIndex={0} aria-label="Release manifest">{manifestText}</pre> : null}
         </div>
       </WrfCard>
+
+      <CodeSigningPolicy />
     </div>
   );
 }
