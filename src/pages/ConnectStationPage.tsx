@@ -694,6 +694,12 @@ export interface StationFormData {
   name: string;
   /** The owner explicitly chose this name, even if it matches the device name. */
   nameEdited?: boolean;
+  /**
+   * The values a detected device last wrote into name / latitude / longitude ('' where it wrote nothing). Kept
+   * in the form, not read from the current device list, so a value is still known as the device's after the list
+   * is emptied (a key edit, refused keys, a brand switch). Never sent anywhere.
+   */
+  deviceFill?: DeviceFill;
   latitude: string;
   longitude: string;
   location: string;
@@ -722,23 +728,44 @@ interface StationStepProps {
 // Keep labels clear of values that verification or the browser may fill in.
 const stationFieldSlots = { inputLabel: { shrink: true, disableAnimation: true }, input: { notched: true } };
 
-/** Replaces device defaults, or clears them when the verified keys change. */
-function applyDevice(
-  prev: StationFormData,
-  next: DetectedDevice | null,
-  previous: DetectedDevice | null,
-): StationFormData {
-  const lat = (d: DetectedDevice | null) =>
-    d?.latitude != null ? toRegistrationCoordinate(Number(d.latitude)) : '';
-  const lon = (d: DetectedDevice | null) =>
-    d?.longitude != null ? toRegistrationCoordinate(Number(d.longitude)) : '';
-  const fromPrevious = (value: string, previousValue: string) => value === '' || value === previousValue;
+interface DeviceFill {
+  name: string;
+  latitude: string;
+  longitude: string;
+}
+
+const NO_FILL: DeviceFill = { name: '', latitude: '', longitude: '' };
+
+function fillOf(d: DetectedDevice | null): DeviceFill {
+  if (!d) return NO_FILL;
+  return {
+    name: d.name || '',
+    latitude: d.latitude != null ? toRegistrationCoordinate(Number(d.latitude)) : '',
+    longitude: d.longitude != null ? toRegistrationCoordinate(Number(d.longitude)) : '',
+  };
+}
+
+/**
+ * Puts `next`'s name / coordinates (and MAC) in the form, or with `null` takes the last device's out. A field is
+ * replaced only while it is blank or still holds what the last device wrote; a value the owner typed stays.
+ */
+function applyDevice(prev: StationFormData, next: DetectedDevice | null): StationFormData {
+  const was = prev.deviceFill ?? NO_FILL;
+  const fill = fillOf(next);
+  const takeName = !prev.nameEdited && (prev.name === '' || prev.name === was.name);
+  const takeLat = prev.latitude === '' || prev.latitude === was.latitude;
+  const takeLon = prev.longitude === '' || prev.longitude === was.longitude;
   return {
     ...prev,
-    name: !prev.nameEdited && fromPrevious(prev.name, previous?.name || '') ? next?.name || '' : prev.name,
-    latitude: fromPrevious(prev.latitude, lat(previous)) ? lat(next) : prev.latitude,
-    longitude: fromPrevious(prev.longitude, lon(previous)) ? lon(next) : prev.longitude,
+    name: takeName ? fill.name : prev.name,
+    latitude: takeLat ? fill.latitude : prev.latitude,
+    longitude: takeLon ? fill.longitude : prev.longitude,
     mac: next?.mac,
+    deviceFill: {
+      name: takeName ? fill.name : '',
+      latitude: takeLat ? fill.latitude : '',
+      longitude: takeLon ? fill.longitude : '',
+    },
   };
 }
 
@@ -773,22 +800,10 @@ export function StationStep({
     setError('');
     // Name and coordinates the old device filled in go too (the new brand's device fills its own); a value the
     // owner typed or took from "Use my device's location" stays.
-    const fromDevice = (value: string, deviceValue: string) => (device && value === deviceValue ? '' : value);
-    const lat = device?.latitude != null ? toRegistrationCoordinate(Number(device.latitude)) : '';
-    const lon = device?.longitude != null ? toRegistrationCoordinate(Number(device.longitude)) : '';
-    setForm((prev) => ({
-      ...prev,
-      provider: next,
-      apiKey: '',
-      appKey: '',
-      mac: undefined,
-      name: fromDevice(prev.name, device?.name || ''),
-      latitude: fromDevice(prev.latitude, lat),
-      longitude: fromDevice(prev.longitude, lon),
-    }));
+    setForm((prev) => ({ ...applyDevice(prev, null), provider: next, apiKey: '', appKey: '' }));
   };
 
-  const update = (key: Exclude<keyof StationFormData, 'nameEdited'>) => (
+  const update = (key: Exclude<keyof StationFormData, 'nameEdited' | 'deviceFill'>) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { value } = e.target;
@@ -801,9 +816,12 @@ export function StationStep({
       // The request in flight is now stale and its `finally` will not clear the spinner, so clear it
       // here; otherwise Verify Keys stays disabled with nothing running.
       setVerifying(false);
-      setForm((prev) => ({ ...applyDevice(prev, null, device), [key]: value }));
+      setForm((prev) => ({ ...applyDevice(prev, null), [key]: value }));
     } else if (key === 'name') {
       setForm((prev) => ({ ...prev, name: value, nameEdited: value !== '' }));
+    } else if (key === 'latitude' || key === 'longitude') {
+      // A typed coordinate is the owner's, even in the same 0.1 degree cell as the device's.
+      setForm((prev) => ({ ...prev, [key]: value, deviceFill: { ...(prev.deviceFill ?? NO_FILL), [key]: '' } }));
     } else {
       setForm((prev) => ({ ...prev, [key]: value }));
     }
@@ -811,7 +829,7 @@ export function StationStep({
 
   const pickDevice = (next: DetectedDevice) => {
     setError('');
-    setForm((prev) => applyDevice(prev, next, device));
+    setForm((prev) => applyDevice(prev, next));
   };
 
   const useMyLocation = useCallback(() => {
@@ -826,6 +844,8 @@ export function StationStep({
           ...prev,
           latitude: toRegistrationCoordinate(pos.coords.latitude),
           longitude: toRegistrationCoordinate(pos.coords.longitude),
+          // The owner's position now, not the device's, even if both round to the same cell.
+          deviceFill: { ...(prev.deviceFill ?? NO_FILL), latitude: '', longitude: '' },
         }));
         setLocating(false);
       },
@@ -866,6 +886,8 @@ export function StationStep({
       if (!result.valid) {
         setVerified(false);
         setDevices([]);
+        // No device any more: its MAC, name and coordinates go with it.
+        setForm((prev) => applyDevice(prev, null));
         setError(result.message || `Those keys were not accepted. Double-check them in your ${copy.label} account.`);
         return;
       }
@@ -873,10 +895,10 @@ export function StationStep({
       setDevices(found);
       setVerified(true);
       if (found.length === 1) {
-        setForm((prev) => applyDevice(prev, found[0], null));
+        setForm((prev) => applyDevice(prev, found[0]));
       } else {
         // Several devices (or none): nothing is picked for the owner. They choose below.
-        setForm((prev) => ({ ...prev, mac: undefined }));
+        setForm((prev) => applyDevice(prev, null));
       }
     } catch (err) {
       // Only surface errors for the still-current request.

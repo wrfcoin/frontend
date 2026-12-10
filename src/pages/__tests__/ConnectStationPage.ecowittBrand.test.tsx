@@ -57,7 +57,6 @@ type Device = { name: string; mac?: string; latitude?: number | null; longitude?
 
 const EMPTY: Form = { name: '', latitude: '', longitude: '', location: '', apiKey: 'fake-api', appKey: 'fake-app', hardware: '' };
 const A: Device = { name: 'Fake Garden', mac: 'AA:AA:AA:AA:AA:01', latitude: 10.1, longitude: -20.1 };
-const B: Device = { name: 'Fake Roof', mac: 'BB:BB:BB:BB:BB:02', latitude: 11.2, longitude: -21.2 };
 
 /** Holds form, verified and devices like the page does, and can unmount the step (as going to Confirm does). */
 function Harness({ onForm, show = true }: { onForm: (f: Form) => void; show?: boolean }) {
@@ -175,6 +174,102 @@ describe('Ecowitt brand switch', () => {
     expect(latest.mac).toBe(C.mac);
     expect(latest.name).toBe('Fake Gateway');
     expect(latest.latitude).toBe('12.3');
+    expect(latest.longitude).toBe('-45.7');
+  });
+
+  // Review fix (2nd): which values a device filled in is tracked in the form, not read from the current device
+  // list, so paths that empty the list first still let a brand switch clear them.
+  const C = { name: 'Fake Gateway', mac: 'CC:CC:CC:CC:CC:03', latitude: 12.34, longitude: -45.67 };
+  async function switchToEcowittAndVerify() {
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText('Ecowitt'));
+    });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Ecowitt API Key'), { target: { value: 'eco-api' } });
+      fireEvent.change(screen.getByLabelText('Ecowitt Application Key'), { target: { value: 'eco-app' } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Verify Keys' }));
+    });
+  }
+
+  it('on: verify, edit a key, switch brand, verify: the new device fills its own name and coordinates', async () => {
+    setBrandSwitch('true');
+    verifyStationKeyMock.mockResolvedValueOnce({ valid: true, devices: [A] }).mockResolvedValueOnce({ valid: true, devices: [C] });
+    let latest = EMPTY;
+    render(<Harness onForm={(f) => { latest = f; }} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Verify Keys' }));
+    });
+    expect(latest.latitude).toBe('10.1');
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Ambient API Key'), { target: { value: 'fake-api-2' } });
+    });
+    await switchToEcowittAndVerify();
+    expect(latest.mac).toBe(C.mac);
+    expect(latest.name).toBe('Fake Gateway');
+    expect(latest.latitude).toBe('12.3');
+    expect(latest.longitude).toBe('-45.7');
+  });
+
+  it('on: verify, keys refused on a re-check, switch brand, verify: the new device fills its own name and coordinates', async () => {
+    setBrandSwitch('true');
+    verifyStationKeyMock
+      .mockResolvedValueOnce({ valid: true, devices: [A] })
+      .mockResolvedValueOnce({ valid: false, message: 'Keys revoked.' })
+      .mockResolvedValueOnce({ valid: true, devices: [C] });
+    let latest = EMPTY;
+    render(<Harness onForm={(f) => { latest = f; }} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Verify Keys' }));
+    });
+    expect(latest.name).toBe('Fake Garden');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Verify Keys' }));
+    });
+    expect(latest.mac).toBeUndefined();
+    await switchToEcowittAndVerify();
+    expect(latest.mac).toBe(C.mac);
+    expect(latest.name).toBe('Fake Gateway');
+    expect(latest.latitude).toBe('12.3');
+    expect(latest.longitude).toBe('-45.7');
+  });
+
+  it('on: coordinates the owner typed survive a key edit and a brand switch', async () => {
+    setBrandSwitch('true');
+    verifyStationKeyMock.mockResolvedValueOnce({ valid: true, devices: [A] }).mockResolvedValueOnce({ valid: true, devices: [C] });
+    let latest = EMPTY;
+    render(<Harness onForm={(f) => { latest = f; }} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Verify Keys' }));
+    });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '33.3' } });
+      fireEvent.change(screen.getByLabelText('Longitude'), { target: { value: '-44.4' } });
+    });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Ambient API Key'), { target: { value: 'fake-api-2' } });
+    });
+    await switchToEcowittAndVerify();
+    expect(latest.name).toBe('Fake Gateway');
+    expect(latest.latitude).toBe('33.3');
+    expect(latest.longitude).toBe('-44.4');
+  });
+
+  it('on: a coordinate the owner retyped to the device\'s own value is the owner\'s and survives a brand switch', async () => {
+    setBrandSwitch('true');
+    verifyStationKeyMock.mockResolvedValueOnce({ valid: true, devices: [A] }).mockResolvedValueOnce({ valid: true, devices: [C] });
+    let latest = EMPTY;
+    render(<Harness onForm={(f) => { latest = f; }} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Verify Keys' }));
+    });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '10.' } });
+      fireEvent.change(screen.getByLabelText('Latitude'), { target: { value: '10.1' } });
+    });
+    await switchToEcowittAndVerify();
+    expect(latest.latitude).toBe('10.1');
     expect(latest.longitude).toBe('-45.7');
   });
 
