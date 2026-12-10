@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-23T17:50:48Z",
+  "generated": "2026-12-09T23:26:33Z",
   "release": null,
   "artifacts": [
     {
@@ -8,7 +8,7 @@
       "repo": "wrfcoin/core4",
       "url": "https://github.com/wrfcoin/core4",
       "tag": null,
-      "commit": "f9faf7006ad99ac3f63396e20f0c4e16db303ed5",
+      "commit": "7322babf6c127f4bfa01a71c3f8e1609af63d7dd",
       "published": true
     },
     {
@@ -28,7 +28,7 @@
       "repo": "wrfcoin/core4",
       "url": "https://github.com/wrfcoin/core4",
       "tag": null,
-      "commit": "f9faf7006ad99ac3f63396e20f0c4e16db303ed5",
+      "commit": "7322babf6c127f4bfa01a71c3f8e1609af63d7dd",
       "published": true
     },
     {
@@ -44,11 +44,11 @@
       "id": "node-windows-x86_64",
       "kind": "file",
       "repo": "wrfcoin/core4",
-      "url": "https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-10/wrfcoin-node-0.10.0-gf9faf700-windows-x86_64-setup.exe",
-      "size": 13074557,
-      "sha256": "e96cf05ff87f238e414c7074568932f30c13206b1e394ea9bf1c12cbb24ef047",
-      "tag": "v888-windows-preview-10",
-      "commit": "f9faf7006ad99ac3f63396e20f0c4e16db303ed5",
+      "url": "https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-11/wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe",
+      "size": 13461279,
+      "sha256": "0910fc42c8b46751a90ef320e39ac6c19b89e7515c85bc122af547f37815c0ac",
+      "tag": "v888-windows-preview-11",
+      "commit": "7322babf6c127f4bfa01a71c3f8e1609af63d7dd",
       "signedBy": null,
       "published": true
     }

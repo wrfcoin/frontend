@@ -242,15 +242,15 @@ const APK_SHIPPED_URL = 'https://wrfcoin.com/downloads/wrfcoin-0.1.4-7-c6de1e066
 const APK_SIGNER_CERT = 'dbd87b38345d8fe967e3e9db112cbfc354ae554de73e01b457799460e59f3578';
 const APK_SIGNED_BY = `WRFCoin release key (certificate SHA-256 ${APK_SIGNER_CERT})`;
 const SHIPPED = JSON.parse(fs.readFileSync(new URL('../../../public/downloads/manifest.json', import.meta.url), 'utf8'));
-const WIN_URL = 'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-10/wrfcoin-node-0.10.0-gf9faf700-windows-x86_64-setup.exe';
-const WIN_SHA = 'e96cf05ff87f238e414c7074568932f30c13206b1e394ea9bf1c12cbb24ef047';
+const WIN_URL = 'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-11/wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe';
+const WIN_SHA = '0910fc42c8b46751a90ef320e39ac6c19b89e7515c85bc122af547f37815c0ac';
 
 it('ships a manifest whose verifiable published files are the Windows node installer and the signed Android APK', () => {
   expect(Number.isNaN(Date.parse(SHIPPED.generated))).toBe(false);
   const win = SHIPPED.artifacts.find(a => a.id === WINDOWS_NODE_ID);
   expect(win).toEqual({
-    id: 'node-windows-x86_64', kind: 'file', repo: 'wrfcoin/core4', url: WIN_URL, size: 13074557, sha256: WIN_SHA,
-    tag: 'v888-windows-preview-10', commit: 'f9faf7006ad99ac3f63396e20f0c4e16db303ed5', signedBy: null, published: true,
+    id: 'node-windows-x86_64', kind: 'file', repo: 'wrfcoin/core4', url: WIN_URL, size: 13461279, sha256: WIN_SHA,
+    tag: 'v888-windows-preview-11', commit: '7322babf6c127f4bfa01a71c3f8e1609af63d7dd', signedBy: null, published: true,
   });
   // The tag and commit in the URL agree with the entry.
   expect(win.url).toContain(`/download/${win.tag}/`);
@@ -266,7 +266,7 @@ it('ships a manifest whose verifiable published files are the Windows node insta
   // A plain file name: no '+' (some clients send it as a space or %2B), so every link spelling reaches the file.
   expect(apk.url.split('/').pop()).toMatch(/^[A-Za-z0-9._-]+$/);
   for (const id of ['node-source', 'cli-source']) {
-    expect(SHIPPED.artifacts.find(a => a.id === id)).toMatchObject({ kind: 'git', repo: 'wrfcoin/core4', url: 'https://github.com/wrfcoin/core4', tag: null, commit: 'f9faf7006ad99ac3f63396e20f0c4e16db303ed5' });
+    expect(SHIPPED.artifacts.find(a => a.id === id)).toMatchObject({ kind: 'git', repo: 'wrfcoin/core4', url: 'https://github.com/wrfcoin/core4', tag: null, commit: '7322babf6c127f4bfa01a71c3f8e1609af63d7dd' });
   }
   const parsed = parseManifest(SHIPPED);
   // Source rows are published as a tag + commit (frontend#37); only the installer is a file with a hash.
@@ -286,14 +286,14 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   expect(within(node).queryByText('Not available yet')).toBeNull();
   expect(screen.queryByTestId('windows-node-note')).toBeNull();
 
-  const download = within(win).getByRole('link', { name: 'Download for Windows (12.5 MB)' });
+  const download = within(win).getByRole('link', { name: 'Download for Windows (12.8 MB)' });
   expect(download).toHaveAttribute('href', WIN_URL);
   expect(download).toHaveAttribute('rel', 'noopener noreferrer');
   const facts = within(win).getByTestId(`release-${WINDOWS_NODE_ID}`);
-  expect(facts).toHaveTextContent('wrfcoin-node-0.10.0-gf9faf700-windows-x86_64-setup.exe · 12.5 MB');
+  expect(facts).toHaveTextContent('wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe · 12.8 MB');
   expect(facts).toHaveTextContent(WIN_SHA);
-  expect(facts).toHaveTextContent('v888-windows-preview-10');
-  expect(facts).toHaveTextContent('f9faf7006a…');
+  expect(facts).toHaveTextContent('v888-windows-preview-11');
+  expect(facts).toHaveTextContent('7322babf6c…');
   // The hash sits in the same step as the download button.
   expect(download.closest('li')).toContainElement(facts);
 
@@ -301,7 +301,7 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   expect(steps.map(li => li.querySelector('.dl-step-title').textContent)).toEqual([
     'Download the installer', 'Check the file before you run it', 'Run the setup',
   ]);
-  const check = 'certutil -hashfile wrfcoin-node-0.10.0-gf9faf700-windows-x86_64-setup.exe SHA256';
+  const check = 'certutil -hashfile wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe SHA256';
   expect(steps[1].querySelector('code').textContent).toBe(check);
   fireEvent.click(within(steps[1]).getByRole('button', { name: 'Copy the Windows check command' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(check));
@@ -322,8 +322,8 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   expect(screen.getByTestId('release-android-apk')).toHaveTextContent(APK_SHIPPED_SHA);
   expect(screen.getByTestId('release-android-apk')).toHaveTextContent(APK_SIGNED_BY);
   // The source rows name the reviewed public commit for the current feature schedule.
-  expect(screen.getByTestId('release-node-source')).toHaveTextContent('Source commitf9faf7006a…');
-  expect(screen.getByTestId('release-cli-source')).toHaveTextContent('Source commitf9faf7006a…');
+  expect(screen.getByTestId('release-node-source')).toHaveTextContent('Source commit7322babf6c…');
+  expect(screen.getByTestId('release-cli-source')).toHaveTextContent('Source commit7322babf6c…');
   // The Windows filter still shows the sync node.
   fireEvent.click(screen.getByRole('button', { name: 'Windows' }));
   await waitFor(() => expect(screen.getAllByRole('article').map(a => a.getAttribute('aria-label'))).toContain('Sync node'));
