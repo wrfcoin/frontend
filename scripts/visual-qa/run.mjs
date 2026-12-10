@@ -653,7 +653,7 @@ async function runViewport(browser, vp, tall, theme) {
           if (want('daily-high-signed-in')) await capture(page, errors, 'daily-high-signed-in', '/forecast/daily-high (signed in)', suffix);
           if (want('daily-high-today')) {
             await page.getByRole('tab', { name: 'Today' }).click();
-            await page.getByTestId('dh-card-st_41c0de9a7b22').click();
+            await page.getByTestId('dh-tile-st_41c0de9a7b22').click();
             await page.waitForTimeout(300);
             await capture(page, errors, 'daily-high-today', '/forecast/daily-high (Today, settled)', suffix);
           }

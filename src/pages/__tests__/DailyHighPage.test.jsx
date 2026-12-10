@@ -6,7 +6,7 @@
  */
 import { jest } from '@jest/globals';
 import '@testing-library/jest-dom/jest-globals';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const { setAuthToken, clearAuthToken } = await import('../../services/authTokenStore');
@@ -115,9 +115,9 @@ describe('<DailyHighPage>', () => {
 
   it('signed out: tomorrow\'s station cards, entry counts, a sign-in link instead of steppers, and the leaderboard', async () => {
     renderPage();
-    expect(await screen.findByTestId(`dh-card-${ALIAS}`)).toHaveTextContent('3 forecasts');
-    expect(screen.getByTestId(`dh-card-${ALIAS2}`)).toHaveTextContent('1 forecast');
-    expect(screen.getByTestId(`dh-card-${ALIAS}`)).toHaveTextContent('Open · closes in 15 h 0 min');
+    expect(await screen.findByTestId(`dh-tile-${ALIAS}`)).toHaveTextContent('3 forecasts');
+    expect(screen.getByTestId(`dh-tile-${ALIAS2}`)).toHaveTextContent('1 forecast');
+    expect(screen.getByTestId(`dh-tile-${ALIAS}`)).toHaveTextContent('Open · closes in 15 h 0 min');
     expect(screen.getByRole('link', { name: 'Sign in with your wallet' })).toHaveAttribute('href', '/wallet');
     expect(screen.queryByRole('button', { name: /More on/ })).toBeNull();
     const board = await screen.findByTestId('dh-board');
@@ -174,16 +174,16 @@ describe('<DailyHighPage>', () => {
     renderPage();
     await screen.findByTestId('dh-spread');
     fireEvent.click(screen.getByRole('tab', { name: 'Today' }));
-    expect(screen.getByTestId(`dh-card-${ALIAS}`)).toHaveTextContent('Closed · result after the day ends');
-    expect(screen.getByTestId(`dh-card-${ALIAS}`)).toHaveTextContent('You: 30 % on 53.6 to 55.4 °F');
+    expect(screen.getByTestId(`dh-tile-${ALIAS}`)).toHaveTextContent('Closed · result after the day ends');
+    expect(screen.getByTestId(`dh-tile-${ALIAS}`)).toHaveTextContent('You: 30 % on 53.6 to 55.4 °F');
     expect(screen.queryByRole('button', { name: /More on/ })).toBeNull();
     expect(screen.getByTestId('dh-bucket-3')).toHaveTextContent('30 %');
-    fireEvent.click(screen.getByTestId(`dh-card-${ALIAS2}`));
-    expect(screen.getByTestId(`dh-card-${ALIAS2}`)).toHaveTextContent('High 54.5 °F');
+    fireEvent.click(screen.getByTestId(`dh-tile-${ALIAS2}`));
+    expect(screen.getByTestId(`dh-tile-${ALIAS2}`)).toHaveTextContent('High 54.5 °F');
     expect(screen.getByTestId('dh-bucket-3')).toHaveTextContent('the high');
     expect(screen.getByTestId('dh-score')).toHaveTextContent('You gave the high\'s bucket 60 %: 962,500 pts.');
     fireEvent.click(screen.getByRole('tab', { name: '°C' }));
-    expect(screen.getByTestId(`dh-card-${ALIAS2}`)).toHaveTextContent('High 12.5 °C');
+    expect(screen.getByTestId(`dh-tile-${ALIAS2}`)).toHaveTextContent('High 12.5 °C');
     expect(screen.getByTestId('dh-bucket-3')).toHaveTextContent('C3');
   });
 
@@ -194,6 +194,96 @@ describe('<DailyHighPage>', () => {
     expect(stats).toHaveTextContent('Streak2 days');
     expect(stats).toHaveTextContent('Settled1');
     expect(stats).toHaveTextContent('Average962,500 pts');
+  });
+
+  it('a slow /mine answer for wallet A that lands after switching to wallet B is dropped, and B starts clean', async () => {
+    const B = '0x' + 'b2'.repeat(20);
+    // B's own forecast for today at ALIAS: 40 % on 53.6 to 55.4 °F (A's was 30 %).
+    const B_ROW = { ...MINE[1], probs: [0, 0, 0, 4000, 4000, 2000, 0, 0] };
+    let releaseA;
+    const aAnswer = new Promise(resolve => { releaseA = resolve; });
+    const base = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (url, init = {}) => {
+      if (String(url).endsWith('/bucket-forecasts/mine')) {
+        if (init.headers?.Authorization === `Bearer ${tokenFor(A)}`) {
+          await aAnswer;
+          return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ forecasts: MINE, note: 'x' }) };
+        }
+        return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ forecasts: [B_ROW], note: 'x' }) };
+      }
+      return base(url, init);
+    });
+    setAuthToken(tokenFor(A));
+    renderPage();
+    await screen.findByTestId('dh-spread');
+    // Switch wallets while A's list is still on its way.
+    act(() => { setAuthToken(tokenFor(B)); });
+    await waitFor(() => expect(globalThis.fetch.mock.calls.filter(([u, i]) => String(u).endsWith('/mine') && i?.headers?.Authorization === `Bearer ${tokenFor(B)}`)).toHaveLength(1));
+    await act(async () => { releaseA(); await aAnswer; await new Promise(r => setTimeout(r, 0)); });
+    // Nothing of A's shows for B, and A's late answer did not overwrite B's own list.
+    fireEvent.click(screen.getByRole('tab', { name: 'Today' }));
+    expect(screen.getByTestId(`dh-tile-${ALIAS}`)).toHaveTextContent('You: 40 % on 53.6 to 55.4 °F');
+    expect(screen.getByTestId(`dh-tile-${ALIAS2}`)).not.toHaveTextContent('You:');
+    expect(screen.getByTestId('dh-stats')).toHaveTextContent('Streak1 day');
+    expect(screen.getByTestId('dh-stats')).toHaveTextContent('Settled0');
+    expect(screen.queryByTestId('dh-score')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tomorrow' }));
+    expect(screen.getByRole('button', { name: 'Save forecast' })).toBeInTheDocument();
+    defaultSpread(8).forEach((p, i) => expect(screen.getByTestId(`dh-bucket-${i}`)).toHaveTextContent(fmtChance(p)));
+  });
+
+  it('switching wallets clears the previous wallet\'s forecasts at once, before the new list arrives', async () => {
+    const B = '0x' + 'b2'.repeat(20);
+    setAuthToken(tokenFor(A));
+    renderPage();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Today' }));
+    await waitFor(() => expect(screen.getByTestId(`dh-tile-${ALIAS}`)).toHaveTextContent('You:'));
+    let releaseB;
+    const bAnswer = new Promise(resolve => { releaseB = resolve; });
+    const base = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (url, init = {}) => {
+      if (String(url).endsWith('/bucket-forecasts/mine')) { await bAnswer; return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ forecasts: [], note: 'x' }) }; }
+      return base(url, init);
+    });
+    act(() => { setAuthToken(tokenFor(B)); });
+    expect(screen.getByTestId(`dh-tile-${ALIAS}`)).not.toHaveTextContent('You:');
+    await act(async () => { releaseB(); await bAnswer; });
+  });
+
+  it('an unsaved spread does not carry over to the next wallet', async () => {
+    const B = '0x' + 'b2'.repeat(20);
+    setAuthToken(tokenFor(A));
+    renderPage();
+    await screen.findByTestId('dh-spread');
+    fireEvent.click(screen.getByRole('button', { name: 'More on 53.6 to 55.4 °F' }));
+    expect(screen.getByTestId('dh-total')).toHaveTextContent('Total 105 %');
+    routes['/api/bucket-forecasts/mine'] = { status: 200, body: { forecasts: [], note: 'x' } };
+    act(() => { setAuthToken(tokenFor(B)); });
+    await waitFor(() => expect(screen.getByTestId('dh-total')).toHaveTextContent('Total 100 %'));
+    defaultSpread(8).forEach((p, i) => expect(screen.getByTestId(`dh-bucket-${i}`)).toHaveTextContent(fmtChance(p)));
+  });
+
+  it('reloads the questions when a shown question\'s close time passes (a page left open over a day change)', async () => {
+    const { rerender } = render(<MemoryRouter><DailyHighPage now={NOW} /></MemoryRouter>);
+    await screen.findByTestId('dh-spread');
+    const questionsReads = () => globalThis.fetch.mock.calls.filter(([u]) => String(u).endsWith('/bucket-forecasts/questions')).length;
+    expect(questionsReads()).toBe(1);
+    rerender(<MemoryRouter><DailyHighPage now={NOW + 60_000} /></MemoryRouter>);
+    expect(questionsReads()).toBe(1);
+    // 30 minutes after the read, with no boundary passed: read again (the next day's question opens a little
+    // after a station's day starts).
+    rerender(<MemoryRouter><DailyHighPage now={NOW + 30 * 60_000} /></MemoryRouter>);
+    await waitFor(() => expect(questionsReads()).toBe(2));
+    rerender(<MemoryRouter><DailyHighPage now={NOW + 31 * 60_000} /></MemoryRouter>);
+    expect(questionsReads()).toBe(2);
+    // A periodic read 5 minutes before a shown question closes, then the close itself: read again at once.
+    const close = Date.parse('2026-12-11T06:00:00Z');
+    rerender(<MemoryRouter><DailyHighPage now={close - 5 * 60_000} /></MemoryRouter>);
+    await waitFor(() => expect(questionsReads()).toBe(3));
+    rerender(<MemoryRouter><DailyHighPage now={close - 60_000} /></MemoryRouter>);
+    expect(questionsReads()).toBe(3);
+    rerender(<MemoryRouter><DailyHighPage now={close} /></MemoryRouter>);
+    await waitFor(() => expect(questionsReads()).toBe(4));
   });
 
   it('leaderboard window switches to 30 days', async () => {

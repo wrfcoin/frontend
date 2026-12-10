@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WrfAlert, WrfCard } from '../components/DesignSystem';
 import {
@@ -18,6 +18,8 @@ import './DailyHighPage.css';
  * the station's own chain readings and scored so that honest chances do best on average. Points only.
  * Behind VITE_ENABLE_BUCKET_FORECASTS (route) and the backend's BUCKET_FORECASTS_ENABLED (every read 404s while off).
  */
+/** Questions are read again at least this often while the page is open. */
+export const QUESTIONS_REFRESH_MS = 30 * 60_000;
 export const POINTS_NOTE = 'Points only: nothing is paid. Other people\'s chances are never shown.';
 
 const SAVE_ERRORS = {
@@ -60,13 +62,13 @@ function StationCard({ q, mine, unit, selected, onSelect, now }) {
   else if (open) line = <>Open · closes in {fmtTimeLeft(Date.parse(q.closesAt) - now)}</>;
   else line = 'Closed · result after the day ends';
   return (
-    <button type="button" className={`dh-card${selected ? ' dh-card--on' : ''}`} onClick={onSelect} aria-pressed={selected} data-testid={`dh-card-${q.stationAlias}`}>
-      <span className="dh-card-station">{q.stationAlias}</span>
-      <span className="dh-card-day">High on {dayLabel(q.day)}</span>
-      <span className="dh-card-line">{line}</span>
-      <span className="dh-card-foot">
+    <button type="button" className={`dh-tile${selected ? ' dh-tile--on' : ''}`} onClick={onSelect} aria-pressed={selected} data-testid={`dh-tile-${q.stationAlias}`}>
+      <span className="dh-tile-station">{q.stationAlias}</span>
+      <span className="dh-tile-day">High on {dayLabel(q.day)}</span>
+      <span className="dh-tile-line">{line}</span>
+      <span className="dh-tile-foot">
         <span>{q.entries} {q.entries === 1 ? 'forecast' : 'forecasts'}</span>
-        {mine && peak >= 0 ? <span className="dh-card-mine">You: {fmtChance(mine.probs[peak])} on {bucketLabel(q.buckets[peak], unit)}</span> : null}
+        {mine && peak >= 0 ? <span className="dh-tile-mine">You: {fmtChance(mine.probs[peak])} on {bucketLabel(q.buckets[peak], unit)}</span> : null}
       </span>
     </button>
   );
@@ -210,16 +212,23 @@ export default function DailyHighPage({ now: fixedNow }) {
   const you = useSignedInWallet();
   const now = useNow(fixedNow);
   const [status, setStatus] = useState({ state: 'loading' });
-  const [questions, setQuestions] = useState([]);
-  const [mine, setMine] = useState([]);
+  const [questions, setQuestions] = useState({ rows: [], loadedAt: 0 });
+  // The wallet's own forecasts are private: kept with the wallet they belong to and shown only to that wallet.
+  const [mineState, setMineState] = useState({ wallet: null, rows: [] });
+  const walletRef = useRef(you);
+  walletRef.current = you;
+  const mine = useMemo(() => (you && mineState.wallet === you ? mineState.rows : []), [you, mineState]);
   const [tab, setTab] = useState('tomorrow');
   const [unit, setUnit] = useState(null);
   const [picked, setPicked] = useState(null);
 
   const loadMine = useCallback(async () => {
-    if (!you) { setMine([]); return; }
+    const wallet = you;
+    if (!wallet) { setMineState({ wallet: null, rows: [] }); return; }
     const r = await readMyBucketForecasts();
-    setMine(r.kind === 'ok' ? r.data.forecasts : []);
+    // Fence: an answer for a wallet that is no longer signed in (a switch while it was on its way) is dropped.
+    if (walletRef.current !== wallet) return;
+    setMineState({ wallet, rows: r.kind === 'ok' ? r.data.forecasts : [] });
   }, [you]);
 
   useEffect(() => {
@@ -231,14 +240,31 @@ export default function DailyHighPage({ now: fixedNow }) {
       if (s.kind !== 'ok') return setStatus({ state: 'unavailable' });
       const q = await readBucketQuestions();
       if (!live) return;
-      setQuestions(q.kind === 'ok' ? q.data.questions : []);
+      setQuestions({ rows: q.kind === 'ok' ? q.data.questions : [], loadedAt: now });
       setStatus({ state: 'ok', data: s.data });
     })();
     return () => { live = false; };
+    // Status is read once; questions reload below when a shown question's close time passes.
   }, []);
+
+  // Today and Tomorrow are each station's own local days: once a shown question's close time passes (its day
+  // has started), the assignments are stale, so read the questions again. The backend opens the next day's
+  // question a little after a station's day starts, so the list is also read again every QUESTIONS_REFRESH_MS.
+  const nextBoundary = useMemo(() => {
+    const ahead = questions.rows.map(q => Date.parse(q.closesAt)).filter(t => Number.isFinite(t) && t > questions.loadedAt);
+    return ahead.length > 0 ? Math.min(...ahead) : null;
+  }, [questions]);
+  useEffect(() => {
+    if (status.state !== 'ok') return undefined;
+    const due = (nextBoundary !== null && now >= nextBoundary) || now - questions.loadedAt >= QUESTIONS_REFRESH_MS;
+    if (!due) return undefined;
+    let live = true;
+    readBucketQuestions().then(q => { if (live && q.kind === 'ok') setQuestions({ rows: q.data.questions, loadedAt: now }); });
+    return () => { live = false; };
+  }, [now, nextBoundary, status.state, questions.loadedAt]);
   useEffect(() => { loadMine(); }, [loadMine]);
 
-  const shown = useMemo(() => questions.filter(q => q.tab === tab), [questions, tab]);
+  const shown = useMemo(() => questions.rows.filter(q => q.tab === tab), [questions, tab]);
   const mineBy = useMemo(() => new Map(mine.map(m => [`${m.stationAlias}|${m.day}`, m])), [mine]);
   const selected = shown.find(q => keyOf(q) === picked) ?? shown[0] ?? null;
   const u = unit ?? (status.state === 'ok' ? status.data.displayUnit : 'F');
@@ -261,7 +287,7 @@ export default function DailyHighPage({ now: fixedNow }) {
 
       {status.state === 'ok' ? (
         <>
-          <div className="dh-bar-row">
+          <div className="dh-toolbar">
             <div className="fc-tabbar" role="tablist" aria-label="Day">
               {[['today', 'Today'], ['tomorrow', 'Tomorrow']].map(([k, label]) => (
                 <button key={k} type="button" role="tab" aria-selected={tab === k} className={`fc-tab${tab === k ? ' fc-tab--active' : ''}`} onClick={() => { setTab(k); setPicked(null); }}>{label}</button>
@@ -275,7 +301,7 @@ export default function DailyHighPage({ now: fixedNow }) {
           {shown.length === 0 ? (
             <WrfCard component="section" className="fc-section"><p data-testid="dh-none">{tab === 'tomorrow' ? 'Tomorrow\'s questions open once each station\'s high for today is in.' : 'No questions for today.'}</p></WrfCard>
           ) : (
-            <div className="dh-cards" role="list" aria-label="Stations">
+            <div className="dh-tiles" role="list" aria-label="Stations">
               {shown.map(q => (
                 <div role="listitem" key={keyOf(q)}>
                   <StationCard q={q} mine={mineBy.get(keyOf(q))} unit={u} now={now} selected={selected && keyOf(selected) === keyOf(q)} onSelect={() => setPicked(keyOf(q))} />
@@ -287,7 +313,7 @@ export default function DailyHighPage({ now: fixedNow }) {
           <div className="dh-grid">
             {selected ? (
               <WrfCard component="section" aria-label="Your forecast" className="fc-section" noPadding header={<div className="fc-section-head"><h2>{tab === 'tomorrow' ? 'Your forecast' : 'Today'}</h2></div>}>
-                <Spreader q={selected} mine={mineBy.get(keyOf(selected)) ?? null} unit={u} you={you} now={now} onSaved={loadMine} />
+                <Spreader key={`${you ?? ''}|${keyOf(selected)}`} q={selected} mine={mineBy.get(keyOf(selected)) ?? null} unit={u} you={you} now={now} onSaved={loadMine} />
               </WrfCard>
             ) : <div />}
             <div>
