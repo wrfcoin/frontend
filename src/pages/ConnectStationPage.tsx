@@ -647,8 +647,48 @@ export function FundStep({ address, onContinue }: FundStepProps) {
 }
 
 // ---------------------------------------------------------------------------
-// Step 3 — Station details + Ambient key verification
+// Step 3 — Station details + provider key verification (Ambient; Ecowitt behind a switch)
 // ---------------------------------------------------------------------------
+
+/** The brands a station can connect through from this page. */
+export type StationBrand = 'ambient' | 'ecowitt';
+
+/**
+ * Ecowitt on the connect page. Only the exact build value `true` shows the brand choice; the backend has its
+ * own switch (ECOWITT_INGESTION_ENABLED) and refuses Ecowitt keys while that is off.
+ */
+export function isEcowittBrandEnabled(): boolean {
+  return import.meta.env?.VITE_STATION_BRAND_ECOWITT === 'true';
+}
+
+interface BrandCopy {
+  label: string;
+  apiKeyLabel: string;
+  appKeyLabel: string;
+  whereKeys: string;
+  hardwareExample: string;
+}
+
+export const BRAND_COPY: Record<StationBrand, BrandCopy> = {
+  ambient: {
+    label: 'Ambient Weather',
+    apiKeyLabel: 'Ambient API Key',
+    appKeyLabel: 'Ambient Application Key',
+    whereKeys: 'from your Ambient account',
+    hardwareExample: 'e.g. Ambient WS-2902',
+  },
+  ecowitt: {
+    label: 'Ecowitt',
+    apiKeyLabel: 'Ecowitt API Key',
+    appKeyLabel: 'Ecowitt Application Key',
+    whereKeys: 'from ecowitt.net: User Center, then Private Center',
+    hardwareExample: 'e.g. Ecowitt GW1100 with WS69',
+  },
+};
+
+function brandOf(form: { provider?: StationBrand }): StationBrand {
+  return form.provider === 'ecowitt' ? 'ecowitt' : 'ambient';
+}
 
 export interface StationFormData {
   name: string;
@@ -661,6 +701,8 @@ export interface StationFormData {
   appKey: string;
   hardware: string;
   mac?: string;
+  /** Absent means Ambient (the only brand before the Ecowitt switch). */
+  provider?: StationBrand;
 }
 
 interface StationStepProps {
@@ -717,6 +759,34 @@ export function StationStep({
   // Monotonic token for the latest verify request. Editing a key bumps this so
   // any in-flight verify response for stale credentials is ignored on return.
   const verifySeq = useRef(0);
+  const brand = brandOf(form);
+  const copy = BRAND_COPY[brand];
+  const ecowittOffered = isEcowittBrandEnabled();
+
+  // A new brand starts over: its keys, its device list and its MAC are not the old brand's.
+  const pickBrand = (next: StationBrand) => {
+    if (next === brand) return;
+    verifySeq.current += 1;
+    setVerified(false);
+    setDevices([]);
+    setVerifying(false);
+    setError('');
+    // Name and coordinates the old device filled in go too (the new brand's device fills its own); a value the
+    // owner typed or took from "Use my device's location" stays.
+    const fromDevice = (value: string, deviceValue: string) => (device && value === deviceValue ? '' : value);
+    const lat = device?.latitude != null ? toRegistrationCoordinate(Number(device.latitude)) : '';
+    const lon = device?.longitude != null ? toRegistrationCoordinate(Number(device.longitude)) : '';
+    setForm((prev) => ({
+      ...prev,
+      provider: next,
+      apiKey: '',
+      appKey: '',
+      mac: undefined,
+      name: fromDevice(prev.name, device?.name || ''),
+      latitude: fromDevice(prev.latitude, lat),
+      longitude: fromDevice(prev.longitude, lon),
+    }));
+  };
 
   const update = (key: Exclude<keyof StationFormData, 'nameEdited'>) => (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -772,7 +842,7 @@ export function StationStep({
     const submittedApiKey = form.apiKey.trim();
     const submittedAppKey = form.appKey.trim();
     if (!submittedApiKey || !submittedAppKey) {
-      setError('Enter both your Ambient API key and Application key.');
+      setError(`Enter both your ${copy.label} API key and Application key.`);
       return;
     }
     // Token for this request; if the user edits a key while we're in flight,
@@ -783,7 +853,7 @@ export function StationStep({
     setVerifying(true);
     try {
       const result = await stationRegistrationService.verifyStationKey({
-        provider: 'ambient',
+        provider: brand,
         apiKey: submittedApiKey,
         appKey: submittedAppKey,
       });
@@ -796,7 +866,7 @@ export function StationStep({
       if (!result.valid) {
         setVerified(false);
         setDevices([]);
-        setError(result.message || 'Those keys were not accepted. Double-check them in your Ambient account.');
+        setError(result.message || `Those keys were not accepted. Double-check them in your ${copy.label} account.`);
         return;
       }
       const found = Array.isArray(result.devices) ? result.devices : [];
@@ -822,7 +892,7 @@ export function StationStep({
         setVerifying(false);
       }
     }
-  }, [form.apiKey, form.appKey, setForm, setVerified, setDevices]);
+  }, [form.apiKey, form.appKey, brand, copy.label, setForm, setVerified, setDevices]);
 
   const latNum = Number(form.latitude);
   const lonNum = Number(form.longitude);
@@ -841,16 +911,41 @@ export function StationStep({
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Typography variant="h6" component="h2">Your weather station</Typography>
+      {ecowittOffered && (
+        <Box
+          component="fieldset"
+          sx={{ border: 1, borderColor: 'divider', borderRadius: 1, m: 0, p: 2, display: 'flex', flexWrap: 'wrap', gap: 2 }}
+          data-testid="station-brand-picker"
+        >
+          <Typography component="legend" variant="subtitle2" sx={{ px: 0.5 }}>
+            Which brand is your station?
+          </Typography>
+          {(['ambient', 'ecowitt'] as const).map((b) => (
+            <Box key={b} component="label" htmlFor={`station-brand-${b}`} sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 44, cursor: 'pointer' }}>
+              <input
+                type="radio"
+                id={`station-brand-${b}`}
+                name="station-brand"
+                value={b}
+                checked={brand === b}
+                onChange={() => pickBrand(b)}
+                aria-label={BRAND_COPY[b].label}
+              />
+              <Typography variant="body2" component="span">{BRAND_COPY[b].label}</Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
       <Typography variant="body2" color="text.secondary">
-        Provider: <strong>Ambient Weather</strong>. Enter your API and
-        Application keys (from your Ambient account) so we can verify and read
+        Provider: <strong>{copy.label}</strong>. Enter your API and
+        Application keys ({copy.whereKeys}) so we can verify and read
         your station.
       </Typography>
 
       {error && <WrfAlert severity="error">{error}</WrfAlert>}
 
       <WrfInput
-        label="Ambient API Key"
+        label={copy.apiKeyLabel}
         slotProps={stationFieldSlots}
         type="password"
         value={form.apiKey}
@@ -860,11 +955,11 @@ export function StationStep({
             void verifyKey();
           }
         }}
-        placeholder="Your Ambient API key"
+        placeholder={`Your ${copy.apiKeyLabel}`}
         fullWidth
       />
       <WrfInput
-        label="Ambient Application Key"
+        label={copy.appKeyLabel}
         slotProps={stationFieldSlots}
         type="password"
         value={form.appKey}
@@ -874,7 +969,7 @@ export function StationStep({
             void verifyKey();
           }
         }}
-        placeholder="Your Ambient Application key"
+        placeholder={`Your ${copy.appKeyLabel}`}
         fullWidth
       />
 
@@ -888,7 +983,7 @@ export function StationStep({
           sx={{ border: 1, borderColor: 'divider', borderRadius: 1, m: 0, p: 2, display: 'flex', flexDirection: 'column', gap: 1 }}
         >
           <Typography component="legend" variant="subtitle2" sx={{ px: 0.5 }} data-testid="ambient-device-picker">
-            Your Ambient account has {devices.length} stations. Which one do you want to connect?
+            Your {copy.label} account has {devices.length} stations. Which one do you want to connect?
           </Typography>
           {devices.map((d, i) => {
             const id = `ambient-device-${i}`;
@@ -946,7 +1041,7 @@ export function StationStep({
       )}
 
       <WrfAlert severity="info">
-        Your Ambient keys are transmitted over HTTPS and stored{' '}
+        Your {copy.label} keys are transmitted over HTTPS and stored{' '}
         <strong>encrypted server-side</strong>. They are only used to read your
         station&apos;s observations.
       </WrfAlert>
@@ -999,7 +1094,7 @@ export function StationStep({
         slotProps={stationFieldSlots}
         value={form.hardware}
         onChange={update('hardware')}
-        placeholder="e.g. Ambient WS-2902"
+        placeholder={copy.hardwareExample}
         fullWidth
       />
 
@@ -1016,7 +1111,7 @@ export function StationStep({
       </WrfButton>
       {!verified && (
         <Typography variant="caption" color="text.secondary">
-          Verify your Ambient keys to continue.
+          Verify your {copy.label} keys to continue.
         </Typography>
       )}
       {verified && multiple && !device && (
@@ -1265,7 +1360,7 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
         latitude: coarsenCoordinate(Number(form.latitude)),
         longitude: coarsenCoordinate(Number(form.longitude)),
         location: form.location.trim() || undefined,
-        provider: 'ambient',
+        provider: brandOf(form),
         apiKey: form.apiKey.trim(),
         appKey: form.appKey.trim() || undefined,
         hardware: form.hardware.trim() || undefined,
@@ -1317,7 +1412,7 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
       {macTaken && (
         <WrfAlert severity="error" title="This station is already connected">
           The station {form.mac ? <strong>{form.mac}</strong> : null} is already registered on WRFCoin (a station
-          can be connected only once), so it was not registered again. If your Ambient account has another station, go
+          can be connected only once), so it was not registered again. If your {BRAND_COPY[brandOf(form)].label} account has another station, go
           back and pick it.
         </WrfAlert>
       )}
@@ -1346,7 +1441,7 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
             </>
           )}
           <Typography variant="body2" color="text.secondary">Provider</Typography>
-          <Typography variant="body2">Ambient Weather</Typography>
+          <Typography variant="body2">{BRAND_COPY[brandOf(form)].label}</Typography>
           {form.mac && (
             <>
               <Typography variant="body2" color="text.secondary">Device MAC</Typography>
@@ -1498,7 +1593,7 @@ export default function ConnectStationPage() {
         Connect Your Weather Station
       </Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 4, textAlign: 'center' }}>
-        Register your Ambient station. Observation and reward progress are
+        {isEcowittBrandEnabled() ? 'Register your Ambient Weather or Ecowitt station.' : 'Register your Ambient station.'} Observation and reward progress are
         reported separately when authoritative evidence is available.
       </Typography>
 

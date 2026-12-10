@@ -642,7 +642,8 @@ async function runViewport(browser, vp, tall, theme) {
       } catch (e) { console.log('FAIL wallet-remove-locked', suffix, String(e).slice(0, 160)); report.push({ name: 'wallet-remove-locked', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
     const myStationsOn = process.env.VITE_ENABLE_MY_STATIONS === 'true';
-    if (want('wallet-unlocked') || want('wallet-backup-warning') || want('connect-station-unlocked') || want('connect-station-review') || (myStationsOn && want('wallet-my-stations')) || want('wallet-send-review') || want('wallet-address-book') || want('wallet-send-allowlist-refused') || want('challenges-signed-in') || want('forecast-new-scored')) {
+    const ecowittOn = process.env.VITE_STATION_BRAND_ECOWITT === 'true';
+    if ((ecowittOn && want('connect-station-ecowitt')) || want('wallet-unlocked') || want('wallet-backup-warning') || want('connect-station-unlocked') || want('connect-station-review') || (myStationsOn && want('wallet-my-stations')) || want('wallet-send-review') || want('wallet-address-book') || want('wallet-send-allowlist-refused') || want('challenges-signed-in') || want('forecast-new-scored')) {
       try {
         await createWallet(page, errors);
         if (want('forecast-new-scored')) {
@@ -708,6 +709,18 @@ async function runViewport(browser, vp, tall, theme) {
           }
           await page.keyboard.press('Escape');
           await page.waitForTimeout(500);
+        }
+        if (ecowittOn && want('connect-station-ecowitt')) {
+          await goClientSide(page, '/connect-station');
+          await page.getByRole('button', { name: 'Use this wallet' }).click();
+          await page.getByRole('button', { name: /Continue without test tokens|Skip for now/ }).click();
+          await page.getByLabel('Ecowitt', { exact: true }).check();
+          await page.getByLabel('Ecowitt API Key').fill('fixture-api-key');
+          await page.getByLabel('Ecowitt Application Key').fill('fixture-application-key');
+          await page.getByRole('button', { name: 'Verify Keys' }).click();
+          // No catch: a timeout fails the scenario instead of capturing an unverified form as "keys verified".
+          await page.getByText('Keys verified').first().waitFor({ timeout: 20_000 });
+          await capture(page, errors, 'connect-station-ecowitt', '/connect-station (Ecowitt, keys verified)', suffix);
         }
         if (want('connect-station-unlocked')) {
           await goClientSide(page, '/connect-station');
