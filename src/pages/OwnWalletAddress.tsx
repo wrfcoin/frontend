@@ -240,7 +240,11 @@ export default function OwnWalletAddress() {
             )}
             {ownsVault && (
               <Suspense fallback={null}>
-                <PostQuantumCard ownerAddress={ownerAddress} />
+                <PostQuantumCard
+                  ownerAddress={ownerAddress}
+                  hasPhoneStation={hasPhoneStation}
+                  hasServerStation={FEATURES.myStations ? hasServerStation : undefined}
+                />
               </Suspense>
             )}
             {FEATURES.myStations && <MyStationsCard ownerAddress={ownerAddress} />}

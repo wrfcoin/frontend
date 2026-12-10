@@ -65,6 +65,8 @@ export const SCENARIOS = [
   { name: 'menu-open', route: '/', note: 'the Start menu opened: every public menu entry' },
   { name: 'downloads-unpublished', route: '/downloads', note: 'the shipped manifest (nothing published)' },
   { name: 'wallet-unlocked', route: '/wallet', note: 'after the real web-wallet setup and ed25519 login (stubbed challenge)' },
+  { name: 'wallet-pq-upgrade-station', route: '/wallet', note: 'signed in, owns a phone station: post-quantum upgrade card with the station notice and extra confirmation' },
+  { name: 'wallet-pq-upgrade', route: '/wallet', note: 'signed in, no station: post-quantum upgrade card with the general station notice' },
   { name: 'wallet-backup-warning', route: '/wallet', note: 'unlocked phrase wallet: the Back up recovery phrase warning (nothing revealed)' },
   { name: 'onboarding-advanced', route: '/onboarding', note: 'passkey build: the Advanced 12-word section opened' },
   { name: 'connect-station-unlocked', route: '/connect-station', note: 'same signed-in session' },

@@ -644,7 +644,7 @@ async function runViewport(browser, vp, tall, theme) {
     const myStationsOn = process.env.VITE_ENABLE_MY_STATIONS === 'true';
     const ecowittOn = process.env.VITE_STATION_BRAND_ECOWITT === 'true';
     const bucketsOn = process.env.VITE_ENABLE_BUCKET_FORECASTS === 'true';
-    if ((ecowittOn && want('connect-station-ecowitt')) || want('wallet-unlocked') || want('wallet-backup-warning') || want('connect-station-unlocked') || want('connect-station-review') || (myStationsOn && want('wallet-my-stations')) || want('wallet-send-review') || want('wallet-address-book') || want('wallet-send-allowlist-refused') || want('challenges-signed-in') || want('forecast-new-scored') || (bucketsOn && (want('daily-high-signed-in') || want('daily-high-today')))) {
+    if ((ecowittOn && want('connect-station-ecowitt')) || want('wallet-unlocked') || want('wallet-pq-upgrade-station') || want('wallet-pq-upgrade') || want('wallet-backup-warning') || want('connect-station-unlocked') || want('connect-station-review') || (myStationsOn && want('wallet-my-stations')) || want('wallet-send-review') || want('wallet-address-book') || want('wallet-send-allowlist-refused') || want('challenges-signed-in') || want('forecast-new-scored') || (bucketsOn && (want('daily-high-signed-in') || want('daily-high-today')))) {
       try {
         await createWallet(page, errors);
         if (bucketsOn && (want('daily-high-signed-in') || want('daily-high-today'))) {
@@ -684,6 +684,23 @@ async function runViewport(browser, vp, tall, theme) {
           await page.evaluate(() => { const el = document.querySelector('.page-content'); const c = document.querySelector('[data-testid="my-stations"]'); if (el && c) el.scrollTop += c.getBoundingClientRect().top - el.getBoundingClientRect().top - 12; });
           await page.waitForTimeout(400);
           await capture(page, errors, 'wallet-my-stations', '/wallet (Your stations)', suffix);
+        }
+        // Post-quantum upgrade card: the station-owner notice and its extra confirmation, then (no phone station,
+        // "my stations" off) the notice every account sees.
+        for (const [name, noStation] of [['wallet-pq-upgrade-station', false], ['wallet-pq-upgrade', true]]) {
+          if (!want(name)) continue;
+          if (noStation) { await page.unroute(() => true); await installRoutes(page, fx, { pqNoStation: true }); }
+          // Leave /wallet first so the cards mount again and re-read the station.
+          await goClientSide(page, '/explorer');
+          await page.waitForTimeout(300);
+          await goClientSide(page, '/wallet');
+          const notice = page.getByTestId(noStation ? 'pq-station-notice' : 'pq-station-owner-notice');
+          await notice.first().waitFor({ timeout: 20_000 });
+          await page.getByRole('button', { name: /Upgrade to Post-Quantum/ }).click();
+          await page.evaluate(() => { const el = document.querySelector('.page-content'); const c = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,span,div')).find(e => e.childElementCount === 0 && e.textContent === 'Post-Quantum Security'); if (el && c) el.scrollTop += c.getBoundingClientRect().top - el.getBoundingClientRect().top - 24; });
+          await page.waitForTimeout(400);
+          await capture(page, errors, name, noStation ? '/wallet (post-quantum upgrade, no station)' : '/wallet (post-quantum upgrade, owns a station)', suffix);
+          if (noStation) { await page.unroute(() => true); await installRoutes(page, fx); }
         }
         if (want('challenges-signed-in')) {
           await goClientSide(page, '/challenges');
