@@ -85,15 +85,30 @@ it('threshold edge: a cell one below the threshold loses the bonus with one more
   expect(screen.getByRole('columnheader', { name: 'With one more station' })).toBeInTheDocument();
 });
 
-it('inactive rule: says the multiplier applies once active, not today', async () => {
-  answer = { status: 200, body: { ...BODY, rule: { ...BODY.rule, active: false, activationHeight: 90000 } } };
+it('inactive rule: the API value is labelled as today\'s; the after-activation columns are computed and labelled as such', async () => {
+  // As core4 does while the rule is inactive: every cell reports the baseline multiplier.
+  const zones = BODY.zones.map(z => ({ ...z, rewardMultiplier: 1 }));
+  answer = { status: 200, body: { ...BODY, zones, rule: { ...BODY.rule, active: false, activationHeight: 90000 } } };
   renderPage();
   await screen.findByTestId('scarcity-map');
+  const headers = screen.getAllByRole('columnheader').map(h => h.textContent);
+  expect(headers).toEqual(['Cell centre', 'Active stations', 'Today', 'Once active', 'Once active, with one more station']);
+  // threshold 3: 1 station → ×1 today, ×1.5 once active, ×1.5 with one more; 2 → ×1, ×1.5, ×1; 4 → ×1, ×1, ×1.
+  expect(rowFor(45, -91)).toHaveTextContent(/1\s*×1\s*×1\.5\s*×1\.5$/);
+  expect(rowFor(43, -93)).toHaveTextContent(/2\s*×1\s*×1\.5\s*×1$/);
+  expect(rowFor(45, -93)).toHaveTextContent(/4\s*×1\s*×1\s*×1$/);
   const legend = screen.getByRole('list', { name: 'Legend' });
-  expect(legend).toHaveTextContent('×1.5 once the bonus is active');
-  expect(legend).not.toHaveTextContent('today');
-  expect(screen.getByRole('columnheader', { name: 'Once active' })).toBeInTheDocument();
+  expect(legend).toHaveTextContent('×1 today in every cell: the bonus is not active until block 90,000');
+  expect(legend).toHaveTextContent('Once active: ×1.5 in cells with fewer than 3 active registered stations, ×1 otherwise');
+  expect(legend).not.toHaveTextContent('×1.5 today');
+  expect(screen.getByTestId('scarcity-cell-45_-91')).toHaveAttribute('data-multiplier', '1');
   expect(screen.getByTestId('scarcity-rule')).toHaveTextContent('not active until block 90,000');
+});
+
+it('active rule: no after-activation columns', async () => {
+  renderPage();
+  await screen.findByTestId('scarcity-map');
+  expect(screen.getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Cell centre', 'Active stations', 'Today', 'With one more station']);
 });
 
 it('no cells yet: no promise that the next station is paid', async () => {

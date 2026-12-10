@@ -11,12 +11,16 @@ const fmtMultiplier = (m: number) => `×${Number(m.toFixed(2))}`;
 const fmtInt = (n: number) => n.toLocaleString('en-US');
 
 /**
- * The cell's multiplier by the rule if one more active station joins: the bonus holds only while the count stays
- * strictly below the threshold, so a cell at threshold − 1 loses it when the next station is counted.
+ * The multiplier the rule gives a cell with `stationCount` active stations once the rule is active: the bonus
+ * holds only while the count is strictly below the threshold. Hypothetical: the chain's own figure is
+ * `rewardMultiplier`, which while the rule is inactive is the baseline for every cell.
  */
-export function withOneMore(rule: ScarcityRuleView['rule'], stationCount: number): number {
-  return stationCount + 1 < rule.minStationDensity ? rule.desertBonusMultiplier : rule.baselineMultiplier;
+export function byRule(rule: ScarcityRuleView['rule'], stationCount: number): number {
+  return stationCount < rule.minStationDensity ? rule.desertBonusMultiplier : rule.baselineMultiplier;
 }
+
+/** By the rule, with one more active station counted: a cell at threshold − 1 loses the bonus. */
+export const withOneMore = (rule: ScarcityRuleView['rule'], stationCount: number): number => byRule(rule, stationCount + 1);
 
 function frameFor(view: ScarcityRuleView) {
   const half = view.rule.cellSizeDegrees / 2;
@@ -112,7 +116,6 @@ export default function ScarcityRulePanel() {
   }
 
   const { rule, zones, observedAtHeight } = result;
-  const when = rule.active ? 'today' : 'once the bonus is active';
   return (
     <div className="scarcity-panel">
       <div className="section-header">
@@ -135,15 +138,24 @@ export default function ScarcityRulePanel() {
       ) : (
         <>
           <ScarcityMap view={result} />
-          <ul className="scarcity-legend" aria-label="Legend">
-            <li><span className="scarcity-swatch scarcity-cell-bonus" aria-hidden="true" /> {fmtMultiplier(rule.desertBonusMultiplier)} {when} (fewer than {rule.minStationDensity} active registered stations)</li>
-            <li><span className="scarcity-swatch scarcity-cell-base" aria-hidden="true" /> {fmtMultiplier(rule.baselineMultiplier)} {when} ({rule.minStationDensity} or more)</li>
-          </ul>
+          {rule.active ? (
+            <ul className="scarcity-legend" aria-label="Legend">
+              <li><span className="scarcity-swatch scarcity-cell-bonus" aria-hidden="true" /> {fmtMultiplier(rule.desertBonusMultiplier)} today (fewer than {rule.minStationDensity} active registered stations)</li>
+              <li><span className="scarcity-swatch scarcity-cell-base" aria-hidden="true" /> {fmtMultiplier(rule.baselineMultiplier)} today ({rule.minStationDensity} or more)</li>
+            </ul>
+          ) : (
+            <ul className="scarcity-legend" aria-label="Legend">
+              <li><span className="scarcity-swatch scarcity-cell-base" aria-hidden="true" /> {fmtMultiplier(rule.baselineMultiplier)} today in every cell: the bonus is not active until block {fmtInt(rule.activationHeight)}</li>
+              <li>Once active: {fmtMultiplier(rule.desertBonusMultiplier)} in cells with fewer than {rule.minStationDensity} active registered stations, {fmtMultiplier(rule.baselineMultiplier)} otherwise (the table's last two columns)</li>
+            </ul>
+          )}
           <table className="scarcity-table">
             <thead>
               <tr>
                 <th scope="col">Cell centre</th><th scope="col">Active stations</th>
-                <th scope="col">{rule.active ? 'Today' : 'Once active'}</th><th scope="col">With one more station</th>
+                <th scope="col">Today</th>
+                {rule.active ? null : <th scope="col">Once active</th>}
+                <th scope="col">{rule.active ? 'With one more station' : 'Once active, with one more station'}</th>
               </tr>
             </thead>
             <tbody>
@@ -152,6 +164,7 @@ export default function ScarcityRulePanel() {
                   <td>{z.lat}°, {z.lng}°</td>
                   <td>{z.stationCount}</td>
                   <td>{fmtMultiplier(z.rewardMultiplier)}</td>
+                  {rule.active ? null : <td>{fmtMultiplier(byRule(rule, z.stationCount))}</td>}
                   <td>{fmtMultiplier(withOneMore(rule, z.stationCount))}</td>
                 </tr>
               ))}
