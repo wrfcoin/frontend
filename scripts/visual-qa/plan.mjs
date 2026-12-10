@@ -103,7 +103,7 @@ export const SCENARIOS = [
   { name: 'forecast-check-empty', route: '/forecast-check', note: 'nothing scored yet: every figure says Unavailable with its reason' },
   { name: 'forecast-check-off', route: '/forecast-check', note: 'the 404 while FORECAST_VERIFICATION_ENABLED is not true' },
   { name: 'challenges-signed-in', route: '/challenges', note: 'after the real web-wallet setup: your challenges with chain counts' },
-  { name: 'forecast-new-scored', route: '/forecast/new', note: 'signed in, practice scores on: my forecasts scored, pending and not scored' },
+  { name: 'forecast-new-scored', route: '/forecast/new', note: 'signed in, practice scores on: my forecasts scored, pending and not scored, plus the daily challenge card (streak)' },
   { name: 'challenge-board-off', route: '/challenges/RAIN-7K2Q', note: 'the 404 while FRIEND_CHALLENGES_ENABLED is not true' },
   { name: 'duels-off', route: '/duels', note: 'the 404 while FORECAST_DUELS_ENABLED is not true' },
   { name: 'wallet-my-stations', route: '/wallet', note: 'signed in: Your stations (fixture list, one earning, one waiting); runs only with VITE_ENABLE_MY_STATIONS=true' },
