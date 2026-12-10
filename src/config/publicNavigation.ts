@@ -41,6 +41,7 @@ export const PUBLIC_NAV_ENTRIES: readonly PublicNavEntry[] = [
   { name: 'Make a forecast', path: '/forecast/new', icon: 'bi-pencil-square', group: 'main', description: 'Forecast the weather at a station from your 12-word wallet.' },
   { name: 'Forecast check', path: '/forecast-check', icon: 'bi-clipboard-check', group: 'main', description: 'How forecasts committed on chain scored against station readings.' },
   { name: 'Forecast skill', path: '/forecast-skill', icon: 'bi-bar-chart-line', group: 'main', description: 'Did a station-corrected forecast beat NOAA? The published test result.' },
+  { name: 'Coverage', path: '/coverage', icon: 'bi-grid-3x3', group: 'main', description: 'Where a new weather station is paid more, from the chain data-scarcity map.' },
   { name: 'Wallet', path: '/wallet', icon: 'bi-wallet2', group: 'main', description: 'View your own testnet address and balance.' },
   { name: 'Connect a station', path: '/connect-station', icon: 'bi-broadcast-pin', group: 'main', description: 'Link your weather station to your wallet.' },
   { name: 'Downloads', path: '/downloads', icon: 'bi-download', group: 'main', description: 'What you can install, where it works, and how to verify it.' },

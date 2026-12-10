@@ -21,6 +21,7 @@ describe('Stage 1.5 public route policy', () => {
       '/duels', '/duels/:id', '/duels/:id/x', '/duel',
       '/forecast/new', '/forecast/new/x', '/forecast/studio',
       '/forecast-skill', '/forecast-skill/x',
+      '/coverage', '/coverage/x',
       '/wallet', '/onboarding', '/nfts', '/miner', '/dashboard',
       '/earnings', '/weather/dashboard', '/connect-station', '/earn', '/connect-station/x', '/earn/x',
       '/leaderboard', '/leaderboard/contributors/x', '/leaderboard/nearby', '/leaderboard/profile/:address',
@@ -63,6 +64,8 @@ describe('Stage 1.5 public route policy', () => {
     expect(isPublicTestnetPath('/forecast/studio', false, true)).toBe(false);
     // Forecast skill (static results page): one exact entry.
     expect(isPublicTestnetPath('/forecast-skill/x', false, true)).toBe(false);
+    // Coverage (chain scarcity map): one exact entry.
+    expect(isPublicTestnetPath('/coverage/x', false, true)).toBe(false);
     expect([...PUBLIC_ONBOARDING_PATHS]).toEqual(['/onboarding', '/wallet', '/wallet/passkey', '/wallet/passkey/bond-payout', '/connect-station', '/earn']);
   });
 
@@ -101,6 +104,7 @@ describe('Stage 1.5 station detail', () => {
       '/duels', '/duels/:id',
       '/forecast/new',
       '/forecast-skill',
+      '/coverage',
     ]);
   });
 

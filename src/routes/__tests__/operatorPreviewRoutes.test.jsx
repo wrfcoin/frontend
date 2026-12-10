@@ -52,6 +52,8 @@ const PUBLIC_ONBOARDING = [
   '/forecast/new',
   // Forecast skill: the published wrfcomp result (static, no API read).
   '/forecast-skill',
+  // Coverage: the chain's data-scarcity map (public coverage-zones read).
+  '/coverage',
 ];
 
 // The baseline set for a flag combination, plus the onboarding loop when the

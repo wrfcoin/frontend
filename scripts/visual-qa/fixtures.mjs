@@ -38,7 +38,15 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
   ].map(([name, latitude, longitude, status], i) => ({ stationId: `st-${i}`, id: `st-${i}`, name, latitude, longitude, status }));
   // The proof card's station (PROOF_CARD.stationAlias) by its public alias, for the Wolfram check's location read.
   STATIONS[0].alias = 'st_7d29a4c1e0b8';
-  const ZONES = { zones: Array.from({ length: 7 }, (_, i) => ({ lat: 44.5 + i * 0.1, lng: -93.5 + i * 0.1 })) };
+  // The chain's data-scarcity view (backend /api/weather/coverage-zones over core4 /network/scarcity): synthetic
+  // ~2 degree cell centres and counts, no real station.
+  const ZONES = {
+    source: 'chain', observedAtHeight: 44812,
+    rule: { gridKm: 222, cellSizeDegrees: 2, minStationDensity: 3, desertBonusMultiplier: 1.5, baselineMultiplier: 1, activationHeight: 3400, active: true },
+    zones: [[45, -93, 4], [45, -91, 1], [43, -93, 2], [47, -95, 1], [41, -87, 5], [39, -105, 1], [37, -121, 3]].map(([lat, lng, n]) => ({
+      lat, lng, radius: 111, type: n < 3 ? 'sparse' : 'covered', rewardMultiplier: n < 3 ? 1.5 : 1, stationCount: n,
+    })),
+  };
   const LEADERBOARD = {
     metric: 'earnings', amountUnits: { available: true }, updatedAt: iso(3_600_000),
     entries: [

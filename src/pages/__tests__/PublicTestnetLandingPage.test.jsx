@@ -139,6 +139,7 @@ describe('PublicTestnetLandingPage', () => {
       '/weather/forecast', '/forecast/new',
       '/forecast-check',
       '/forecast-skill',
+      '/coverage',
       '/wallet',
       '/connect-station',
       '/downloads',
