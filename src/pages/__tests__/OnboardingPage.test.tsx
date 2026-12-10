@@ -190,7 +190,7 @@ await jest.unstable_mockModule('../../components/wallet/WebWalletSetup', () => (
 
 global.fetch = jest.fn() as typeof global.fetch;
 
-const { default: OnboardingPage, FAUCET_TERMS, FORECAST_NEEDS_PHRASE, PASSKEY_PRIMARY_TITLE, PHRASE_ADVANCED_LABEL } = await import('../OnboardingPage');
+const { default: OnboardingPage, FAUCET_TERMS, FORECAST_NEEDS_PHRASE, PASSKEY_EARNING_NOTE, PASSKEY_PRIMARY_TITLE, PHRASE_ADVANCED_LABEL } = await import('../OnboardingPage');
 const { default: FEATURES } = await import('../../config/features');
 
 // ---------------------------------------------------------------------------
@@ -265,6 +265,10 @@ describe('OnboardingPage', () => {
         renderPage();
         expect(screen.queryByText(FORECAST_NEEDS_PHRASE)).toBeNull();
         expect(screen.getByTestId('onboarding-passkey-primary')).toBeInTheDocument();
+        // The passkey card says up front that earning from a station and forecasting need the 12-word wallet.
+        expect(screen.getByText(PASSKEY_EARNING_NOTE)).toBeInTheDocument();
+        expect(PASSKEY_EARNING_NOTE).toMatch(/station that earns/);
+        expect(PASSKEY_EARNING_NOTE).toMatch(/forecast/);
       } finally {
         (FEATURES as { passkeyWallet: boolean }).passkeyWallet = previous;
       }
