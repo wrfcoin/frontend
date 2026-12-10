@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 /**
- * Epic 14 daily forecast challenge: the streak is the run of UTC days with a forecast the chain accepted
- * (failed rows never count), it survives until today ends, practice counts come only from scored practice
+ * Epic 14 daily forecast challenge: the streak is the run of UTC days with a forecast the chain revealed
+ * (failed and still-pending rows never count, nor rows issued after now), it survives until today ends, practice counts come only from scored practice
  * scores, and the share text never carries an address, station or location.
  */
 import React from 'react';
@@ -31,14 +31,17 @@ describe('utcDayNumber / forecastDays', () => {
     for (const bad of [null, undefined, '', 'yesterday', NaN, Infinity, {}]) expect(utcDayNumber(bad)).toBeNull();
   });
 
-  it('drops failed rows and duplicates', () => {
+  it('drops failed rows, rows not yet revealed, and duplicates', () => {
     const days = forecastDays([
       row('2026-12-08T10:00:00Z'), row('2026-12-08T20:00:00Z'),
       row('2026-12-07T10:00:00Z', { status: 'failed' }),
       row('2026-12-06T10:00:00Z', { status: 'committing' }),
+      row('2026-12-05T10:00:00Z', { status: 'committed' }),
+      row('2026-12-04T10:00:00Z', { status: 'revealing' }),
+      row('2026-12-03T10:00:00Z', { status: 'revealing', practiceScore: { status: 'scored' } }),
       null, { issuedAt: 'nope', status: 'revealed' },
     ]);
-    expect(days).toEqual([utcDayNumber('2026-12-06T00:00:00Z'), utcDayNumber('2026-12-08T00:00:00Z')]);
+    expect(days).toEqual([utcDayNumber('2026-12-03T00:00:00Z'), utcDayNumber('2026-12-08T00:00:00Z')]);
   });
 });
 
@@ -70,6 +73,23 @@ describe('dailyStreak', () => {
   it('a failed forecast today does not count as done or extend the streak', () => {
     const s = dailyStreak([row('2026-12-09T10:00:00Z', { status: 'failed' }), row('2026-12-08T10:00:00Z')], NOW);
     expect(s).toMatchObject({ doneToday: false, current: 1, best: 1, days: 1 });
+  });
+
+  it('a pending forecast today is not done until the chain reveals it', () => {
+    const pending = [row('2026-12-09T10:00:00Z', { status: 'committing' }), row('2026-12-08T10:00:00Z')];
+    expect(dailyStreak(pending, NOW)).toMatchObject({ doneToday: false, current: 1, best: 1, days: 1 });
+    for (const status of ['committed', 'revealing']) {
+      pending[0] = row('2026-12-09T10:00:00Z', { status });
+      expect(dailyStreak(pending, NOW)).toMatchObject({ doneToday: false, current: 1 });
+    }
+    pending[0] = row('2026-12-09T10:00:00Z', { status: 'revealed' });
+    expect(dailyStreak(pending, NOW)).toMatchObject({ doneToday: true, current: 2, best: 2, days: 2 });
+  });
+
+  it('a row issued later today (clock skew within the same UTC day) does not count yet', () => {
+    const rows = [row('2026-12-09T15:00:01Z'), row('2026-12-08T10:00:00Z')];
+    expect(dailyStreak(rows, NOW)).toMatchObject({ doneToday: false, current: 1, days: 1 });
+    expect(dailyStreak(rows, Date.parse('2026-12-09T15:00:01Z'))).toMatchObject({ doneToday: true, current: 2, days: 2 });
   });
 
   it('a future-dated row (clock skew) never counts', () => {
@@ -147,6 +167,19 @@ describe('<ForecastDailyStreak>', () => {
     expect(screen.getByText(/Today \(UTC\) ends in 9 h 0 min/)).toBeInTheDocument();
     expect(screen.queryByTestId('ds-share')).toBeNull();
     expect(screen.getByText(STREAK_NOTE)).toBeInTheDocument();
+  });
+
+  it('pending today: not done yet, says it counts once revealed, no share line for today', () => {
+    const rows = [row('2026-12-09T10:00:00Z', { status: 'committed' }), row('2026-12-08T10:00:00Z')];
+    render(<ForecastDailyStreak rows={rows} now={NOW} />);
+    expect(screen.getByRole('status')).toHaveTextContent('Forecast today to keep your 1-day streak.');
+    expect(screen.getByTestId('ds-pending')).toHaveTextContent('counts once the chain reveals it');
+    cleanup();
+    render(<ForecastDailyStreak rows={[row('2026-12-09T10:00:00Z', { status: 'failed' })]} now={NOW} />);
+    expect(screen.queryByTestId('ds-pending')).toBeNull();
+    cleanup();
+    render(<ForecastDailyStreak rows={[row('2026-12-09T10:00:00Z')]} now={NOW} />);
+    expect(screen.queryByTestId('ds-pending')).toBeNull();
   });
 
   it('streak at risk: names the streak to keep', () => {

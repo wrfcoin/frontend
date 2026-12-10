@@ -38,6 +38,7 @@ export default function ForecastDailyStreak({ rows, now: fixedNow }) {
       header={<div className="fc-section-head"><h2>Daily challenge</h2></div>}>
       <div className="ds" data-testid="forecast-daily-streak">
         <p className={`ds-head ${s.doneToday ? 'ds-head--done' : ''}`} role="status">{headline(s)}</p>
+        {s.pendingToday ? <p className="ds-line" data-testid="ds-pending">Your forecast for today is on its way. It counts once the chain reveals it, usually in the next block.</p> : null}
         {!s.doneToday ? <p className="ds-line">Today (UTC) ends in {fmtTimeLeft(s.msLeftToday)}. Any station, variable and lead time counts.</p> : null}
         <dl className="ds-stats">
           <div><dt>Streak</dt><dd data-testid="ds-current">{runWord(s.current, s.currentAtLeast)}</dd></div>
