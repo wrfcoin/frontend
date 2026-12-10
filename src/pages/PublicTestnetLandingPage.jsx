@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { usePublicTestnetStats } from '../hooks/usePublicTestnetStats';
 import { getPublicNavEntries, isPasskeyWalletEnabled, isStatusPageEnabled } from '../config/publicNavigation';
 import { isPublicReadonlyEnabled } from '../config/contractSurfacePolicy';
+import { CODE_SIGNING_POLICY_PATH } from '../components/downloads/CodeSigningPolicy';
 import './PublicTestnetLandingPage.css';
 
 /**
@@ -165,6 +166,8 @@ const PublicTestnetLandingPage = () => {
         {policyLinks.map(entry => (
           <Link key={entry.path} to={entry.path}>{entry.name}</Link>
         ))}
+        {/* Named "Code signing policy" on the home page, as SignPath Foundation's terms require. */}
+        <Link to={CODE_SIGNING_POLICY_PATH} data-testid="landing-code-signing">Code signing policy</Link>
       </nav>
     </div>
   );

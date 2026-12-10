@@ -164,9 +164,13 @@ it('links in-app destinations by router link and external ones with noopener', a
   expect(screen.getByRole('link', { name: 'Security policy' })).toHaveAttribute('href', '/security');
   const external = screen.getAllByRole('link').filter(a => /^https?:/.test(a.getAttribute('href') || ''));
   expect(external.length).toBeGreaterThan(5);
+  // Off-GitHub-org links are only the ones SignPath Foundation's code signing policy requires.
+  const { SIGNING_LINKS } = await import('../../components/downloads/CodeSigningPolicy');
+  const policyLinks = [SIGNING_LINKS.signpathIo, SIGNING_LINKS.signpathFoundation, SIGNING_LINKS.orgPeople, SIGNING_LINKS.approver];
   for (const a of external) {
     expect(a).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(a.getAttribute('href')).toMatch(/^https:\/\/github\.com\/wrfcoin(\/|$)/);
+    const href = a.getAttribute('href');
+    if (!policyLinks.includes(href)) expect(href).toMatch(/^https:\/\/github\.com\/wrfcoin(\/|$)/);
   }
 });
 
