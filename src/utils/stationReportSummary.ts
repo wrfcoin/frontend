@@ -18,6 +18,8 @@ import type { StationRewardTrailView } from './stationRewardTrail';
 
 export interface RecentReporting {
   status: 'ok';
+  /** True only when every counted row says it was read from the chain (core4). */
+  onChain: boolean;
   /** Readings with a readable time in the window. */
   readings: number;
   newestAt: number;
@@ -33,10 +35,12 @@ export interface RecentReporting {
 export type RecentReportingView = RecentReporting | { status: 'none' };
 
 /** Rows may arrive in any order and may repeat a time; unreadable times are skipped. */
-export function summarizeRecentReporting(rows: ReadonlyArray<{ timestamp: string }>, now: number): RecentReportingView {
-  const times = Array.from(new Set(
-    rows.map((row) => Date.parse(row.timestamp)).filter((t) => Number.isFinite(t)),
-  )).sort((a, b) => a - b);
+export function summarizeRecentReporting(
+  rows: ReadonlyArray<{ timestamp: string; source?: 'chain' | 'database' }>,
+  now: number,
+): RecentReportingView {
+  const readable = rows.filter((row) => Number.isFinite(Date.parse(row.timestamp)));
+  const times = Array.from(new Set(readable.map((row) => Date.parse(row.timestamp)))).sort((a, b) => a - b);
   if (times.length === 0) return { status: 'none' };
   let longestGapMs: number | null = null;
   for (let i = 1; i < times.length; i += 1) {
@@ -47,6 +51,7 @@ export function summarizeRecentReporting(rows: ReadonlyArray<{ timestamp: string
   const oldestAt = times[0];
   return {
     status: 'ok',
+    onChain: readable.every((row) => row.source === 'chain'),
     readings: times.length,
     newestAt,
     oldestAt,

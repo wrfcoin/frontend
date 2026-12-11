@@ -5,12 +5,12 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import StationReportSummaryCard from '../StationReportSummaryCard';
+import StationReportSummaryCard, { SUMMARY_CLOCK_MS } from '../StationReportSummaryCard';
 import { normalizeStationRewardTrail } from '../../../utils/stationRewardTrail';
 
 const NOW = Date.parse('2026-12-11T12:00:00Z');
 const now = () => NOW;
-const obs = (minutesAgo: number) => ({ stationId: 'st_0123456789ab', timestamp: new Date(NOW - minutesAgo * 60_000).toISOString(), temperatureC: 12 });
+const obs = (minutesAgo: number, source: 'chain' | 'database' = 'chain') => ({ stationId: 'st_0123456789ab', timestamp: new Date(NOW - minutesAgo * 60_000).toISOString(), temperatureC: 12, source });
 
 const H = (n: number) => n.toString(16).padStart(64, '0');
 const done = { state: 'done' };
@@ -31,7 +31,7 @@ afterEach(() => { cleanup(); jest.restoreAllMocks(); });
 
 describe('StationReportSummaryCard', () => {
   it('sums up recent reporting and the reading trail in counts, with no amount and no location', () => {
-    render(<StationReportSummaryCard observations={[obs(5), obs(20), obs(80)]} observationsPending={false} rewardTrail={TRAIL} compareShown now={now} />);
+    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(5), obs(20), obs(80)]} observationsPending={false} rewardTrail={TRAIL} compareShown now={now} />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent(
       '3 readings on chain in the last 1 h 20 min; newest 5 min ago; longest gap between readings 1 h.',
     );
@@ -46,23 +46,47 @@ describe('StationReportSummaryCard', () => {
   });
 
   it('says so when there is nothing to read, and hides the neighbours line when the compare card is off', () => {
-    render(<StationReportSummaryCard observations={[]} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
+    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[]} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('No readings from this station in the recent blocks.');
     expect(screen.getByTestId('station-report-rewards')).toHaveTextContent('The reading trail is not available right now.');
     expect(screen.queryByTestId('station-report-neighbours')).toBeNull();
   });
 
   it('tells a failed read apart from an empty one', () => {
-    render(<StationReportSummaryCard observations={undefined} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
+    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={undefined} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('The newest readings cannot be read right now.');
   });
 
+  it('never says "on chain" for readings the backend read from its own database', () => {
+    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(5, 'database'), obs(20, 'database')]} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
+    const line = screen.getByTestId('station-report-reporting');
+    expect(line).toHaveTextContent('2 readings received by the site (not confirmed on chain) in the last 20 min');
+    expect(line.textContent).not.toMatch(/readings on chain/);
+  });
+
+  it('keeps ageing the newest reading while the poll returns the same rows', () => {
+    jest.useFakeTimers();
+    try {
+      let clock = NOW;
+      const rows = [obs(5), obs(20)];
+      render(<StationReportSummaryCard stationId="st_0123456789ab" observations={rows} observationsPending={false} rewardTrail={undefined} compareShown={false} now={() => clock} />);
+      expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('newest 5 min ago');
+      clock += 3 * 3_600_000;
+      act(() => { jest.advanceTimersByTime(SUMMARY_CLOCK_MS); });
+      expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('newest 3 h 5 min ago');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('copies the page address, and says what to do when the clipboard is refused', async () => {
+    window.history.replaceState({}, '', '/weather/station/st_0123456789ab?ref=private-note#wallet');
     const writeText = jest.fn<(s: string) => Promise<void>>().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    render(<StationReportSummaryCard observations={[obs(5)]} observationsPending={false} rewardTrail={TRAIL} compareShown={false} now={now} />);
+    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(5)]} observationsPending={false} rewardTrail={TRAIL} compareShown={false} now={now} />);
     await act(async () => { fireEvent.click(screen.getByTestId('station-report-copy-link')); });
-    expect(writeText).toHaveBeenCalledWith(window.location.href);
+    // The station's own page: no query string or fragment from the address bar.
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/weather/station/st_0123456789ab`);
     expect(screen.getByRole('status')).toHaveTextContent('Link copied');
     await act(async () => { fireEvent.click(screen.getByTestId('station-report-copy-link')); });
     expect(screen.getByRole('status')).toHaveTextContent('Copy the address bar instead');

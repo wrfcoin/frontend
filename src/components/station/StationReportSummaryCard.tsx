@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Box, Button, Card, CardContent, Stack, Typography } from '@mui/material';
 import { Assessment as ReportIcon, Link as LinkIcon } from '@mui/icons-material';
 import type { StationObservation } from '../../services/apiClient';
@@ -36,6 +36,8 @@ function Row({ label, children, testId }: { label: string; children: React.React
 }
 
 export interface StationReportSummaryCardProps {
+  /** The station id from the page's route: the copied link is built from it, never from the address bar. */
+  stationId: string;
   /** Newest chain readings; undefined when the read failed or is not live. */
   observations: StationObservation[] | undefined;
   observationsPending: boolean;
@@ -47,7 +49,16 @@ export interface StationReportSummaryCardProps {
   now?: () => number;
 }
 
+/** How often the ages are worked out again when no new rows arrive. */
+export const SUMMARY_CLOCK_MS = 30_000;
+
+/** The station's page on this site: origin plus path, never the query string or fragment of the address bar. */
+export function canonicalStationUrl(origin: string, stationId: string): string {
+  return `${origin}/weather/station/${encodeURIComponent(stationId)}`;
+}
+
 export default function StationReportSummaryCard({
+  stationId,
   observations,
   observationsPending,
   rewardTrail,
@@ -55,16 +66,22 @@ export default function StationReportSummaryCard({
   now = Date.now,
 }: StationReportSummaryCardProps) {
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
+  // A poll that returns the same rows keeps the same array, so the clock ticks on its own: a station that
+  // stopped reporting must not look fresh.
+  const [nowMs, setNowMs] = useState(() => now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(now()), SUMMARY_CLOCK_MS);
+    return () => clearInterval(id);
+  }, [now]);
   const reporting = useMemo(
-    // The clock is read when the rows change, which is every poll.
-    () => (observations ? summarizeRecentReporting(observations, now()) : null),
-    [observations, now],
+    () => (observations ? summarizeRecentReporting(observations, Math.max(nowMs, now())) : null),
+    [observations, nowMs, now],
   );
   const rewards = useMemo(() => countRewardTrail(rewardTrail), [rewardTrail]);
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(canonicalStationUrl(window.location.origin, stationId));
       setCopied('done');
     } catch {
       setCopied('failed');
@@ -78,7 +95,7 @@ export default function StationReportSummaryCard({
   else {
     reportingText = (
       <>
-        {plural(reporting.readings, 'reading')} on chain in the last {formatDuration(reporting.spanMs + reporting.sinceNewestMs)}
+        {plural(reporting.readings, 'reading')} {reporting.onChain ? 'on chain' : 'received by the site (not confirmed on chain)'} in the last {formatDuration(reporting.spanMs + reporting.sinceNewestMs)}
         {'; newest '}{formatDuration(reporting.sinceNewestMs)} ago
         {reporting.longestGapMs !== null && <>{'; longest gap between readings '}{formatDuration(reporting.longestGapMs)}</>}.
       </>

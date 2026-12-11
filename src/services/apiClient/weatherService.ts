@@ -111,10 +111,16 @@ export class WeatherService {
       throw new Error(STATION_OBSERVATIONS_NOT_LIVE);
     }
     const rows = Array.isArray(response.observations) ? response.observations : [];
+    const source = response.source === 'core4' ? 'chain' as const
+      : response.source === 'backend-db' ? 'database' as const
+        : undefined;
 
-    return rows.map((entry: any) => ({
+    // A row without a readable time is dropped on its own: one bad row in the window must not cost the
+    // station its other readings.
+    return rows.filter((entry: any) => readableTimestamp(entry?.timestamp)).map((entry: any) => ({
       stationId,
-      timestamp: requireTimestamp(entry.timestamp, `observation ${stationId}`),
+      timestamp: entry.timestamp as string,
+      ...(source ? { source } : {}),
       temperatureC: toNumber(entry.temperatureC ?? entry.temperature),
       humidityPct: toNumber(entry.humidityPct ?? entry.humidity),
       pressureHpa: toNumber(entry.pressureHpa ?? entry.pressure),
@@ -193,6 +199,10 @@ export class WeatherService {
       wrfEarned: undefined,
     }));
   }
+}
+
+function readableTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value));
 }
 
 function requireTimestamp(value: unknown, field: string): string {

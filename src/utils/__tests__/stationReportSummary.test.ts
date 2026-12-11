@@ -11,6 +11,8 @@ describe('summarizeRecentReporting', () => {
     const rows = [at(10), at(15), at(20), at(65), at(70), at(15), { timestamp: 'not a time' }];
     expect(summarizeRecentReporting(rows, NOW)).toEqual({
       status: 'ok',
+      // No row says where it came from, so nothing is claimed to be on chain.
+      onChain: false,
       readings: 5,
       newestAt: NOW - 10 * 60_000,
       oldestAt: NOW - 70 * 60_000,
@@ -28,7 +30,13 @@ describe('summarizeRecentReporting', () => {
     expect(one).toMatchObject({ status: 'ok', readings: 1, spanMs: 0, longestGapMs: null, sinceNewestMs: 5 * 60_000 });
   });
 
-  it('never reports a negative age for a reading stamped in the future', () => {
+  it('claims chain only when every readable row came from the chain', () => {
+    const chain = (m: number) => ({ ...at(m), source: 'chain' as const });
+    expect(summarizeRecentReporting([chain(5), chain(10), { timestamp: 'bad', source: 'database' as const }], NOW)).toMatchObject({ onChain: true });
+    expect(summarizeRecentReporting([chain(5), { ...at(10), source: 'database' as const }], NOW)).toMatchObject({ onChain: false });
+  });
+
+    it('never reports a negative age for a reading stamped in the future', () => {
     expect(summarizeRecentReporting([at(-3)], NOW)).toMatchObject({ sinceNewestMs: 0 });
   });
 });

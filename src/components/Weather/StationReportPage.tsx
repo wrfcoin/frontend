@@ -493,6 +493,7 @@ const StationReportPage: React.FC = () => {
       </Card>
 
       <StationReportSummaryCard
+        stationId={stationId}
         observations={observationsQuery.isError ? undefined : observationsQuery.data}
         observationsPending={observationsQuery.isPending}
         rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
