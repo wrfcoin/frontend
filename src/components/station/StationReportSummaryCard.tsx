@@ -41,6 +41,8 @@ export interface StationReportSummaryCardProps {
   /** Newest chain readings; undefined when the read failed or is not live. */
   observations: StationObservation[] | undefined;
   observationsPending: boolean;
+  /** The read answered, but no row in it had a readable time (not the same as "no readings"). */
+  observationsUnreadable?: boolean;
   /** The reading trail; undefined when it is off here or the read failed. */
   rewardTrail: StationRewardTrailView | undefined;
   /** Whether the "how does it compare" card is on this page. */
@@ -61,6 +63,7 @@ export default function StationReportSummaryCard({
   stationId,
   observations,
   observationsPending,
+  observationsUnreadable = false,
   rewardTrail,
   compareShown,
   now = Date.now,
@@ -90,14 +93,18 @@ export default function StationReportSummaryCard({
 
   let reportingText: React.ReactNode;
   if (observationsPending) reportingText = 'Loading the newest readings…';
+  else if (observationsUnreadable) reportingText = 'The newest readings came back without a readable time, so they are not counted.';
   else if (!reporting) reportingText = 'The newest readings cannot be read right now.';
   else if (reporting.status === 'none') reportingText = 'No readings from this station in the recent blocks.';
-  else {
+  else if (reporting.status === 'future_only') {
+    reportingText = `${plural(reporting.futureSkipped, 'reading')} with a time in the future, so not counted. Check the station's clock.`;
+  } else {
     reportingText = (
       <>
         {plural(reporting.readings, 'reading')} {reporting.onChain ? 'on chain' : 'received by the site (not confirmed on chain)'} in the last {formatDuration(reporting.spanMs + reporting.sinceNewestMs)}
         {'; newest '}{formatDuration(reporting.sinceNewestMs)} ago
         {reporting.longestGapMs !== null && <>{'; longest gap between readings '}{formatDuration(reporting.longestGapMs)}</>}.
+        {reporting.futureSkipped > 0 && <>{` ${plural(reporting.futureSkipped, 'reading')} with a time in the future left out.`}</>}
       </>
     );
   }
@@ -130,7 +137,9 @@ export default function StationReportSummaryCard({
               Copy link
             </Button>
             <Typography role="status" variant="caption" sx={{ color: textSecondary }}>
-              {copied === 'done' ? 'Link copied' : copied === 'failed' ? 'Copy the address bar instead' : ''}
+              {copied === 'done' ? 'Link copied' : copied === 'failed' ? (
+                <>Copy this link: <Box component="span" data-testid="station-report-link" sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>{canonicalStationUrl(window.location.origin, stationId)}</Box></>
+              ) : ''}
             </Typography>
           </Stack>
         </Stack>

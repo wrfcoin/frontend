@@ -87,7 +87,7 @@ export class WeatherService {
     const response = await this.client.get<any>(
       `/stations/${encodeURIComponent(stationId)}/observations?limit=1`,
     );
-    return this.observationRows(stationId, response);
+    return this.observationRows(stationId, response, 'strict');
   }
 
   /**
@@ -100,10 +100,15 @@ export class WeatherService {
     const response = await this.client.get<any>(
       `/stations/${encodeURIComponent(stationId)}/observations`,
     );
-    return this.observationRows(stationId, response);
+    return this.observationRows(stationId, response, 'per-row');
   }
 
-  private observationRows(stationId: string, response: any): StationObservation[] {
+  /**
+   * 'strict' (the one-row read every existing caller uses): an unreadable time fails the read, as before.
+   * 'per-row' (the report's window): an unreadable row is dropped on its own, but a window in which no row
+   * is readable fails with STATION_OBSERVATIONS_UNREADABLE, so it is never shown as "no readings".
+   */
+  private observationRows(stationId: string, response: any, mode: 'strict' | 'per-row'): StationObservation[] {
     // The producer answers HTTP 200 with `unavailable: ['observations']` when
     // core4 is down and the database holds no rows. That is not an empty
     // history, so it must not be returned as one.
@@ -115,11 +120,11 @@ export class WeatherService {
       : response.source === 'backend-db' ? 'database' as const
         : undefined;
 
-    // A row without a readable time is dropped on its own: one bad row in the window must not cost the
-    // station its other readings.
-    return rows.filter((entry: any) => readableTimestamp(entry?.timestamp)).map((entry: any) => ({
+    const kept = mode === 'strict' ? rows : rows.filter((entry: any) => readableTimestamp(entry?.timestamp));
+    if (mode === 'per-row' && rows.length > 0 && kept.length === 0) throw new Error(STATION_OBSERVATIONS_UNREADABLE);
+    return kept.map((entry: any) => ({
       stationId,
-      timestamp: entry.timestamp as string,
+      timestamp: requireTimestamp(entry.timestamp, `observation ${stationId}`),
       ...(source ? { source } : {}),
       temperatureC: toNumber(entry.temperatureC ?? entry.temperature),
       humidityPct: toNumber(entry.humidityPct ?? entry.humidity),
@@ -212,6 +217,7 @@ function requireTimestamp(value: unknown, field: string): string {
 
 export const STATION_QUALITY_NOT_LIVE = 'STATION_QUALITY_NOT_LIVE';
 export const STATION_OBSERVATIONS_NOT_LIVE = 'STATION_OBSERVATIONS_NOT_LIVE';
+export const STATION_OBSERVATIONS_UNREADABLE = 'STATION_OBSERVATIONS_UNREADABLE';
 
 // core4 contribution_status (native-chain launch_api routes/transactions.rs)
 // emits these values; only these two mean the reveal was accepted on chain.

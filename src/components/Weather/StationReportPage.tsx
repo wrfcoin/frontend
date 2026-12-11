@@ -72,6 +72,7 @@ import StationDerivedCard from '../station/StationDerivedCard';
 import StationReportSummaryCard from '../station/StationReportSummaryCard';
 import ApiError from '../../utils/apiError';
 import type { StationObservation } from '../../services/apiClient';
+import { STATION_OBSERVATIONS_UNREADABLE } from '../../services/apiClient/weatherService';
 import { useStationOwner } from '../../hooks/api/useStationOwnerQueries';
 import { StationChainRegistrationCard } from './StationChainRegistration';
 import { useStationCompareHistory, useStationSiteCheck } from '../../hooks/api/useStationCompareHistory';
@@ -496,6 +497,7 @@ const StationReportPage: React.FC = () => {
         stationId={stationId}
         observations={observationsQuery.isError ? undefined : observationsQuery.data}
         observationsPending={observationsQuery.isPending}
+        observationsUnreadable={observationsQuery.error instanceof Error && observationsQuery.error.message === STATION_OBSERVATIONS_UNREADABLE}
         rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
         compareShown={Boolean(knownStationId && !compareOff)}
       />

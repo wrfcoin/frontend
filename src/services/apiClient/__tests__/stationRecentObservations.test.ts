@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { WeatherService } from '../weatherService';
+import { STATION_OBSERVATIONS_UNREADABLE, WeatherService } from '../weatherService';
 
 const baseUrls = {
   api: 'https://api.test', weather: 'https://api.test', earnings: 'https://api.test',
@@ -50,6 +50,20 @@ describe('station report: recent observations read', () => {
       ['2026-12-11T11:55:00Z', 12.5],
       ['2026-12-11T11:45:00Z', 12.1],
     ]);
+  });
+
+  it('tells a window with no readable time apart from an empty one', async () => {
+    let body: unknown = { observations: [{ timestamp: null }, { timestamp: 'nope' }], source: 'core4' };
+    global.fetch = jest.fn(async () => json(body)) as typeof fetch;
+    const service = new WeatherService(baseUrls);
+    await expect(service.getRecentObservations('st_0123456789ab')).rejects.toThrow(STATION_OBSERVATIONS_UNREADABLE);
+    body = { observations: [], source: 'core4' };
+    await expect(service.getRecentObservations('st_0123456789ab')).resolves.toEqual([]);
+  });
+
+  it('the one-row read still fails on an unreadable time, as before', async () => {
+    global.fetch = jest.fn(async () => json({ observations: [{ timestamp: null, temperatureC: 1 }], source: 'core4' })) as typeof fetch;
+    await expect(new WeatherService(baseUrls).getLatestObservations('st_0123456789ab')).rejects.toThrow(/timestamp is unavailable/);
   });
 
   it('keeps the one-row read for every other caller', async () => {

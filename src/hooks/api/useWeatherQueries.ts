@@ -14,7 +14,11 @@ import {
   type WeatherStation,
 } from '../../services/apiClient';
 import type { WeatherStationSnapshot } from '../../lib/weatherViewModels';
-import { STATION_OBSERVATIONS_NOT_LIVE, STATION_QUALITY_NOT_LIVE } from '../../services/apiClient/weatherService';
+import {
+  STATION_OBSERVATIONS_NOT_LIVE,
+  STATION_OBSERVATIONS_UNREADABLE,
+  STATION_QUALITY_NOT_LIVE,
+} from '../../services/apiClient/weatherService';
 import ApiError from '../../utils/apiError';
 
 // "No live quality score yet" is the backend's answer, not a transport
@@ -26,7 +30,7 @@ export function retryStationQuality(failureCount: number, error: unknown): boole
 }
 
 export function retryStationObservations(failureCount: number, error: unknown): boolean {
-  if (error instanceof Error && error.message === STATION_OBSERVATIONS_NOT_LIVE) return false;
+  if (error instanceof Error && (error.message === STATION_OBSERVATIONS_NOT_LIVE || error.message === STATION_OBSERVATIONS_UNREADABLE)) return false;
   return failureCount < 3;
 }
 

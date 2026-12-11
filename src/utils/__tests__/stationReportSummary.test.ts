@@ -13,6 +13,7 @@ describe('summarizeRecentReporting', () => {
       status: 'ok',
       // No row says where it came from, so nothing is claimed to be on chain.
       onChain: false,
+      futureSkipped: 0,
       readings: 5,
       newestAt: NOW - 10 * 60_000,
       oldestAt: NOW - 70 * 60_000,
@@ -36,7 +37,17 @@ describe('summarizeRecentReporting', () => {
     expect(summarizeRecentReporting([chain(5), { ...at(10), source: 'database' as const }], NOW)).toMatchObject({ onChain: false });
   });
 
-    it('never reports a negative age for a reading stamped in the future', () => {
+    it('leaves readings stamped in the future out of every figure, and counts them', () => {
+    // 5 and 20 min old, plus one an hour ahead of the clock.
+    const view = summarizeRecentReporting([at(5), at(20), at(-60)], NOW);
+    expect(view).toMatchObject({
+      status: 'ok', readings: 2, futureSkipped: 1,
+      newestAt: NOW - 5 * 60_000, spanMs: 15 * 60_000, longestGapMs: 15 * 60_000, sinceNewestMs: 5 * 60_000,
+    });
+    expect(summarizeRecentReporting([at(-60), at(-90)], NOW)).toEqual({ status: 'future_only', futureSkipped: 2 });
+  });
+
+  it('never reports a negative age for a reading stamped in the future', () => {
     expect(summarizeRecentReporting([at(-3)], NOW)).toMatchObject({ sinceNewestMs: 0 });
   });
 });

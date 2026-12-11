@@ -52,6 +52,21 @@ describe('StationReportSummaryCard', () => {
     expect(screen.queryByTestId('station-report-neighbours')).toBeNull();
   });
 
+  it('says when the readings had no readable time, and when they were all stamped in the future', () => {
+    const { unmount } = render(<StationReportSummaryCard stationId="st_0123456789ab" observations={undefined} observationsPending={false} observationsUnreadable rewardTrail={undefined} compareShown={false} now={now} />);
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('came back without a readable time');
+    unmount();
+    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(-60)]} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent("1 reading with a time in the future, so not counted. Check the station's clock.");
+  });
+
+  it('leaves a future-stamped reading out of a mixed window and says so', () => {
+    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(5), obs(20), obs(-60)]} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent(
+      '2 readings on chain in the last 20 min; newest 5 min ago; longest gap between readings 15 min. 1 reading with a time in the future left out.',
+    );
+  });
+
   it('tells a failed read apart from an empty one', () => {
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={undefined} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('The newest readings cannot be read right now.');
@@ -89,6 +104,8 @@ describe('StationReportSummaryCard', () => {
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/weather/station/st_0123456789ab`);
     expect(screen.getByRole('status')).toHaveTextContent('Link copied');
     await act(async () => { fireEvent.click(screen.getByTestId('station-report-copy-link')); });
-    expect(screen.getByRole('status')).toHaveTextContent('Copy the address bar instead');
+    // The fallback shows the same clean link to copy by hand, never the address bar.
+    expect(screen.getByRole('status')).toHaveTextContent(`Copy this link: ${window.location.origin}/weather/station/st_0123456789ab`);
+    expect(screen.getByRole('status').textContent).not.toMatch(/address bar|private-note|#wallet/);
   });
 });

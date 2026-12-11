@@ -20,6 +20,8 @@ export interface RecentReporting {
   status: 'ok';
   /** True only when every counted row says it was read from the chain (core4). */
   onChain: boolean;
+  /** Rows stamped more than FUTURE_SKEW_MS ahead of the clock: left out of every figure, only counted. */
+  futureSkipped: number;
   /** Readings with a readable time in the window. */
   readings: number;
   newestAt: number;
@@ -32,16 +34,22 @@ export interface RecentReporting {
   sinceNewestMs: number;
 }
 
-export type RecentReportingView = RecentReporting | { status: 'none' };
+export type RecentReportingView = RecentReporting | { status: 'none' } | { status: 'future_only'; futureSkipped: number };
+
+/** Clock slack before a reading counts as "in the future" (the backend's own reveal skew allowance). */
+export const FUTURE_SKEW_MS = 5 * 60_000;
 
 /** Rows may arrive in any order and may repeat a time; unreadable times are skipped. */
 export function summarizeRecentReporting(
   rows: ReadonlyArray<{ timestamp: string; source?: 'chain' | 'database' }>,
   now: number,
 ): RecentReportingView {
-  const readable = rows.filter((row) => Number.isFinite(Date.parse(row.timestamp)));
+  const parsed = rows.map((row) => ({ row, t: Date.parse(row.timestamp) })).filter((p) => Number.isFinite(p.t));
+  // A reading stamped in the future is a clock problem, not the newest reading: it is left out and counted.
+  const readable = parsed.filter((p) => p.t <= now + FUTURE_SKEW_MS).map((p) => p.row);
+  const futureSkipped = parsed.length - readable.length;
   const times = Array.from(new Set(readable.map((row) => Date.parse(row.timestamp)))).sort((a, b) => a - b);
-  if (times.length === 0) return { status: 'none' };
+  if (times.length === 0) return futureSkipped > 0 ? { status: 'future_only', futureSkipped } : { status: 'none' };
   let longestGapMs: number | null = null;
   for (let i = 1; i < times.length; i += 1) {
     const gap = times[i] - times[i - 1];
@@ -52,6 +60,7 @@ export function summarizeRecentReporting(
   return {
     status: 'ok',
     onChain: readable.every((row) => row.source === 'chain'),
+    futureSkipped,
     readings: times.length,
     newestAt,
     oldestAt,
