@@ -19,7 +19,7 @@ const { default: StationReportPage } = await import('../StationReportPage');
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 let requests: string[] = [];
 
-function installBackend() {
+function installBackend(extraRows: Array<Record<string, unknown>> = []) {
   requests = [];
   global.fetch = jest.fn(async (input: Parameters<typeof fetch>[0]) => {
     const url = new URL(String(input), 'https://test.invalid');
@@ -31,7 +31,7 @@ function installBackend() {
     }
     if (url.pathname === '/api/stations/st_0123456789ab/observations') {
       // Only the bare read gets the window; a limit=1 read would get one row.
-      const rows = [5, 10, 15, 50].map((m) => ({ timestamp: ago(m), temperatureC: 10 }));
+      const rows = [...extraRows, ...[5, 10, 15, 50].map((m) => ({ timestamp: ago(m), temperatureC: 10 }))];
       return json(200, { observations: url.search === '' ? rows : rows.slice(0, 1), source: 'core4' });
     }
     return json(404, { error: { code: 'NOT_FOUND' } });
@@ -56,5 +56,23 @@ describe('station report summary on the station page', () => {
     expect(observationReads.length).toBeGreaterThan(0);
     expect(new Set(observationReads)).toEqual(new Set(['/api/stations/st_0123456789ab/observations']));
     expect(requests.some((r) => r.includes('/earnings'))).toBe(false);
+  });
+
+  it('uses no future-stamped reading anywhere on the page: not the latest values, not the proof link', async () => {
+    // An hour ahead of the clock, with its own temperature and a chain commit id.
+    installBackend([{ timestamp: ago(-60), temperatureC: 40, commitId: 'ab'.repeat(32), height: 999 }]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(React.createElement(QueryClientProvider, { client },
+      React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+        React.createElement(Suspense, { fallback: null },
+          React.createElement(Routes, null,
+            React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+    await screen.findByText('Fixture station');
+    await waitFor(() => expect(screen.getByTestId('station-report-reporting')).toHaveTextContent(/4 readings on chain/));
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('1 reading with a time in the future left out.');
+    // 10 °C = 50.0 °F from the past rows; the future row's 40 °C (104.0 °F) is not the latest reading.
+    expect(screen.getByText('50.0°F')).toBeInTheDocument();
+    expect(screen.queryByText('104.0°F')).toBeNull();
+    expect(screen.queryByTestId('station-latest-proof-link')).toBeNull();
   });
 });

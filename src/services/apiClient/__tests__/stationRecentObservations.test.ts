@@ -61,6 +61,18 @@ describe('station report: recent observations read', () => {
     await expect(service.getRecentObservations('st_0123456789ab')).resolves.toEqual([]);
   });
 
+  it('a missing or malformed observations list is unreadable, not "no readings"', async () => {
+    let body: unknown = {};
+    global.fetch = jest.fn(async () => json(body)) as typeof fetch;
+    const service = new WeatherService(baseUrls);
+    for (const bad of [{ source: 'core4' }, { observations: null, source: 'core4' }, { observations: {}, source: 'core4' }, { observations: 'x' }]) {
+      body = bad;
+      await expect(service.getRecentObservations('st_0123456789ab')).rejects.toThrow(STATION_OBSERVATIONS_UNREADABLE);
+    }
+    body = { observations: [], source: 'core4' };
+    await expect(service.getRecentObservations('st_0123456789ab')).resolves.toEqual([]);
+  });
+
   it('the one-row read still fails on an unreadable time, as before', async () => {
     global.fetch = jest.fn(async () => json({ observations: [{ timestamp: null, temperatureC: 1 }], source: 'core4' })) as typeof fetch;
     await expect(new WeatherService(baseUrls).getLatestObservations('st_0123456789ab')).rejects.toThrow(/timestamp is unavailable/);

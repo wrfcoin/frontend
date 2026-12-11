@@ -39,6 +39,11 @@ export type RecentReportingView = RecentReporting | { status: 'none' } | { statu
 /** Clock slack before a reading counts as "in the future" (the backend's own reveal skew allowance). */
 export const FUTURE_SKEW_MS = 5 * 60_000;
 
+/** The one clock-skew rule for the whole station page: a reading stamped further ahead than this is not used. */
+export function isFutureReading(row: { timestamp: string }, now: number): boolean {
+  return Date.parse(row.timestamp) > now + FUTURE_SKEW_MS;
+}
+
 /** Rows may arrive in any order and may repeat a time; unreadable times are skipped. */
 export function summarizeRecentReporting(
   rows: ReadonlyArray<{ timestamp: string; source?: 'chain' | 'database' }>,
@@ -81,10 +86,12 @@ export interface RewardCounts {
 }
 
 /** Counts per reading. A reading the app could not read counts as unknown, never as settled. */
-export function countRewardTrail(view: StationRewardTrailView | undefined): RewardCounts | null {
+export function countRewardTrail(view: StationRewardTrailView | undefined, shown = Infinity): RewardCounts | null {
   if (!view || view.status !== 'ok' || view.rows.length === 0) return null;
-  const counts: RewardCounts = { readings: view.rows.length, settled: 0, waiting: 0, notEligible: 0, unknown: 0 };
-  for (const row of view.rows) {
+  // Only the rows the trail card lists, so "details below" always matches what is below.
+  const rows = view.rows.slice(0, shown);
+  const counts: RewardCounts = { readings: rows.length, settled: 0, waiting: 0, notEligible: 0, unknown: 0 };
+  for (const row of rows) {
     const states = Object.values(row.steps).map((step) => step.state);
     if (row.unknown || states.includes('unknown')) counts.unknown += 1;
     else if (row.steps.settled.state === 'done') counts.settled += 1;

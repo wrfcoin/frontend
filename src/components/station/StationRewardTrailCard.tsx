@@ -144,7 +144,10 @@ export interface StationRewardTrailCardProps {
   limit?: number;
 }
 
-export default function StationRewardTrailCard({ view, unavailable, limit = 5 }: StationRewardTrailCardProps) {
+/** How many readings the card lists; the station report summary counts the same ones. */
+export const REWARD_TRAIL_SHOWN = 5;
+
+export default function StationRewardTrailCard({ view, unavailable, limit = REWARD_TRAIL_SHOWN }: StationRewardTrailCardProps) {
   if (!unavailable && view?.status === 'ok' && (view.pendingAvailable !== undefined || view.rows.some(r => r.timeline))) {
     return (
       <Box data-testid="station-reward-trail">

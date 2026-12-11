@@ -45,6 +45,18 @@ describe('StationReportSummaryCard', () => {
     expect(all).not.toMatch(/WRF|uptime \d|%|°/);
   });
 
+  it('counts the same readings the trail card lists below (5), not the whole trail', () => {
+    const many = normalizeStationRewardTrail({
+      readings: Array.from({ length: 7 }, (_, i) => ({ commitId: H(100 + i), readingHeight: 500 + i, trail: {
+        stage: 'in_wallet', unknown: false, submitted: done, accepted: { state: 'done', height: 500 + i },
+        eligible: { ...done, amount: ONE }, settled: { state: 'done', height: 510 + i, amount: ONE }, inWallet: done } })),
+      window: { readings: 7, complete: true, scope: 'recent-observations' },
+      amountUnits: { denomination: 'WRF', baseUnitDecimals: 8 }, source: 'core4',
+    });
+    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(5)]} observationsPending={false} rewardTrail={many} compareShown={false} now={now} />);
+    expect(screen.getByTestId('station-report-rewards')).toHaveTextContent('Of the 5 newest readings: 5 paid and settled on chain.');
+  });
+
   it('says so when there is nothing to read, and hides the neighbours line when the compare card is off', () => {
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[]} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('No readings from this station in the recent blocks.');

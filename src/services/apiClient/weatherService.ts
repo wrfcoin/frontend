@@ -115,6 +115,8 @@ export class WeatherService {
     if (Array.isArray(response.unavailable) && response.unavailable.includes('observations')) {
       throw new Error(STATION_OBSERVATIONS_NOT_LIVE);
     }
+    // The report's window must not read a missing or malformed list as "no readings".
+    if (mode === 'per-row' && !Array.isArray(response?.observations)) throw new Error(STATION_OBSERVATIONS_UNREADABLE);
     const rows = Array.isArray(response.observations) ? response.observations : [];
     const source = response.source === 'core4' ? 'chain' as const
       : response.source === 'backend-db' ? 'database' as const

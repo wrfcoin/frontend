@@ -70,6 +70,7 @@ import StationCompareCard from '../station/StationCompareCard';
 import StationRewardTrailCard from '../station/StationRewardTrailCard';
 import StationDerivedCard from '../station/StationDerivedCard';
 import StationReportSummaryCard from '../station/StationReportSummaryCard';
+import { isFutureReading } from '../../utils/stationReportSummary';
 import ApiError from '../../utils/apiError';
 import type { StationObservation } from '../../services/apiClient';
 import { STATION_OBSERVATIONS_UNREADABLE } from '../../services/apiClient/weatherService';
@@ -222,6 +223,15 @@ const StationReportPage: React.FC = () => {
   const rewardTrailOff = rewardTrailQuery.error instanceof ApiError && rewardTrailQuery.error.status === 404;
   // The newest readings (up to 25), not just one: the chart and the report summary both need a window.
   const observationsQuery = useRecentObservations(knownStationId);
+  // One clock-skew rule for the whole page: a reading stamped in the future is not the latest reading, not a
+  // chart point and not a proof link. The summary gets every row so it can say how many were left out.
+  const observations = useMemo(
+    () => {
+      const nowMs = Date.now();
+      return (observationsQuery.data ?? []).filter((row) => !isFutureReading(row, nowMs));
+    },
+    [observationsQuery.data],
+  );
   const qualityQuery = useStationQuality(knownStationId);
   const submissionsQuery = useSubmissionLog(knownStationId);
   // Calibration certificate (core4#388/#435): public, read by the station's alias. A 404 means the
@@ -254,7 +264,7 @@ const StationReportPage: React.FC = () => {
     return projectStationDetail(
       buildWeatherStationViewModel({
         station,
-        observations: observationsQuery.data ?? [],
+        observations,
         quality: qualityQuery.data ?? null,
         earnings: earningsSummaryQuery.data ?? null,
         submissions: submissionsQuery.data ?? [],
@@ -263,7 +273,7 @@ const StationReportPage: React.FC = () => {
     );
   }, [
     earningsSummaryQuery.data,
-    observationsQuery.data,
+    observations,
     qualityQuery.data,
     station,
     submissionsQuery.data,
@@ -272,19 +282,19 @@ const StationReportPage: React.FC = () => {
   // Only a chain observation carries a commit id; a database fallback row gets no proof link.
   // The backend answers newest first; pick by time anyway so the order of the rows never matters.
   const latestObservation = useMemo(
-    () => (observationsQuery.data ?? []).reduce<StationObservation | undefined>(
+    () => observations.reduce<StationObservation | undefined>(
       (newest, row) => (newest === undefined || Date.parse(row.timestamp) > Date.parse(newest.timestamp) ? row : newest),
       undefined,
     ),
-    [observationsQuery.data],
+    [observations],
   );
   const latestProofPath = latestObservation?.commitId
     ? proofPagePath(latestObservation.commitId, latestObservation.height ?? null)
     : null;
 
   const filteredObservations = useMemo(
-    () => filterObservationsByRange(observationsQuery.data ?? [], timeRange),
-    [observationsQuery.data, timeRange],
+    () => filterObservationsByRange(observations, timeRange),
+    [observations, timeRange],
   );
   // backend#1232: lifetime is the node-proven total for the reward address. 'station' means this
   // station alone holds that address; 'address' is a shared total and is labelled as such.

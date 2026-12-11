@@ -3,6 +3,7 @@ import { Box, Button, Card, CardContent, Stack, Typography } from '@mui/material
 import { Assessment as ReportIcon, Link as LinkIcon } from '@mui/icons-material';
 import type { StationObservation } from '../../services/apiClient';
 import type { StationRewardTrailView } from '../../utils/stationRewardTrail';
+import { REWARD_TRAIL_SHOWN } from './StationRewardTrailCard';
 import {
   countRewardTrail,
   formatDuration,
@@ -80,7 +81,7 @@ export default function StationReportSummaryCard({
     () => (observations ? summarizeRecentReporting(observations, Math.max(nowMs, now())) : null),
     [observations, nowMs, now],
   );
-  const rewards = useMemo(() => countRewardTrail(rewardTrail), [rewardTrail]);
+  const rewards = useMemo(() => countRewardTrail(rewardTrail, REWARD_TRAIL_SHOWN), [rewardTrail]);
 
   const copyLink = async () => {
     try {
