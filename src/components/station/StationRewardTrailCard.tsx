@@ -1,3 +1,4 @@
+import ReadingTimeline from './ReadingTimeline';
 import React from 'react';
 import { Alert, Box, Stack, Typography } from '@mui/material';
 import { Timeline as TrailIcon } from '@mui/icons-material';
@@ -144,6 +145,17 @@ export interface StationRewardTrailCardProps {
 }
 
 export default function StationRewardTrailCard({ view, unavailable, limit = 5 }: StationRewardTrailCardProps) {
+  if (!unavailable && view?.status === 'ok' && (view.pendingAvailable !== undefined || view.rows.some(r => r.timeline))) {
+    return (
+      <Box data-testid="station-reward-trail">
+        <Typography variant="h6" component="h2" fontWeight={700}>Reading timeline</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          The reveal window lasts at least 3 blocks. Votes can arrive after inclusion.
+        </Typography>
+        <ReadingTimeline view={view} limit={limit} />
+      </Box>
+    );
+  }
   return (
     <Box data-testid="station-reward-trail">
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.75 }}>

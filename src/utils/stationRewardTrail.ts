@@ -20,7 +20,13 @@ export interface TrailStep {
   amountWrf: string | null;
 }
 
+export interface ReadingTimeline {
+  observedAt: number | null;
+  votes: { approvals: number; rejections: number; quorum: number; reached: boolean } | null;
+}
+
 export interface TrailRow {
+  timeline?: ReadingTimeline;
   commitId: string;
   readingHeight: number | null;
   unknown: boolean;
@@ -32,7 +38,8 @@ export interface TrailRow {
 }
 
 export type StationRewardTrailView =
-  | { status: 'ok'; rows: TrailRow[]; windowComplete: boolean }
+  | { status: 'ok'; rows: TrailRow[]; windowComplete: boolean;
+      pendingAvailable?: boolean; pending?: { committedAt: number; expiresAt: number } }
   /** The server answered but sent no trail (older backend) or no readable rows. */
   | { status: 'not_available'; reason: string };
 
@@ -97,6 +104,20 @@ function step(stage: TrailStageKey, raw: unknown): TrailStep {
   };
 }
 
+function parseTimeline(raw: unknown): ReadingTimeline | undefined {
+  if (!isObj(raw)) return undefined;
+  const time = height(raw.observedAt);
+  const observedAt = time && time < 253402300800 ? time : null;
+  const v = isObj(raw.votes) ? raw.votes : {};
+  const approvals = height(v.approvals);
+  const rejections = height(v.rejections);
+  const quorum = height(v.quorum);
+  const votes = approvals !== null && rejections !== null && approvals + rejections > 0
+    && quorum && v.reached === (approvals >= quorum)
+    ? { approvals, rejections, quorum, reached: approvals >= quorum } : null;
+  return { observedAt, votes };
+}
+
 export function normalizeStationRewardTrail(raw: unknown): StationRewardTrailView {
   if (!isObj(raw)) throw new Error('reward trail: unreadable response');
   if (!Array.isArray(raw.readings) || Array.isArray(raw.unavailable)) {
@@ -111,7 +132,7 @@ export function normalizeStationRewardTrail(raw: unknown): StationRewardTrailVie
     const trail = item.trail;
     const steps = Object.fromEntries(TRAIL_STAGES.map((k) => [k, step(k, trail[k])])) as Record<TrailStageKey, TrailStep>;
     rows.push({
-      commitId,
+      commitId, timeline: parseTimeline(item.timeline),
       readingHeight: height(item.readingHeight),
       unknown: trail.unknown === true || TRAIL_STAGES.some((k) => steps[k].state === 'unknown'),
       steps,
@@ -119,13 +140,19 @@ export function normalizeStationRewardTrail(raw: unknown): StationRewardTrailVie
       amountSettled: steps.settled.amountWrf !== null,
     });
   }
-  if (rows.length === 0) {
+  const pendingAvailable = typeof raw.pendingAvailable === 'boolean' ? raw.pendingAvailable : undefined;
+  const p = isObj(raw.pending) ? raw.pending : {};
+  const committedAt = height(p.committedAt);
+  const expiresAt = height(p.expiresAt);
+  const pending = pendingAvailable && committedAt && expiresAt && expiresAt >= committedAt
+    ? { committedAt, expiresAt } : undefined;
+  if (!rows.length && !pending && (pendingAvailable === undefined || raw.readings.length)) {
     return raw.readings.length === 0
       ? { status: 'not_available', reason: 'This station has no recent readings on chain.' }
       : { status: 'not_available', reason: 'Reading stages could not be read from this server.' };
   }
   const window = isObj(raw.window) ? raw.window : {};
-  return { status: 'ok', rows, windowComplete: window.complete === true };
+  return { status: 'ok', rows, pending, pendingAvailable, windowComplete: window.complete === true };
 }
 
 /** The furthest stage with a record behind it. */

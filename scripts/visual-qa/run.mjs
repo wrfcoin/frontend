@@ -548,9 +548,12 @@ async function runViewport(browser, vp, tall, theme) {
         await page.unroute(() => true);
         await installRoutes(page, fx, { rewardTrail: 'ok' });
         await loadRoute(page, '/weather/station/st-1', errors);
-        await page.getByTestId('station-reward-trail').getByText('In the owner’s wallet.').waitFor({ timeout: 15_000 });
+        await page.getByTestId('station-reward-trail').getByText('Attester votes').waitFor({ timeout: 15_000 });
         await page.getByTestId('station-reward-trail').evaluate(el => el.scrollIntoView({ block: 'start' }));
         await capture(page, errors, 'station-detail-reward-trail', '/weather/station/st-1 (reading trail)', suffix);
+        await page.getByRole('combobox', { name: 'Choose a reading' }).selectOption({ index: 1 });
+        await page.getByRole('link', { name: /View block totals/ }).waitFor({ timeout: 10_000 });
+        await capture(page, errors, 'station-detail-paid', '/weather/station/st-1 (payment block)', suffix);
         await page.unroute(() => true);
         await installRoutes(page, fx);
       } catch (e) { console.log('FAIL station-detail-reward-trail', suffix, String(e).slice(0, 160)); report.push({ name: 'station-detail-reward-trail', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }

@@ -1,10 +1,10 @@
 /**
  * @jest-environment jsdom
  */
-import { describe, expect, it, afterEach } from '@jest/globals';
+import { describe, expect, it, jest, afterEach } from '@jest/globals';
 import React from 'react';
 import '@testing-library/jest-dom';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import StationRewardTrailCard from '../StationRewardTrailCard';
 import { furthestStage, normalizeStationRewardTrail } from '../../../utils/stationRewardTrail';
 
@@ -154,5 +154,78 @@ describe('<StationRewardTrailCard>', () => {
     const many = Array.from({ length: 8 }, (_, i) => ({ ...waiting, commitId: H(10 + i), readingHeight: 500 - i }));
     render(<StationRewardTrailCard view={normalizeStationRewardTrail(body(many))} unavailable={false} />);
     expect(screen.getAllByText(/^Reading in block #/)).toHaveLength(5);
+  });
+});
+
+describe('station reading timeline', () => {
+  const timeline = { observedAt: 1790000001, votes: { approvals: 1, rejections: 1, quorum: 2, reached: false } };
+  const show = (readings: unknown[], extra = {}) => render(
+    <StationRewardTrailCard view={normalizeStationRewardTrail(body(readings, { pendingAvailable: true, ...extra }))} unavailable={false} />
+  );
+  const original = global.fetch;
+  afterEach(() => { global.fetch = original; });
+
+  it('shows a commit before the first reveal with the actual deadline', () => {
+    show([], { pending: { committedAt: 500, expiresAt: 503 } });
+    expect(screen.getByText(/Committed in block #500/)).toBeInTheDocument();
+    expect(screen.getByText(/by block #503/)).toBeInTheDocument();
+    expect(screen.queryByText(/no recent readings/i)).toBeNull();
+  });
+  it('shows recorded votes and separate inclusion without guessing why anyone rejected', () => {
+    show([{ ...waiting, timeline }]);
+    expect(screen.getByText(/1 of 2 approvals · 1 rejection/)).toBeInTheDocument();
+    expect(screen.getByText(/Included in block #462/)).toBeInTheDocument();
+    expect(screen.getByText(/No reward record yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Observed .*UTC/)).toBeInTheDocument();
+    expect(screen.queryByText(/reference check|missed/i)).toBeNull();
+  });
+  it('switches readings and verifies the payment block before offering explorer totals', async () => {
+    global.fetch = jest.fn(async () => new Response(JSON.stringify({ height: 470, metadata: {
+      reward_entries_summary: { count: 2, total_amount: '200000000' },
+    } }))) as typeof fetch;
+    show([{ ...waiting, timeline }, { ...inWallet, timeline: { ...timeline, votes: null } }]);
+    expect(global.fetch).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: H(1) } });
+    expect(screen.getByText(/1 WRF in block #470/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /View block totals/ })).toHaveAttribute('href', '/explore/block/470');
+    expect(screen.getByText(/Vote counts unavailable/)).toBeInTheDocument();
+  });
+  it('keeps the explorer waiting when a different block answers', async () => {
+    global.fetch = jest.fn(async () => new Response(JSON.stringify({ height: 471 }))) as typeof fetch;
+    show([{ ...inWallet, timeline: { ...timeline, votes: { ...timeline.votes, approvals: 2, reached: true } } }]);
+    expect(await screen.findByText(/Block totals unavailable/)).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText(/2 of 2 approvals/)).toBeInTheDocument();
+  });
+  it('fails only the proven zero payout and drops malformed votes and deadlines', () => {
+    show([{ ...waiting, timeline: { ...timeline, votes: { ...timeline.votes, approvals: -1 } },
+      trail: { ...waiting.trail, eligible: { state: 'not_eligible', reason: 'zero_amount' } } }],
+    { pending: { committedAt: 500, expiresAt: 499 } });
+    expect(screen.getByText(/The reward amount was zero/)).toBeInTheDocument();
+    expect(screen.getByText('Failed')).toBeInTheDocument();
+    expect(screen.getByText(/Vote counts unavailable/)).toBeInTheDocument();
+    expect(screen.queryByText(/#499/)).toBeNull();
+  });
+  it.each([
+    ['provenance_not_reward_eligible', 'Reading source is ineligible'],
+    ['reward_not_finalized', 'Payment is not final'],
+    ['block_not_finalized', 'Payment is not final'],
+    ['account_missing', 'Wallet credit unconfirmed'],
+    ['account_credit_short', 'Wallet credit unconfirmed'],
+    ['block_not_found_in_scan_window', 'The block search could not confirm payment'],
+    ['block_scan_incomplete', 'The block search could not confirm payment'],
+    ['evidence_unavailable', 'Payment evidence unavailable'],
+  ])('explains %s without claiming payment', (reason, copy) => {
+    const stage = reason.startsWith('account') ? 'inWallet'
+      : reason.includes('finalized') || reason.startsWith('block') ? 'settled' : 'eligible';
+    show([{ ...inWallet, timeline, trail: { ...inWallet.trail, [stage]: { state: 'unknown', reason } } }]);
+    expect(screen.getByText(new RegExp(copy))).toBeInTheDocument();
+    expect(screen.queryByText(/WRF in block/)).toBeNull();
+  });
+
+  it('offers registration and connection checks for an empty scan', () => {
+    show([], { pendingAvailable: false });
+    expect(screen.getByText(/Check station registration/)).toBeInTheDocument();
+    expect(screen.getByText(/Pending commits unavailable/)).toBeInTheDocument();
   });
 });
