@@ -107,6 +107,25 @@ export function useLatestObservations(stationId: string | undefined) {
   });
 }
 
+/**
+ * The station report's recent window (weatherService.getRecentObservations): the same read as
+ * useLatestObservations but bare, so it returns the newest readings (up to 25) instead of one. Polled
+ * less often than the one-row read; the backend caches the chain tail for 30 s anyway.
+ */
+export function useRecentObservations(stationId: string | undefined) {
+  return useQuery({
+    queryKey: ['weather', 'observations', 'recent', stationId ?? ''] as const,
+    queryFn: () => {
+      if (!stationId) throw new Error('Station ID is required');
+      return weatherService.getRecentObservations(stationId);
+    },
+    enabled: Boolean(stationId),
+    staleTime: 30_000,
+    refetchInterval: 30_000,
+    retry: retryStationObservations,
+  });
+}
+
 export function useStationQuality(stationId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.weather.quality(stationId || ''),

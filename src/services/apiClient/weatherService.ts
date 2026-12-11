@@ -87,6 +87,23 @@ export class WeatherService {
     const response = await this.client.get<any>(
       `/stations/${encodeURIComponent(stationId)}/observations?limit=1`,
     );
+    return this.observationRows(stationId, response);
+  }
+
+  /**
+   * The station's newest chain readings, newest first: the bare read (no query), which the backend answers
+   * with its default window of up to 25 rows from the recent chain tail. The public edge admits exactly
+   * this form and `limit=1`, nothing else. Only the station report page asks for it; map popups and
+   * lists keep the one-row read.
+   */
+  async getRecentObservations(stationId: string): Promise<StationObservation[]> {
+    const response = await this.client.get<any>(
+      `/stations/${encodeURIComponent(stationId)}/observations`,
+    );
+    return this.observationRows(stationId, response);
+  }
+
+  private observationRows(stationId: string, response: any): StationObservation[] {
     // The producer answers HTTP 200 with `unavailable: ['observations']` when
     // core4 is down and the database holds no rows. That is not an empty
     // history, so it must not be returned as one.

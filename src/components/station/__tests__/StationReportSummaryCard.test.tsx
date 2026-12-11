@@ -1,0 +1,70 @@
+/**
+ * @jest-environment jsdom
+ */
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import React from 'react';
+import '@testing-library/jest-dom';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import StationReportSummaryCard from '../StationReportSummaryCard';
+import { normalizeStationRewardTrail } from '../../../utils/stationRewardTrail';
+
+const NOW = Date.parse('2026-12-11T12:00:00Z');
+const now = () => NOW;
+const obs = (minutesAgo: number) => ({ stationId: 'st_0123456789ab', timestamp: new Date(NOW - minutesAgo * 60_000).toISOString(), temperatureC: 12 });
+
+const H = (n: number) => n.toString(16).padStart(64, '0');
+const done = { state: 'done' };
+const notReached = { state: 'not_reached' };
+const ONE = { baseUnits: '100000000', wrf: '1' };
+const TRAIL = normalizeStationRewardTrail({
+  readings: [
+    { commitId: H(1), readingHeight: 401, trail: { stage: 'in_wallet', unknown: false, submitted: done, accepted: { state: 'done', height: 401 },
+      eligible: { ...done, amount: ONE }, settled: { state: 'done', height: 410, amount: ONE }, inWallet: done } },
+    { commitId: H(2), readingHeight: 402, trail: { stage: 'accepted', unknown: false, submitted: done, accepted: { state: 'done', height: 402 },
+      eligible: { state: 'pending', reason: 'no_reward_record' }, settled: notReached, inWallet: notReached } },
+  ],
+  window: { readings: 2, complete: true, scope: 'recent-observations' },
+  amountUnits: { denomination: 'WRF', baseUnitDecimals: 8 }, source: 'core4',
+});
+
+afterEach(() => { cleanup(); jest.restoreAllMocks(); });
+
+describe('StationReportSummaryCard', () => {
+  it('sums up recent reporting and the reading trail in counts, with no amount and no location', () => {
+    render(<StationReportSummaryCard observations={[obs(5), obs(20), obs(80)]} observationsPending={false} rewardTrail={TRAIL} compareShown now={now} />);
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent(
+      '3 readings on chain in the last 1 h 20 min; newest 5 min ago; longest gap between readings 1 h.',
+    );
+    expect(screen.getByTestId('station-report-rewards')).toHaveTextContent(
+      'Of the 2 newest readings: 1 paid and settled on chain, 1 waiting.',
+    );
+    expect(screen.getByTestId('station-report-neighbours')).toBeInTheDocument();
+    // It says what it cannot show instead of stretching the window into an uptime figure.
+    expect(screen.getByTestId('station-report-limits')).toHaveTextContent(/7 or 30 days/);
+    const all = screen.getByTestId('station-report-summary').textContent ?? '';
+    expect(all).not.toMatch(/WRF|uptime \d|%|°/);
+  });
+
+  it('says so when there is nothing to read, and hides the neighbours line when the compare card is off', () => {
+    render(<StationReportSummaryCard observations={[]} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('No readings from this station in the recent blocks.');
+    expect(screen.getByTestId('station-report-rewards')).toHaveTextContent('The reading trail is not available right now.');
+    expect(screen.queryByTestId('station-report-neighbours')).toBeNull();
+  });
+
+  it('tells a failed read apart from an empty one', () => {
+    render(<StationReportSummaryCard observations={undefined} observationsPending={false} rewardTrail={undefined} compareShown={false} now={now} />);
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('The newest readings cannot be read right now.');
+  });
+
+  it('copies the page address, and says what to do when the clipboard is refused', async () => {
+    const writeText = jest.fn<(s: string) => Promise<void>>().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<StationReportSummaryCard observations={[obs(5)]} observationsPending={false} rewardTrail={TRAIL} compareShown={false} now={now} />);
+    await act(async () => { fireEvent.click(screen.getByTestId('station-report-copy-link')); });
+    expect(writeText).toHaveBeenCalledWith(window.location.href);
+    expect(screen.getByRole('status')).toHaveTextContent('Link copied');
+    await act(async () => { fireEvent.click(screen.getByTestId('station-report-copy-link')); });
+    expect(screen.getByRole('status')).toHaveTextContent('Copy the address bar instead');
+  });
+});

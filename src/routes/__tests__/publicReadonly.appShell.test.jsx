@@ -244,7 +244,8 @@ const ROUTES = [
     path: `/weather/station/${ALIAS}`,
     expect: [
       '/api/weather/stations',
-      `/api/stations/${ALIAS}/observations?limit=1`,
+      // The station report reads the newest readings: the bare form, which the edge admits.
+      `/api/stations/${ALIAS}/observations`,
       `/api/stations/${ALIAS}/quality`,
       `/api/stations/${ALIAS}/submissions`,
     ],
@@ -279,10 +280,11 @@ describe('Stage 1.5 public build through the real App shell', () => {
       const targets = fetched.map(request => request.target);
       expect(targets).toEqual(expect.arrayContaining(['/api/capabilities', ...route.expect]));
       // The window really ran the pollers: capabilities polls every 60 s,
-      // station observations every 15 s.
+      // station observations every 30 s.
       expect(targets.filter(target => target === '/api/capabilities').length).toBeGreaterThanOrEqual(2);
       if (route.path.startsWith('/weather/station/')) {
-        expect(targets.filter(target => target.endsWith('/observations?limit=1')).length).toBeGreaterThanOrEqual(4);
+        expect(targets.filter(target => target.endsWith('/observations')).length).toBeGreaterThanOrEqual(3);
+        expect(targets.filter(target => target.endsWith('/observations?limit=1'))).toEqual([]);
         // Name only: no "ID:" subtitle in the public build.
         expect(view.container.textContent).toContain('Hilltop station');
         expect(view.container.textContent).not.toContain('ID: ');

@@ -1,0 +1,96 @@
+/**
+ * The station report's summary (Epic 21 item 2): what a visitor can learn about one station from reads the
+ * page already makes, in a few plain lines.
+ *
+ *  - Recent reporting, from GET /api/stations/<alias>/observations with no query: the station's newest
+ *    chain readings (up to 25, newest first; backend chain-station-tail.ts reads a few hundred recent
+ *    blocks). It says how many readings that window holds, the time they span, the longest gap between
+ *    two of them and how long ago the newest one arrived. It is a recent window, never an uptime record:
+ *    nothing public keeps a 7- or 30-day history of when a station reported, and this module does not
+ *    pretend to.
+ *  - Rewards, from the reading trail (stationRewardTrail.ts): how many of the newest readings are settled
+ *    on chain, waiting, not eligible or unknown. Counts only. No amount is added up here (owner ruling
+ *    2026-11-19: no total on the public page).
+ *
+ * Nothing here reads or emits a location.
+ */
+import type { StationRewardTrailView } from './stationRewardTrail';
+
+export interface RecentReporting {
+  status: 'ok';
+  /** Readings with a readable time in the window. */
+  readings: number;
+  newestAt: number;
+  oldestAt: number;
+  /** newestAt - oldestAt, in ms. */
+  spanMs: number;
+  /** Longest time between two consecutive readings in the window, in ms; null with fewer than 2. */
+  longestGapMs: number | null;
+  /** now - newestAt, in ms (0 when the newest reading is stamped in the future). */
+  sinceNewestMs: number;
+}
+
+export type RecentReportingView = RecentReporting | { status: 'none' };
+
+/** Rows may arrive in any order and may repeat a time; unreadable times are skipped. */
+export function summarizeRecentReporting(rows: ReadonlyArray<{ timestamp: string }>, now: number): RecentReportingView {
+  const times = Array.from(new Set(
+    rows.map((row) => Date.parse(row.timestamp)).filter((t) => Number.isFinite(t)),
+  )).sort((a, b) => a - b);
+  if (times.length === 0) return { status: 'none' };
+  let longestGapMs: number | null = null;
+  for (let i = 1; i < times.length; i += 1) {
+    const gap = times[i] - times[i - 1];
+    if (longestGapMs === null || gap > longestGapMs) longestGapMs = gap;
+  }
+  const newestAt = times[times.length - 1];
+  const oldestAt = times[0];
+  return {
+    status: 'ok',
+    readings: times.length,
+    newestAt,
+    oldestAt,
+    spanMs: newestAt - oldestAt,
+    longestGapMs,
+    sinceNewestMs: Math.max(0, now - newestAt),
+  };
+}
+
+export interface RewardCounts {
+  readings: number;
+  /** The settled step is done: core4 says the reward is final and credited. */
+  settled: number;
+  /** Eligible or accepted but not settled yet. */
+  waiting: number;
+  notEligible: number;
+  unknown: number;
+}
+
+/** Counts per reading. A reading the app could not read counts as unknown, never as settled. */
+export function countRewardTrail(view: StationRewardTrailView | undefined): RewardCounts | null {
+  if (!view || view.status !== 'ok' || view.rows.length === 0) return null;
+  const counts: RewardCounts = { readings: view.rows.length, settled: 0, waiting: 0, notEligible: 0, unknown: 0 };
+  for (const row of view.rows) {
+    const states = Object.values(row.steps).map((step) => step.state);
+    if (row.unknown || states.includes('unknown')) counts.unknown += 1;
+    else if (row.steps.settled.state === 'done') counts.settled += 1;
+    else if (states.includes('not_eligible')) counts.notEligible += 1;
+    else counts.waiting += 1;
+  }
+  return counts;
+}
+
+/** "45 min", "2 h 5 min", "3 d 4 h". Whole minutes, rounded down; under a minute reads "under 1 min". */
+export function formatDuration(ms: number): string {
+  const minutes = Math.floor(Math.max(0, ms) / 60_000);
+  if (minutes < 1) return 'under 1 min';
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    const rest = minutes % 60;
+    return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+  }
+  const days = Math.floor(hours / 24);
+  const restH = hours % 24;
+  return restH === 0 ? `${days} d` : `${days} d ${restH} h`;
+}

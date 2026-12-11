@@ -435,7 +435,8 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
  * `options.rewardTrail`: 'off' (default: the 404 before the backend and edge serve it, card hidden) or 'ok' (the
  * reading trail: one reading in the wallet, one settled with the wallet move unknown, one waiting for attesters,
  * one not eligible, one whose pay block is out of the node's search window).
- * `options.observations`: 'mild' (default: dew point only), 'hot' (heat index range) or 'cold' (wind chill range).
+ * `options.observations`: 'mild' (default: dew point only), 'hot' (heat index range), 'cold' (wind chill range) or
+ *   'gap' (the mild rows with an hour missing in the middle, for the station report's longest gap).
  * `options.siteCheck`: 'off' (default: the 404 while STATION_SITE_CHECK_ENABLED is not true) or 'flagged' (the owner's
  * "has this station moved?" hint). Answered only to a request that carries the wallet session token.
  * `options.forecastCheck`: 'populated' (default), 'empty' (nothing scored yet) or 'off' (the 404 while
@@ -619,7 +620,7 @@ export async function installRoutes(page, fx, options = {}) {
         ],
         notCompared: [{ variable: 'pressure_hpa', reason: "Station pressure depends on each station's height above sea level, so it is not compared." }], source: 'core4+nws' });
     }
-    if ((m = /^\/api\/stations\/([^/]+)\/(observations|quality|submissions)$/.exec(p))) return json(route, m[2] === 'observations' ? { observations: observationsMode === 'hot' ? fx.OBSERVATIONS.map((o, i) => ({ ...o, temperatureC: 33.4 - i * 0.2, humidityPct: 64 + i })) : observationsMode === 'cold' ? fx.OBSERVATIONS.map((o, i) => ({ ...o, temperatureC: -8.5 - i * 0.2, humidityPct: 78, windSpeedMs: 6.2 })) : fx.OBSERVATIONS, source: 'backend-db', unavailable: [] } : m[2] === 'quality' ? { overall: 0.93, dimensions: [{ name: 'completeness', score: 0.97 }, { name: 'timeliness', score: 0.91 }, { name: 'plausibility', score: 0.9 }], advisory: false, unavailable: [] } : { submissions: fx.SUBMISSIONS, source: 'backend-db', limit: 25, offset: 0 });
+    if ((m = /^\/api\/stations\/([^/]+)\/(observations|quality|submissions)$/.exec(p))) return json(route, m[2] === 'observations' ? { observations: observationsMode === 'hot' ? fx.OBSERVATIONS.map((o, i) => ({ ...o, temperatureC: 33.4 - i * 0.2, humidityPct: 64 + i })) : observationsMode === 'cold' ? fx.OBSERVATIONS.map((o, i) => ({ ...o, temperatureC: -8.5 - i * 0.2, humidityPct: 78, windSpeedMs: 6.2 })) : observationsMode === 'gap' ? fx.OBSERVATIONS.filter((_, i) => i < 4 || i > 7) : fx.OBSERVATIONS, source: 'backend-db', unavailable: [] } : m[2] === 'quality' ? { overall: 0.93, dimensions: [{ name: 'completeness', score: 0.97 }, { name: 'timeliness', score: 0.91 }, { name: 'plausibility', score: 0.9 }], advisory: false, unavailable: [] } : { submissions: fx.SUBMISSIONS, source: 'backend-db', limit: 25, offset: 0 });
     if ((m = /^\/api\/weather\/stations\/([^/]+)$/.exec(p))) { const st = fx.STATIONS.find(x => x.stationId === decodeURIComponent(m[1])); return st ? json(route, { station: st, ...st }) : json(route, { error: 'not found' }, 404); }
     if ((m = /^\/api\/operators\/(c_[0-9a-f]{24})\/profile$/.exec(p))) return json(route, { profile: fx.PROFILE });
     if (p === '/api/forecasters' || p.startsWith('/api/forecasters/')) {

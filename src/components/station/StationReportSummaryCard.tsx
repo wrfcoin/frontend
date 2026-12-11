@@ -1,0 +1,135 @@
+import React, { useMemo, useState } from 'react';
+import { Box, Button, Card, CardContent, Stack, Typography } from '@mui/material';
+import { Assessment as ReportIcon, Link as LinkIcon } from '@mui/icons-material';
+import type { StationObservation } from '../../services/apiClient';
+import type { StationRewardTrailView } from '../../utils/stationRewardTrail';
+import {
+  countRewardTrail,
+  formatDuration,
+  summarizeRecentReporting,
+} from '../../utils/stationReportSummary';
+
+/**
+ * Station report summary (Epic 21 item 2): the top of a station's public page, in a few plain lines a
+ * weather hobbyist can share. Everything comes from reads the page already makes: the newest chain
+ * readings and the reading trail. It adds no location and no amount. It says plainly what it cannot
+ * show yet (a 7- or 30-day uptime record), instead of stretching a recent window into one.
+ */
+
+const text = 'var(--wrf-ds-text-primary, #F8FAFC)';
+const textSecondary = 'var(--wrf-ds-text-secondary, #94A3B8)';
+const border = 'var(--wrf-ds-border, #334155)';
+const card = 'var(--wrf-ds-bg-secondary, #1E293B)';
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function Row({ label, children, testId }: { label: string; children: React.ReactNode; testId: string }) {
+  return (
+    <Box
+      data-testid={testId}
+      sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '11rem 1fr' }, gap: { xs: 0.25, sm: 2 }, py: 1.25, borderTop: `1px solid ${border}` }}
+    >
+      <Typography variant="body2" sx={{ color: textSecondary, fontWeight: 600 }}>{label}</Typography>
+      <Typography variant="body2" component="div" sx={{ color: text }}>{children}</Typography>
+    </Box>
+  );
+}
+
+export interface StationReportSummaryCardProps {
+  /** Newest chain readings; undefined when the read failed or is not live. */
+  observations: StationObservation[] | undefined;
+  observationsPending: boolean;
+  /** The reading trail; undefined when it is off here or the read failed. */
+  rewardTrail: StationRewardTrailView | undefined;
+  /** Whether the "how does it compare" card is on this page. */
+  compareShown: boolean;
+  /** Clock for tests. */
+  now?: () => number;
+}
+
+export default function StationReportSummaryCard({
+  observations,
+  observationsPending,
+  rewardTrail,
+  compareShown,
+  now = Date.now,
+}: StationReportSummaryCardProps) {
+  const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
+  const reporting = useMemo(
+    // The clock is read when the rows change, which is every poll.
+    () => (observations ? summarizeRecentReporting(observations, now()) : null),
+    [observations, now],
+  );
+  const rewards = useMemo(() => countRewardTrail(rewardTrail), [rewardTrail]);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied('done');
+    } catch {
+      setCopied('failed');
+    }
+  };
+
+  let reportingText: React.ReactNode;
+  if (observationsPending) reportingText = 'Loading the newest readings…';
+  else if (!reporting) reportingText = 'The newest readings cannot be read right now.';
+  else if (reporting.status === 'none') reportingText = 'No readings from this station in the recent blocks.';
+  else {
+    reportingText = (
+      <>
+        {plural(reporting.readings, 'reading')} on chain in the last {formatDuration(reporting.spanMs + reporting.sinceNewestMs)}
+        {'; newest '}{formatDuration(reporting.sinceNewestMs)} ago
+        {reporting.longestGapMs !== null && <>{'; longest gap between readings '}{formatDuration(reporting.longestGapMs)}</>}.
+      </>
+    );
+  }
+
+  let rewardsText: React.ReactNode;
+  if (!rewards) rewardsText = 'The reading trail is not available right now.';
+  else {
+    const parts = [`${rewards.settled} paid and settled on chain`];
+    if (rewards.waiting > 0) parts.push(`${rewards.waiting} waiting`);
+    if (rewards.notEligible > 0) parts.push(`${rewards.notEligible} not eligible`);
+    if (rewards.unknown > 0) parts.push(`${rewards.unknown} unknown`);
+    rewardsText = `Of the ${plural(rewards.readings, 'newest reading')}: ${parts.join(', ')}. Each reading's amount and blocks are in the reading trail below.`;
+  }
+
+  return (
+    <Card
+      data-testid="station-report-summary"
+      sx={{ bgcolor: card, border: `1px solid ${border}`, borderRadius: 3, color: text, mb: 3 }}
+    >
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={1.5} sx={{ mb: 1.5 }}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <ReportIcon sx={{ color: '#38BDF8' }} />
+            <Typography variant="h6" component="h2" sx={{ color: text, fontWeight: 700 }}>
+              Station report
+            </Typography>
+          </Stack>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Button size="small" variant="outlined" startIcon={<LinkIcon />} onClick={copyLink} data-testid="station-report-copy-link">
+              Copy link
+            </Button>
+            <Typography role="status" variant="caption" sx={{ color: textSecondary }}>
+              {copied === 'done' ? 'Link copied' : copied === 'failed' ? 'Copy the address bar instead' : ''}
+            </Typography>
+          </Stack>
+        </Stack>
+
+        <Row label="Recent reporting" testId="station-report-reporting">{reportingText}</Row>
+        <Row label="Rewards" testId="station-report-rewards">{rewardsText}</Row>
+        {compareShown && (
+          <Row label="Neighbours" testId="station-report-neighbours">
+            The newest reading next to nearby stations and the nearest National Weather Service observation is further down this page.
+          </Row>
+        )}
+        <Row label="Not shown yet" testId="station-report-limits">
+          Uptime and missing hours over 7 or 30 days: the network does not publish a per-station history of when it reported yet.
+          This page shows only its newest readings.
+        </Row>
+      </CardContent>
+    </Card>
+  );
+}

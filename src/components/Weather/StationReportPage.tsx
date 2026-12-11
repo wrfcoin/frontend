@@ -46,7 +46,7 @@ import {
 
 import { proofPagePath } from '../../services/publicReadonlyApi';
 import {
-  useLatestObservations,
+  useRecentObservations,
   useStationCalibration,
   useStationCompare,
   useStationQuality,
@@ -69,7 +69,9 @@ import StationCalibrationCard, { CalibrationBadge } from '../station/StationCali
 import StationCompareCard from '../station/StationCompareCard';
 import StationRewardTrailCard from '../station/StationRewardTrailCard';
 import StationDerivedCard from '../station/StationDerivedCard';
+import StationReportSummaryCard from '../station/StationReportSummaryCard';
 import ApiError from '../../utils/apiError';
+import type { StationObservation } from '../../services/apiClient';
 import { useStationOwner } from '../../hooks/api/useStationOwnerQueries';
 import { StationChainRegistrationCard } from './StationChainRegistration';
 import { useStationCompareHistory, useStationSiteCheck } from '../../hooks/api/useStationCompareHistory';
@@ -217,7 +219,8 @@ const StationReportPage: React.FC = () => {
   // carries stages, heights and each reading's own amount (owner ruling 2026-11-19), never a total. A 404 means it is not live here (backend or edge): hidden.
   const rewardTrailQuery = useStationRewardTrail(knownStationId);
   const rewardTrailOff = rewardTrailQuery.error instanceof ApiError && rewardTrailQuery.error.status === 404;
-  const observationsQuery = useLatestObservations(knownStationId);
+  // The newest readings (up to 25), not just one: the chart and the report summary both need a window.
+  const observationsQuery = useRecentObservations(knownStationId);
   const qualityQuery = useStationQuality(knownStationId);
   const submissionsQuery = useSubmissionLog(knownStationId);
   // Calibration certificate (core4#388/#435): public, read by the station's alias. A 404 means the
@@ -266,7 +269,14 @@ const StationReportPage: React.FC = () => {
   ]);
 
   // Only a chain observation carries a commit id; a database fallback row gets no proof link.
-  const latestObservation = observationsQuery.data?.[0];
+  // The backend answers newest first; pick by time anyway so the order of the rows never matters.
+  const latestObservation = useMemo(
+    () => (observationsQuery.data ?? []).reduce<StationObservation | undefined>(
+      (newest, row) => (newest === undefined || Date.parse(row.timestamp) > Date.parse(newest.timestamp) ? row : newest),
+      undefined,
+    ),
+    [observationsQuery.data],
+  );
   const latestProofPath = latestObservation?.commitId
     ? proofPagePath(latestObservation.commitId, latestObservation.height ?? null)
     : null;
@@ -481,6 +491,13 @@ const StationReportPage: React.FC = () => {
           </Stack>
         </CardContent>
       </Card>
+
+      <StationReportSummaryCard
+        observations={observationsQuery.isError ? undefined : observationsQuery.data}
+        observationsPending={observationsQuery.isPending}
+        rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
+        compareShown={Boolean(knownStationId && !compareOff)}
+      />
 
       <Box
         sx={{
