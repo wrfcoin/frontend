@@ -555,6 +555,13 @@ async function runViewport(browser, vp, tall, theme) {
         await page.getByRole('link', { name: /View block totals/ }).waitFor({ timeout: 10_000 });
         await capture(page, errors, 'station-detail-paid', '/weather/station/st-1 (payment block)', suffix);
         await page.unroute(() => true);
+        await installRoutes(page, fx, { rewardTrail: 'pending' });
+        await loadRoute(page, '/weather/station/st-1', errors);
+        const trail = page.getByTestId('station-reward-trail');
+        await trail.getByText(/has until block #44816 to reveal/).waitFor({ timeout: 15_000 });
+        await trail.evaluate(el => el.scrollIntoView({ block: 'start' }));
+        await capture(page, errors, 'station-detail-pending', '/weather/station/st-1 (open reveal window)', suffix);
+        await page.unroute(() => true);
         await installRoutes(page, fx);
       } catch (e) { console.log('FAIL station-detail-reward-trail', suffix, String(e).slice(0, 160)); report.push({ name: 'station-detail-reward-trail', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }

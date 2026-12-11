@@ -39,7 +39,7 @@ export interface TrailRow {
 
 export type StationRewardTrailView =
   | { status: 'ok'; rows: TrailRow[]; windowComplete: boolean;
-      pendingAvailable?: boolean; pending?: { committedAt: number; expiresAt: number } }
+      pendingEnabled?: boolean; pendingAvailable?: boolean; pending?: { committedAt: number; expiresAt: number } }
   /** The server answered but sent no trail (older backend) or no readable rows. */
   | { status: 'not_available'; reason: string };
 
@@ -140,11 +140,13 @@ export function normalizeStationRewardTrail(raw: unknown): StationRewardTrailVie
       amountSettled: steps.settled.amountWrf !== null,
     });
   }
+  // Older timeline responses only sent pendingAvailable and always attempted the read.
+  const pendingEnabled = raw.pendingEnabled !== false;
   const pendingAvailable = typeof raw.pendingAvailable === 'boolean' ? raw.pendingAvailable : undefined;
   const p = isObj(raw.pending) ? raw.pending : {};
   const committedAt = height(p.committedAt);
   const expiresAt = height(p.expiresAt);
-  const pending = pendingAvailable && committedAt && expiresAt && expiresAt >= committedAt
+  const pending = pendingEnabled && pendingAvailable && committedAt && expiresAt && expiresAt >= committedAt
     ? { committedAt, expiresAt } : undefined;
   if (!rows.length && !pending && (pendingAvailable === undefined || raw.readings.length)) {
     return raw.readings.length === 0
@@ -152,7 +154,7 @@ export function normalizeStationRewardTrail(raw: unknown): StationRewardTrailVie
       : { status: 'not_available', reason: 'Reading stages could not be read from this server.' };
   }
   const window = isObj(raw.window) ? raw.window : {};
-  return { status: 'ok', rows, pending, pendingAvailable, windowComplete: window.complete === true };
+  return { status: 'ok', rows, pending, pendingEnabled, pendingAvailable, windowComplete: window.complete === true };
 }
 
 /** The furthest stage with a record behind it. */

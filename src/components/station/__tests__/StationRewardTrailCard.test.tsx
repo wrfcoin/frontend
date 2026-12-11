@@ -168,7 +168,8 @@ describe('station reading timeline', () => {
   it('shows a commit before the first reveal with the actual deadline', () => {
     show([], { pending: { committedAt: 500, expiresAt: 503 } });
     expect(screen.getByText(/Committed in block #500/)).toBeInTheDocument();
-    expect(screen.getByText(/by block #503/)).toBeInTheDocument();
+    expect(screen.queryByText(/check the connection/i)).toBeNull();
+    expect(screen.getByText(/has until block #503 to reveal .*3-block window/i)).toBeInTheDocument();
     expect(screen.queryByText(/no recent readings/i)).toBeNull();
   });
   it('shows recorded votes and separate inclusion without guessing why anyone rejected', () => {
@@ -223,8 +224,13 @@ describe('station reading timeline', () => {
     expect(screen.queryByText(/WRF in block/)).toBeNull();
   });
 
+  it('keeps revealed readings visible without a retry warning when pending reads are disabled', () => {
+    show([{ ...waiting, timeline }], { pendingEnabled: false, pendingAvailable: false });
+    expect(screen.queryByText(/Pending commits unavailable/)).toBeNull();
+    expect(screen.getByText(/Included in block #462/)).toBeInTheDocument();
+  });
   it('offers registration and connection checks for an empty scan', () => {
-    show([], { pendingAvailable: false });
+    show([], { pendingEnabled: true, pendingAvailable: false });
     expect(screen.getByText(/Check station registration/)).toBeInTheDocument();
     expect(screen.getByText(/Pending commits unavailable/)).toBeInTheDocument();
   });

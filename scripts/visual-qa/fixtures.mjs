@@ -598,7 +598,9 @@ export async function installRoutes(page, fx, options = {}) {
       const row = (n, h, stage, unknown, eligible, settled, inWallet) => ({ commitId: H(n), readingHeight: h,
         timeline: { observedAt: 1790000000 + n * 300, votes: { approvals: n === 5 ? 1 : 2, rejections: n === 5 ? 1 : 0, quorum: 2, reached: n !== 5 } },
         trail: { stage, unknown, submitted: done, accepted: { state: 'done', height: h }, eligible, settled, inWallet } });
-      return json(route, { pendingAvailable: true, readings: [
+      const pendingEnabled = rewardTrailMode === 'pending';
+      return json(route, { pendingEnabled, pendingAvailable: pendingEnabled,
+        pending: pendingEnabled ? { committedAt: 44813, expiresAt: 44816 } : null, readings: [
         row(5, 44812, 'accepted', false, { state: 'pending', reason: 'no_reward_record' }, notReached, notReached),
         row(4, 44805, 'in_wallet', false, { ...done, amount: amt('0.42', '42000000') }, { state: 'done', height: 44807, amount: amt('0.42', '42000000') }, done),
         row(3, 27398, 'settled', true, { ...done, amount: amt('0.42', '42000000') }, { state: 'done', height: 27400, amount: amt('0.42', '42000000') }, { state: 'unknown', reason: 'account_credit_short' }),

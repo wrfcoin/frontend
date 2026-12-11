@@ -80,7 +80,7 @@ export default function ReadingTimeline({ view, limit }: { view: View; limit: nu
   const paidHeight = state === 'Done' && row?.steps.settled.height;
   return (
     <Box data-testid="reading-timeline">
-      {view.pendingAvailable === false && <Typography variant="body2">Pending commits unavailable. Refresh to retry.</Typography>}
+      {view.pendingEnabled !== false && view.pendingAvailable === false && <Typography variant="body2">Pending commits unavailable. Refresh to retry.</Typography>}
       {!current ? <Typography variant="body2">No readings found in this scan. Check station registration and the station connection, then refresh.</Typography> : (
         <>
           {choices.length > 1 && (
@@ -99,7 +99,7 @@ export default function ReadingTimeline({ view, limit }: { view: View; limit: nu
             </Step>
             <Step title="Revealed" state={row ? 'Done' : 'Waiting'}>
               {row ? 'The chain accepted the reveal within its window.'
-                : `The sender must reveal by block #${pending?.expiresAt} (${windowSize}-block window). Check the connection.`}
+                : `The station has until block #${pending?.expiresAt} to reveal (${windowSize}-block window). Check again after that block.`}
             </Step>
             <Step title="Attester votes" state={votes?.reached || paidHeight ? 'Done' : 'Waiting'}>
               {votes ? `${votes.approvals} of ${votes.quorum} approvals · ${votes.rejections} rejection${votes.rejections === 1 ? '' : 's'}.${votes.reached ? '' : ' Check again after another block.'}`
