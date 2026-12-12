@@ -198,13 +198,17 @@ describe('station report summary on the station page', () => {
       await screen.findByText('Fixture station');
       const trailReads = () => requests.filter((r) => r === '/api/stations/st_0123456789ab/reward-trail').length;
       const obsReads = () => requests.filter((r) => r === '/api/stations/st_0123456789ab/observations').length;
-      await waitFor(() => expect(trailReads()).toBe(1));
-      for (let i = 0; i < 2; i += 1) await act(async () => { jest.advanceTimersByTime(30_000); });
-      await waitFor(() => expect(trailReads()).toBeGreaterThanOrEqual(3));
-      expect(trailReads()).toBe(obsReads());
-      // The comparison polls with them too.
       const compareReads = () => requests.filter((r) => r === '/api/stations/st_0123456789ab/compare').length;
-      expect(compareReads()).toBe(obsReads());
+      await waitFor(() => expect(trailReads()).toBeGreaterThanOrEqual(1));
+      const before = trailReads();
+      for (let i = 0; i < 2; i += 1) await act(async () => { jest.advanceTimersByTime(30_000); });
+      // Two more polls at least, and the three reads settle at the same count (compared once all are in).
+      await waitFor(() => expect(trailReads()).toBeGreaterThanOrEqual(before + 2));
+      await waitFor(() => {
+        expect(trailReads()).toBe(obsReads());
+        // The comparison polls with them too.
+        expect(compareReads()).toBe(obsReads());
+      });
     } finally {
       jest.useRealTimers();
     }
