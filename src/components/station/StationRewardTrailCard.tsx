@@ -10,7 +10,10 @@ import {
   shortId,
   type StationRewardTrailView,
   type TrailRow,
+  type TrailStageKey,
   type TrailState,
+  paidReason,
+  type PaidReason,
 } from '../../utils/stationRewardTrail';
 import { useIsDarkTheme } from '../../theme/ThemeProvider';
 
@@ -80,18 +83,37 @@ function Step({ label, state, height, amountWrf }: { label: string; state: Trail
   );
 }
 
-function summary(row: TrailRow): { line: string; state: TrailState } {
+function summary(row: TrailRow, reason: PaidReason): { line: string; state: TrailState } {
+  // Every line follows why the page's one paid rule (paidReason / isPaidRow) passed or failed.
+  if (reason === 'paid') return { line: 'In the owner’s wallet.', state: 'done' };
+  if (reason === 'unknown') return { line: 'The node marked this reading’s status as unknown.', state: 'unknown' };
+  if (reason === 'no_amount') return { line: 'Settled, but the settlement amount was not reported.', state: 'unknown' };
+  if (reason === 'no_height') return { line: 'Settled, but the pay block was not reported.', state: 'unknown' };
   const held = heldAt(row);
-  if (!held) return { line: 'In the owner’s wallet.', state: 'done' };
+  if (!held) return { line: 'Payment status unknown.', state: 'unknown' };
   return {
     line: reasonText(held.step.reason) ?? `${STAGE_LABEL[held.stage]}: ${TONE[held.step.state].word}.`,
     state: held.step.state,
   };
 }
 
+const AMOUNT_NOTE: Record<PaidReason, string> = {
+  paid: ' (settled)',
+  unknown: ' (status unknown)',
+  no_amount: ' (settlement amount not reported)',
+  no_height: ' (settlement block not reported)',
+  held: '',
+};
+
 function Row({ row }: { row: TrailRow }) {
   const isDark = useIsDarkTheme();
-  const s = summary(row);
+  // The badges, the summary line and the amount note all read the one paid rule's reason (paidReason):
+  // a "done" settled or in-wallet step without the evidence behind it is shown as unknown.
+  const reason = paidReason(row);
+  const s = summary(row, reason);
+  const paid = reason === 'paid';
+  const shownState = (k: TrailStageKey): TrailState =>
+    (k === 'settled' || k === 'inWallet') && row.steps[k].state === 'done' && !paid ? 'unknown' : row.steps[k].state;
   const tone = TONE[s.state];
   return (
     <Box component="li" sx={{ listStyle: 'none', border: `1px solid ${border}`, borderRadius: 2, p: { xs: 1.25, sm: 1.75 } }}>
@@ -118,8 +140,9 @@ function Row({ row }: { row: TrailRow }) {
           <Step
             key={k}
             label={STAGE_LABEL[k]}
-            state={row.steps[k].state}
-            height={k === 'accepted' || k === 'settled' ? row.steps[k].height : null}
+            state={shownState(k)}
+            // Block 0 is never a real reading or pay block: no "#0" next to a row that says the block was not reported.
+            height={(k === 'accepted' || k === 'settled') && (row.steps[k].height ?? 0) > 0 ? row.steps[k].height : null}
             amountWrf={row.steps[k].amountWrf}
           />
         ))}
@@ -130,7 +153,7 @@ function Row({ row }: { row: TrailRow }) {
       {row.amountWrf !== null && (
         <Typography variant="body2" data-testid="trail-reading-amount" sx={{ mt: 0.5, color: text, fontSize: '0.82rem' }}>
           This reading: <Box component="span" sx={{ fontWeight: 700 }}>{row.amountWrf} WRF</Box>
-          <Box component="span" sx={{ color: textSecondary }}>{row.amountSettled ? ' (settled)' : ' (eligible, not settled yet)'}</Box>
+          <Box component="span" sx={{ color: textSecondary }}>{reason === 'held' ? (row.amountSettled ? ' (settlement not confirmed)' : ' (eligible, not settled yet)') : AMOUNT_NOTE[reason]}</Box>
         </Typography>
       )}
     </Box>
@@ -144,12 +167,14 @@ export interface StationRewardTrailCardProps {
   limit?: number;
   /** The page's scan of recent blocks was cut short: these may not be the newest readings. */
   partial?: boolean;
+  /** The signed-in wallet owns this station: only then does the timeline give setup advice. */
+  isOwner?: boolean;
 }
 
 /** How many readings the card lists; the station report summary counts the same ones. */
 export const REWARD_TRAIL_SHOWN = 5;
 
-export default function StationRewardTrailCard({ view, unavailable, limit = REWARD_TRAIL_SHOWN, partial = false }: StationRewardTrailCardProps) {
+export default function StationRewardTrailCard({ view, unavailable, limit = REWARD_TRAIL_SHOWN, partial = false, isOwner = false }: StationRewardTrailCardProps) {
   // "Newest" only when neither the page's scan nor the trail's own window was cut short.
   const unsure = partial || (view?.status === 'ok' && !view.windowComplete);
   if (!unavailable && view?.status === 'ok' && (view.pendingAvailable !== undefined || view.rows.some(r => r.timeline))) {
@@ -159,7 +184,7 @@ export default function StationRewardTrailCard({ view, unavailable, limit = REWA
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
           The reveal window lasts at least 3 blocks. Votes can arrive after inclusion.
         </Typography>
-        <ReadingTimeline view={view} limit={limit} />
+        <ReadingTimeline view={view} limit={limit} isOwner={isOwner} />
       </Box>
     );
   }

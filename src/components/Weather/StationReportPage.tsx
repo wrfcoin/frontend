@@ -235,6 +235,9 @@ const StationReportPage: React.FC = () => {
   // Taken from the same cached answer as the rows: a failed refresh keeps both (React Query keeps the last
   // data), so the flag stays with the rows it describes until a successful read replaces both.
   const observationsPartial = observationsQuery.data?.partial === true;
+  const observationsDropped = observationsQuery.data?.dropped ?? 0;
+  // Either signal means a newer reading may be missing: the freshness rule treats both alike.
+  const freshnessUnsure = observationsPartial || observationsDropped > 0;
   const observations = useMemo(
     () => (observationsQuery.data?.rows ?? []).filter((row) => !isFutureReading(row, clockMs)),
     [observationsQuery.data, clockMs],
@@ -303,7 +306,7 @@ const StationReportPage: React.FC = () => {
 
   // One rule for every freshness word on this page (utils/readingFreshness.ts). Station metadata
   // (lastUpdatedAt) never stands in for a reading: a scan with no reading is said as such.
-  const headerFreshness = readingFreshness({ partial: observationsPartial, future: false, source: latestObservation ? 'scan' : 'none' });
+  const headerFreshness = readingFreshness({ partial: freshnessUnsure, future: false, source: latestObservation ? 'scan' : 'none' });
   const headerFreshnessText = observationsQuery.isPending
     ? 'Loading the latest reading…'
     : !latestObservation && observationsQuery.isError
@@ -315,7 +318,7 @@ const StationReportPage: React.FC = () => {
   const compareFuture = compareObservedAt !== null
     && isFutureReading({ timestamp: new Date(compareObservedAt * 1000).toISOString() }, clockMs);
   // The compare read is cached separately from the 30 s readings, so it never claims to be the newest.
-  const compareFreshness = readingFreshness({ partial: observationsPartial, future: compareFuture, source: 'compare' });
+  const compareFreshness = readingFreshness({ partial: freshnessUnsure, future: compareFuture, source: 'compare' });
 
   const filteredObservations = useMemo(
     () => filterObservationsByRange(observations, timeRange),
@@ -533,6 +536,7 @@ const StationReportPage: React.FC = () => {
         clockMs={clockMs}
         observations={observationsQuery.isError ? undefined : observationsQuery.data?.rows}
         observationsPartial={observationsPartial}
+        observationsDropped={observationsDropped}
         observationsPending={observationsQuery.isPending}
         observationsUnreadable={observationsQuery.error instanceof Error && observationsQuery.error.message === STATION_OBSERVATIONS_UNREADABLE}
         rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
@@ -559,7 +563,7 @@ const StationReportPage: React.FC = () => {
         <MetricCard icon={<UVIcon />} label="UV Index" value={formatValue(stationView.uvIndex, 1)} />
       </Box>
 
-      <StationDerivedCard reading={latestObservation} freshness={readingFreshness({ partial: observationsPartial, future: false, source: 'scan' })} />
+      <StationDerivedCard reading={latestObservation} freshness={readingFreshness({ partial: freshnessUnsure, future: false, source: 'scan' })} />
 
       <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, mb: 3 }}>
         <CardContent sx={{ p: 3 }}>
@@ -737,7 +741,7 @@ const StationReportPage: React.FC = () => {
       {knownStationId && !rewardTrailOff && (
         <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, color: palette.text, mb: 3 }}>
           <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-            <StationRewardTrailCard view={rewardTrailQuery.data} unavailable={rewardTrailQuery.isError} partial={observationsPartial} />
+            <StationRewardTrailCard view={rewardTrailQuery.data} unavailable={rewardTrailQuery.isError} partial={freshnessUnsure} isOwner={compareOwner !== null} />
           </CardContent>
         </Card>
       )}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { lookupPublicBlock } from '../../services/publicBlock';
-import { heldAt, shortId, type StationRewardTrailView, type TrailRow } from '../../utils/stationRewardTrail';
+import { heldAt, isPaidRow, shortId, type StationRewardTrailView, type TrailRow } from '../../utils/stationRewardTrail';
 
 type View = Extract<StationRewardTrailView, { status: 'ok' }>;
 type State = 'Done' | 'Waiting' | 'Failed';
@@ -43,15 +43,16 @@ function Explorer({ height }: { height: number }) {
   );
 }
 
-function payment(row: TrailRow | undefined): [State, string] {
+function payment(row: TrailRow | undefined, isOwner: boolean): [State, string] {
   if (!row) return ['Waiting', 'Check again after the reveal.'];
   const held = heldAt(row);
-  if (!held && row.amountSettled && row.steps.settled.height) {
+  if (isPaidRow(row)) {
     return ['Done', `${row.amountWrf} WRF in block #${row.steps.settled.height}. Credited to the owner.`];
   }
   switch (held?.step.reason) {
     case 'zero_amount': return ['Failed', 'The reward amount was zero. Check the next reading.'];
-    case 'provenance_not_reward_eligible': return ['Failed', 'Reading source is ineligible. Check station registration.'];
+    // Advice about the station's setup is for its owner; a visitor gets the fact only.
+    case 'provenance_not_reward_eligible': return ['Failed', isOwner ? 'Reading source is ineligible. Check station registration.' : 'Reading source is ineligible.'];
     case 'no_reward_record': return ['Waiting', 'No reward record yet. Check again after another block.'];
     case 'reward_not_finalized':
     case 'block_not_finalized': return ['Waiting', 'Payment is not final. Check again after another block.'];
@@ -63,7 +64,8 @@ function payment(row: TrailRow | undefined): [State, string] {
   }
 }
 
-export default function ReadingTimeline({ view, limit }: { view: View; limit: number }) {
+/** `isOwner`: the signed-in wallet owns this station. Advice about the station's setup is for the owner only. */
+export default function ReadingTimeline({ view, limit, isOwner = false }: { view: View; limit: number; isOwner?: boolean }) {
   const [selected, select] = useState('');
   const rows = view.rows.slice(0, limit);
   const pending = view.pending;
@@ -76,12 +78,18 @@ export default function ReadingTimeline({ view, limit }: { view: View; limit: nu
   const row = rows.find(r => r.commitId === current?.id);
   const votes = row?.timeline?.votes;
   const observed = row?.timeline?.observedAt;
-  const [state, message] = payment(row);
+  const [state, message] = payment(row, isOwner);
   const paidHeight = state === 'Done' && row?.steps.settled.height;
   return (
     <Box data-testid="reading-timeline">
       {view.pendingEnabled !== false && view.pendingAvailable === false && <Typography variant="body2">Pending commits unavailable. Refresh to retry.</Typography>}
-      {!current ? <Typography variant="body2">No readings found in this scan. Check station registration and the station connection, then refresh.</Typography> : (
+      {!current ? (
+        <Typography variant="body2">
+          {isOwner
+            ? 'No readings found in this scan. Check station registration and the station connection, then refresh.'
+            : 'No readings found in this scan.'}
+        </Typography>
+      ) : (
         <>
           {choices.length > 1 && (
             <Box component="select" aria-label="Choose a reading" value={current.id} onChange={e => select(e.target.value)}
@@ -109,7 +117,7 @@ export default function ReadingTimeline({ view, limit }: { view: View; limit: nu
             <Step title="Block inclusion" state={row?.readingHeight ? 'Done' : 'Waiting'}>
               {row?.readingHeight ? `Included in block #${row.readingHeight}.` : 'Check again for the reveal block.'}
             </Step>
-            <Step title="Reward paid" state={state}>{message}</Step>
+            <Step title="Reward payment" state={state}>{message}</Step>
             {paidHeight ? <Explorer key={paidHeight} height={paidHeight} />
               : <Step title="Explorer" state="Waiting">Block totals need a confirmed payment block.</Step>}
           </Box>

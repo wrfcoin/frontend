@@ -14,7 +14,7 @@
  *
  * Nothing here reads or emits a location.
  */
-import type { StationRewardTrailView } from './stationRewardTrail';
+import { isPaidRow, type StationRewardTrailView } from './stationRewardTrail';
 
 export interface RecentReporting {
   status: 'ok';
@@ -99,8 +99,10 @@ export function countRewardTrail(view: StationRewardTrailView | undefined, shown
   const counts: RewardCounts = { readings: rows.length, settled: 0, waiting: 0, notEligible: 0, unknown: 0 };
   for (const row of rows) {
     const states = Object.values(row.steps).map((step) => step.state);
-    if (row.unknown || states.includes('unknown')) counts.unknown += 1;
-    else if (row.steps.settled.state === 'done') counts.settled += 1;
+    // "Paid" only by the timeline's rule (isPaidRow). A settled step without its amount or block is not
+    // proof of payment: it counts as unknown, never as paid.
+    if (isPaidRow(row)) counts.settled += 1;
+    else if (row.unknown || states.includes('unknown') || row.steps.settled.state === 'done') counts.unknown += 1;
     else if (states.includes('not_eligible')) counts.notEligible += 1;
     else counts.waiting += 1;
   }
