@@ -112,6 +112,11 @@ describe('station report summary on the station page', () => {
     const cases: Array<[string, { status: number; body: unknown }, boolean]> = [
       ['server error', { status: 503, body: { error: { code: 'COMPARE_UNAVAILABLE' } } }, false],
       ['no recent reading', { status: 200, body: { status: 'no_recent_reading', reason: 'nothing recent' } }, false],
+      // status ok but no reference at all (StationCompareCard.test.tsx "shows the reason when a reference is missing").
+      ['ok with nothing to compare', { status: 200, body: { ...ok,
+        nearby: { stations: 0, radiusKm: 100, reason: 'Not enough nearby stations: a nearby comparison needs at least 3 other stations within 100 km with a reading from about the same time.' },
+        nws: { stationIdentifier: null, observedAt: null, reason: 'The National Weather Service did not answer for this area (it covers the US only).' },
+        variables: [{ variable: 'temperature_c', mine: 25, closeWithin: 1.5, nearby: null, nws: null }] } }, false],
       ['a real comparison', { status: 200, body: ok }, true],
     ];
     for (const [, compare, shown] of cases) {
@@ -127,6 +132,9 @@ describe('station report summary on the station page', () => {
       await waitFor(() => expect(screen.getByTestId('station-compare')).toBeInTheDocument());
       if (shown) await waitFor(() => expect(screen.getByTestId('station-report-neighbours')).toBeInTheDocument());
       else expect(screen.queryByTestId('station-report-neighbours')).toBeNull();
+      // The summary and the compare card agree: the line is there exactly when the card has something to compare.
+      const nothing = screen.queryByTestId('station-compare-headline')?.textContent?.startsWith('Nothing to compare') ?? false;
+      if (screen.queryByTestId('station-compare-headline')) expect(nothing).toBe(!shown);
       cleanup();
     }
   });

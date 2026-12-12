@@ -138,14 +138,19 @@ export const PUBLIC_HEADLINE = 'The newest reading from this station, next to ne
  * One plain-language headline for the whole card. Only the station's owner gets the verdict
  * ("differs on temperature"); everyone else gets a neutral line.
  */
+/**
+ * True when the comparison has at least one reference value (nearby stations or NWS) for some variable. The
+ * compare card says "Nothing to compare with yet" exactly when this is false, and the station report's summary
+ * names the comparison only when it is true, so the two cannot disagree.
+ */
+export function hasComparison(view: StationCompareView | undefined): boolean {
+  return view?.status === 'ok' && view.rows.some(r => r.nearby !== null || r.nws !== null);
+}
+
 export function headline(view: StationCompareView, isOwner = true): string {
   if (view.status !== 'ok') return view.reason;
-  if (!isOwner) {
-    const any = view.rows.some(r => r.nearby !== null || r.nws !== null);
-    return any ? PUBLIC_HEADLINE : 'Nothing to compare with yet. The reasons are below.';
-  }
-  const judged = view.rows.flatMap(r => [r.nearby?.agreement, r.nws?.agreement]).filter(Boolean);
-  if (judged.length === 0) return 'Nothing to compare with yet. The reasons are below.';
+  if (!hasComparison(view)) return 'Nothing to compare with yet. The reasons are below.';
+  if (!isOwner) return PUBLIC_HEADLINE;
   const off = view.rows.filter(r => (r.nearby !== null && r.nearby.agreement !== 'close')
     || (r.nws !== null && r.nws.agreement !== 'close'));
   if (off.length === 0) return 'Your station agrees with its references.';
