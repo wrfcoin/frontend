@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { countRewardTrail, formatDuration, summarizeRecentReporting } from '../stationReportSummary';
-import { normalizeStationRewardTrail } from '../stationRewardTrail';
+import { isPaidRow, normalizeStationRewardTrail } from '../stationRewardTrail';
 
 const NOW = Date.parse('2026-12-11T12:00:00Z');
 const at = (minutesAgo: number) => ({ timestamp: new Date(NOW - minutesAgo * 60_000).toISOString() });
@@ -104,6 +104,13 @@ describe('countRewardTrail', () => {
     expect(countRewardTrail(trail([settled(1), settled(2), waiting, notEligible, settledButUnknown]))).toEqual({
       readings: 5, settled: 2, waiting: 1, notEligible: 1, unknown: 1,
     });
+  });
+
+  it('never counts a row the backend marks unknown as paid, even with full evidence', () => {
+    const flagged = { ...settled(11), trail: { ...settled(11).trail, unknown: true } };
+    expect(countRewardTrail(trail([settled(1), flagged]))).toEqual({ readings: 2, settled: 1, waiting: 0, notEligible: 0, unknown: 1 });
+    const view = trail([flagged]);
+    expect(view.status === 'ok' && isPaidRow(view.rows[0])).toBe(false);
   });
 
   it('never counts a settled step without its amount or block as paid', () => {

@@ -11,6 +11,7 @@ import {
   type StationRewardTrailView,
   type TrailRow,
   type TrailState,
+  isPaidRow,
 } from '../../utils/stationRewardTrail';
 import { useIsDarkTheme } from '../../theme/ThemeProvider';
 
@@ -81,8 +82,10 @@ function Step({ label, state, height, amountWrf }: { label: string; state: Trail
 }
 
 function summary(row: TrailRow): { line: string; state: TrailState } {
+  // "In the owner's wallet" only by the page's one paid rule (isPaidRow), the same as the timeline and the summary.
+  if (isPaidRow(row)) return { line: 'In the owner’s wallet.', state: 'done' };
   const held = heldAt(row);
-  if (!held) return { line: 'In the owner’s wallet.', state: 'done' };
+  if (!held) return { line: 'Payment evidence unavailable: the amount or the pay block is missing.', state: 'unknown' };
   return {
     line: reasonText(held.step.reason) ?? `${STAGE_LABEL[held.stage]}: ${TONE[held.step.state].word}.`,
     state: held.step.state,

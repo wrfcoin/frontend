@@ -181,7 +181,8 @@ export function heldAt(row: TrailRow): { stage: TrailStageKey; step: TrailStep }
  * settled step without its amount or block is never counted as paid by one and as waiting by the other.
  */
 export function isPaidRow(row: TrailRow): boolean {
-  return !heldAt(row) && row.amountSettled && row.amountWrf !== null
+  // A row the backend marks unknown is never paid, whatever its steps say.
+  return !row.unknown && !heldAt(row) && row.amountSettled && row.amountWrf !== null
     && typeof row.steps.settled.height === 'number' && row.steps.settled.height > 0;
 }
 

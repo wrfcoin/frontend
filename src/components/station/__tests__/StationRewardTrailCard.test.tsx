@@ -229,6 +229,27 @@ describe('station reading timeline', () => {
     expect(screen.queryByText(/Pending commits unavailable/)).toBeNull();
     expect(screen.getByText(/Included in block #462/)).toBeInTheDocument();
   });
+  it('fallback trail says "In the owner’s wallet" only by the one paid rule', () => {
+    const allDone = (n: number, settled: Record<string, unknown>, unknown = false) => ({ commitId: H(500 + n), readingHeight: 800 + n,
+      trail: { stage: 'in_wallet', unknown, submitted: done, accepted: { state: 'done', height: 800 + n },
+        eligible: { ...done, amount: ONE }, settled, inWallet: done } });
+    // No timeline fields and no pendingAvailable: the plain list (fallback) renders.
+    const view = normalizeStationRewardTrail(body([
+      allDone(1, { state: 'done', height: 810, amount: ONE }),
+      allDone(2, { state: 'done', height: 811 }),
+      allDone(3, { state: 'done', amount: ONE }),
+      allDone(4, { state: 'done', height: 813, amount: ONE }, true),
+    ]));
+    render(<StationRewardTrailCard view={view} unavailable={false} />);
+    expect(screen.queryByTestId('reading-timeline')).toBeNull();
+    const rows = within(screen.getByTestId('station-reward-trail')).getAllByRole('listitem').filter((li) => li.parentElement?.getAttribute('aria-label')?.includes('stages'));
+    expect(rows).toHaveLength(4);
+    expect(within(rows[0]).queryByText('In the owner’s wallet.')).not.toBeNull();
+    for (const r of rows.slice(1)) expect(within(r).queryByText('In the owner’s wallet.')).toBeNull();
+    expect(within(rows[1]).getByText(/Payment evidence unavailable/)).toBeInTheDocument();
+    expect(within(rows[2]).getByText(/Payment evidence unavailable/)).toBeInTheDocument();
+  });
+
   it('gives the ineligible-source registration advice to the owner only', () => {
     const tl = { observedAt: 1790000001, votes: { approvals: 2, rejections: 0, quorum: 2, reached: true } };
     const ineligible = { ...waiting, timeline: tl, trail: { ...waiting.trail, eligible: { state: 'not_eligible', reason: 'provenance_not_reward_eligible' } } };
