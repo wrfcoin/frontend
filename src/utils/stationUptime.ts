@@ -49,6 +49,7 @@ export function normalizeStationUptime(raw: unknown): StationUptimeView {
 /** "7 days: 150 of 160 checked hours had a reading" … */
 export function uptimeLine(w: UptimeWindow): string {
   if (w.hoursSampled === 0) return `${w.days} days: no hourly checks yet`;
-  const pct = Math.floor((w.hoursWithReading / w.hoursSampled) * 100);
+  // Integer first: (29 / 100) * 100 is 28.999… in floating point and would floor to 28.
+  const pct = Math.floor((w.hoursWithReading * 100) / w.hoursSampled);
   return `${w.days} days: ${w.hoursWithReading} of ${w.hoursSampled} checked hours had a reading (${pct}%), ${w.hoursWithoutReading} without`;
 }

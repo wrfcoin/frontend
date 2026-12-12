@@ -36,5 +36,10 @@ describe('uptimeLine', () => {
     expect(uptimeLine(w(7, 160, 150))).toBe('7 days: 150 of 160 checked hours had a reading (93%), 10 without');
     expect(uptimeLine(w(30, 3, 2))).toBe('30 days: 2 of 3 checked hours had a reading (66%), 1 without');
     expect(uptimeLine(w(7, 0, 0))).toBe('7 days: no hourly checks yet');
+    // Float trap: (29 / 100) * 100 = 28.999…; the share must still read 29%.
+    expect(uptimeLine(w(7, 100, 29))).toBe('7 days: 29 of 100 checked hours had a reading (29%), 71 without');
+    for (let seen = 0; seen <= 168; seen += 1) {
+      expect(uptimeLine(w(7, 168, seen))).toContain(`(${Math.floor((seen * 100) / 168)}%)`);
+    }
   });
 });
