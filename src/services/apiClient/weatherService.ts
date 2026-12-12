@@ -87,17 +87,50 @@ export class WeatherService {
     const response = await this.client.get<any>(
       `/stations/${encodeURIComponent(stationId)}/observations?limit=1`,
     );
+    return this.observationRows(stationId, response, 'strict');
+  }
+
+  /**
+   * The station's newest chain readings, newest first: the bare read (no query), which the backend answers
+   * with its default window of up to 25 rows from the recent chain tail. The public edge admits exactly
+   * this form and `limit=1`, nothing else. Only the station report page asks for it; map popups and
+   * lists keep the one-row read.
+   */
+  async getRecentObservations(stationId: string): Promise<RecentObservationsWindow> {
+    const response = await this.client.get<any>(
+      `/stations/${encodeURIComponent(stationId)}/observations`,
+    );
+    const rows = this.observationRows(stationId, response, 'per-row');
+    // The backend's chain-tail walk stopped early (call cap or deadline): newer readings may be missing,
+    // whether or not it found some. Nothing built on this window may call a reading the newest.
+    return { rows, partial: response?.tail?.complete === false };
+  }
+
+  /**
+   * 'strict' (the one-row read every existing caller uses): an unreadable time fails the read, as before.
+   * 'per-row' (the report's window): an unreadable row is dropped on its own, but a window in which no row
+   * is readable fails with STATION_OBSERVATIONS_UNREADABLE, so it is never shown as "no readings".
+   */
+  private observationRows(stationId: string, response: any, mode: 'strict' | 'per-row'): StationObservation[] {
     // The producer answers HTTP 200 with `unavailable: ['observations']` when
     // core4 is down and the database holds no rows. That is not an empty
     // history, so it must not be returned as one.
     if (Array.isArray(response.unavailable) && response.unavailable.includes('observations')) {
       throw new Error(STATION_OBSERVATIONS_NOT_LIVE);
     }
+    // The report's window must not read a missing or malformed list as "no readings".
+    if (mode === 'per-row' && !Array.isArray(response?.observations)) throw new Error(STATION_OBSERVATIONS_UNREADABLE);
     const rows = Array.isArray(response.observations) ? response.observations : [];
+    const source = response.source === 'core4' ? 'chain' as const
+      : response.source === 'backend-db' ? 'database' as const
+        : undefined;
 
-    return rows.map((entry: any) => ({
+    const kept = mode === 'strict' ? rows : rows.filter((entry: any) => readableTimestamp(entry?.timestamp));
+    if (mode === 'per-row' && rows.length > 0 && kept.length === 0) throw new Error(STATION_OBSERVATIONS_UNREADABLE);
+    return kept.map((entry: any) => ({
       stationId,
       timestamp: requireTimestamp(entry.timestamp, `observation ${stationId}`),
+      ...(source ? { source } : {}),
       temperatureC: toNumber(entry.temperatureC ?? entry.temperature),
       humidityPct: toNumber(entry.humidityPct ?? entry.humidity),
       pressureHpa: toNumber(entry.pressureHpa ?? entry.pressure),
@@ -178,6 +211,16 @@ export class WeatherService {
   }
 }
 
+/** The station report's window: its rows, and whether the backend's scan of recent blocks was cut short. */
+export interface RecentObservationsWindow {
+  rows: StationObservation[];
+  partial: boolean;
+}
+
+function readableTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value));
+}
+
 function requireTimestamp(value: unknown, field: string): string {
   if (typeof value === 'string' && Number.isFinite(Date.parse(value))) return value;
   throw new Error(`${field} timestamp is unavailable`);
@@ -185,6 +228,7 @@ function requireTimestamp(value: unknown, field: string): string {
 
 export const STATION_QUALITY_NOT_LIVE = 'STATION_QUALITY_NOT_LIVE';
 export const STATION_OBSERVATIONS_NOT_LIVE = 'STATION_OBSERVATIONS_NOT_LIVE';
+export const STATION_OBSERVATIONS_UNREADABLE = 'STATION_OBSERVATIONS_UNREADABLE';
 
 // core4 contribution_status (native-chain launch_api routes/transactions.rs)
 // emits these values; only these two mean the reveal was accepted on chain.

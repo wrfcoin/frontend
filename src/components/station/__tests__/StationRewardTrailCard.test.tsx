@@ -235,3 +235,30 @@ describe('station reading timeline', () => {
     expect(screen.getByText(/Pending commits unavailable/)).toBeInTheDocument();
   });
 });
+
+describe('<StationRewardTrailCard> freshness wording', () => {
+  it('says "recent readings found" when the page scan is partial or the trail window is incomplete', () => {
+    const complete = normalizeStationRewardTrail(body([waiting, inWallet]));
+    const { unmount } = render(<StationRewardTrailCard view={complete} unavailable={false} partial />);
+    expect(screen.getByTestId('station-reward-trail')).toHaveTextContent('recent readings found');
+    expect(screen.getByTestId('station-reward-trail').textContent).not.toMatch(/newest readings/);
+    unmount();
+    const incomplete = normalizeStationRewardTrail({ ...body([waiting]), window: { readings: 1, complete: false, scope: 'recent-observations' } });
+    const second = render(<StationRewardTrailCard view={incomplete} unavailable={false} />);
+    expect(screen.getByTestId('station-reward-trail')).toHaveTextContent('recent readings found');
+    second.unmount();
+    render(<StationRewardTrailCard view={complete} unavailable={false} />);
+    expect(screen.getByTestId('station-reward-trail')).toHaveTextContent('newest readings');
+  });
+
+  it('the reading timeline (#143) never calls a reading the newest, partial scan or not', () => {
+    const timeline = { observedAt: 1790000001, votes: { approvals: 2, rejections: 0, quorum: 2, reached: true } };
+    for (const readings of [[{ ...waiting, timeline }, { ...inWallet, timeline }], []]) {
+      const view = normalizeStationRewardTrail(body(readings, { pendingAvailable: true }));
+      const { unmount } = render(<StationRewardTrailCard view={view} unavailable={false} partial />);
+      expect(screen.getByTestId('station-reward-trail')).toHaveTextContent('Reading timeline');
+      expect(screen.getByTestId('station-reward-trail').textContent).not.toMatch(/[Nn]ewest|[Ll]atest/);
+      unmount();
+    }
+  });
+});

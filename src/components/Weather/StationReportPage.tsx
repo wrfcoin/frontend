@@ -46,7 +46,7 @@ import {
 
 import { proofPagePath } from '../../services/publicReadonlyApi';
 import {
-  useLatestObservations,
+  useRecentObservations,
   useStationCalibration,
   useStationCompare,
   useStationQuality,
@@ -69,7 +69,14 @@ import StationCalibrationCard, { CalibrationBadge } from '../station/StationCali
 import StationCompareCard from '../station/StationCompareCard';
 import StationRewardTrailCard from '../station/StationRewardTrailCard';
 import StationDerivedCard from '../station/StationDerivedCard';
+import StationReportSummaryCard, { SUMMARY_CLOCK_MS } from '../station/StationReportSummaryCard';
+import { useAdvancingClock } from '../../hooks/useAdvancingClock';
+import { isFutureReading } from '../../utils/stationReportSummary';
+import { comparisonReferences, hasComparison } from '../../utils/stationCompare';
+import { FRESHNESS_TEXT, readingFreshness } from '../../utils/readingFreshness';
 import ApiError from '../../utils/apiError';
+import type { StationObservation } from '../../services/apiClient';
+import { STATION_OBSERVATIONS_UNREADABLE } from '../../services/apiClient/weatherService';
 import { useStationOwner } from '../../hooks/api/useStationOwnerQueries';
 import { StationChainRegistrationCard } from './StationChainRegistration';
 import { useStationCompareHistory, useStationSiteCheck } from '../../hooks/api/useStationCompareHistory';
@@ -217,7 +224,20 @@ const StationReportPage: React.FC = () => {
   // carries stages, heights and each reading's own amount (owner ruling 2026-11-19), never a total. A 404 means it is not live here (backend or edge): hidden.
   const rewardTrailQuery = useStationRewardTrail(knownStationId);
   const rewardTrailOff = rewardTrailQuery.error instanceof ApiError && rewardTrailQuery.error.status === 404;
-  const observationsQuery = useLatestObservations(knownStationId);
+  // The newest readings (up to 25), not just one: the chart and the report summary both need a window.
+  const observationsQuery = useRecentObservations(knownStationId);
+  // One clock-skew rule for the whole page: a reading stamped in the future is not the latest reading, not a
+  // chart point and not a proof link. The summary gets every row so it can say how many were left out.
+  // One advancing clock for the page and the summary card, so both leave out exactly the same readings.
+  const clockMs = useAdvancingClock(Date.now, SUMMARY_CLOCK_MS);
+  // The backend cut its scan of recent blocks short: no part of the page may call a reading the newest.
+  // Taken from the same cached answer as the rows: a failed refresh keeps both (React Query keeps the last
+  // data), so the flag stays with the rows it describes until a successful read replaces both.
+  const observationsPartial = observationsQuery.data?.partial === true;
+  const observations = useMemo(
+    () => (observationsQuery.data?.rows ?? []).filter((row) => !isFutureReading(row, clockMs)),
+    [observationsQuery.data, clockMs],
+  );
   const qualityQuery = useStationQuality(knownStationId);
   const submissionsQuery = useSubmissionLog(knownStationId);
   // Calibration certificate (core4#388/#435): public, read by the station's alias. A 404 means the
@@ -250,7 +270,7 @@ const StationReportPage: React.FC = () => {
     return projectStationDetail(
       buildWeatherStationViewModel({
         station,
-        observations: observationsQuery.data ?? [],
+        observations,
         quality: qualityQuery.data ?? null,
         earnings: earningsSummaryQuery.data ?? null,
         submissions: submissionsQuery.data ?? [],
@@ -259,21 +279,44 @@ const StationReportPage: React.FC = () => {
     );
   }, [
     earningsSummaryQuery.data,
-    observationsQuery.data,
+    observations,
     qualityQuery.data,
     station,
     submissionsQuery.data,
   ]);
 
   // Only a chain observation carries a commit id; a database fallback row gets no proof link.
-  const latestObservation = observationsQuery.data?.[0];
+  // The backend answers newest first; pick by time anyway so the order of the rows never matters.
+  const latestObservation = useMemo(
+    () => observations.reduce<StationObservation | undefined>(
+      (newest, row) => (newest === undefined || Date.parse(row.timestamp) > Date.parse(newest.timestamp) ? row : newest),
+      undefined,
+    ),
+    [observations],
+  );
   const latestProofPath = latestObservation?.commitId
     ? proofPagePath(latestObservation.commitId, latestObservation.height ?? null)
     : null;
 
+  // One rule for every freshness word on this page (utils/readingFreshness.ts). Station metadata
+  // (lastUpdatedAt) never stands in for a reading: a scan with no reading is said as such.
+  const headerFreshness = readingFreshness({ partial: observationsPartial, future: false, source: latestObservation ? 'scan' : 'none' });
+  const headerFreshnessText = observationsQuery.isPending
+    ? 'Loading the latest reading…'
+    : !latestObservation && observationsQuery.isError
+      ? 'Latest reading unavailable right now'
+      : FRESHNESS_TEXT[headerFreshness].header(stationView?.lastUpdateLabel ?? '');
+  // The compare read carries its own reading time: the same future rule applies to it.
+  // (observedAt is null when the answer's time is out of a Date's range: then no time and no future claim.)
+  const compareObservedAt = compareQuery.data?.status === 'ok' ? compareQuery.data.observedAt : null;
+  const compareFuture = compareObservedAt !== null
+    && isFutureReading({ timestamp: new Date(compareObservedAt * 1000).toISOString() }, clockMs);
+  // The compare read is cached separately from the 30 s readings, so it never claims to be the newest.
+  const compareFreshness = readingFreshness({ partial: observationsPartial, future: compareFuture, source: 'compare' });
+
   const filteredObservations = useMemo(
-    () => filterObservationsByRange(observationsQuery.data ?? [], timeRange),
-    [observationsQuery.data, timeRange],
+    () => filterObservationsByRange(observations, timeRange),
+    [observations, timeRange],
   );
   // backend#1232: lifetime is the node-proven total for the reward address. 'station' means this
   // station alone holds that address; 'address' is a shared total and is labelled as such.
@@ -451,7 +494,7 @@ const StationReportPage: React.FC = () => {
                   </Typography>
                 </Stack>
                 <Typography variant="body2" sx={{ color: palette.textSecondary }}>
-                  Last update: {stationView.lastUpdateLabel}
+                  {headerFreshnessText}
                 </Typography>
                 {latestProofPath && (
                   // backend#229: the newest chain reading opens as a shareable proof card.
@@ -482,6 +525,21 @@ const StationReportPage: React.FC = () => {
         </CardContent>
       </Card>
 
+      <StationReportSummaryCard
+        stationId={stationId}
+        clockMs={clockMs}
+        observations={observationsQuery.isError ? undefined : observationsQuery.data?.rows}
+        observationsPartial={observationsPartial}
+        observationsPending={observationsQuery.isPending}
+        observationsUnreadable={observationsQuery.error instanceof Error && observationsQuery.error.message === STATION_OBSERVATIONS_UNREADABLE}
+        rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
+        // Only when the compare card below really has a reference to compare with (hasComparison, the same test
+        // its "Nothing to compare with yet" headline uses), not on an error or "no recent reading".
+        compareReferences={knownStationId && !compareOff && !compareQuery.isError && compareFreshness !== 'future' && hasComparison(compareQuery.data)
+          ? comparisonReferences(compareQuery.data)
+          : null}
+      />
+
       <Box
         sx={{
           display: 'grid',
@@ -497,7 +555,7 @@ const StationReportPage: React.FC = () => {
         <MetricCard icon={<UVIcon />} label="UV Index" value={formatValue(stationView.uvIndex, 1)} />
       </Box>
 
-      <StationDerivedCard reading={latestObservation} />
+      <StationDerivedCard reading={latestObservation} freshness={readingFreshness({ partial: observationsPartial, future: false, source: 'scan' })} />
 
       <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, mb: 3 }}>
         <CardContent sx={{ p: 3 }}>
@@ -667,7 +725,7 @@ const StationReportPage: React.FC = () => {
       {knownStationId && !compareOff && (
         <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, color: palette.text, mb: 3 }}>
           <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-            <StationCompareCard view={compareQuery.data} unavailable={compareQuery.isError} isOwner={compareOwner !== null} />
+            <StationCompareCard view={compareQuery.data} unavailable={compareQuery.isError} isOwner={compareOwner !== null} freshness={compareFreshness} />
           </CardContent>
         </Card>
       )}
@@ -675,7 +733,7 @@ const StationReportPage: React.FC = () => {
       {knownStationId && !rewardTrailOff && (
         <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, color: palette.text, mb: 3 }}>
           <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-            <StationRewardTrailCard view={rewardTrailQuery.data} unavailable={rewardTrailQuery.isError} />
+            <StationRewardTrailCard view={rewardTrailQuery.data} unavailable={rewardTrailQuery.isError} partial={observationsPartial} />
           </CardContent>
         </Card>
       )}

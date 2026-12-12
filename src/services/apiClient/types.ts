@@ -47,6 +47,11 @@ export interface StationObservation {
   commitId?: string;
   /** Block height the reading landed in (chain observations only). */
   height?: number;
+  /**
+   * Where the backend read it: 'chain' when the response came from core4, 'database' for the backend's own
+   * fallback table (not evidence that the reading is on chain). Absent when the backend did not say.
+   */
+  source?: 'chain' | 'database';
 }
 
 export interface StationQualityDimension {
