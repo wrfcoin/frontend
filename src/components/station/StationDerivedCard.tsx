@@ -37,7 +37,8 @@ const timeOf = (iso: string | undefined) => {
     : null;
 };
 
-export default function StationDerivedCard({ reading }: { reading: Reading | null | undefined }) {
+/** `partial`: the page's scan of recent blocks was cut short, so this reading may not be the newest. */
+export default function StationDerivedCard({ reading, partial = false }: { reading: Reading | null | undefined; partial?: boolean }) {
   if (!reading || typeof reading.temperatureC !== 'number' || !Number.isFinite(reading.temperatureC)) return null;
   const derived = deriveFromReading(reading);
   const tiles = [
@@ -49,7 +50,7 @@ export default function StationDerivedCard({ reading }: { reading: Reading | nul
   return (
     <Box data-testid="station-derived" sx={{ mb: 3 }}>
       <Typography variant="subtitle2" component="h2" sx={{ color: textSecondary, mb: 1 }}>
-        Calculated from the newest reading{when ? ` (${when})` : ''}
+        Calculated from {partial ? 'the latest reading found' : 'the newest reading'}{when ? ` (${when})` : ''}
       </Typography>
       {tiles.length > 0 && (
         <Box

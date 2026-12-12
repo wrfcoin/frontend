@@ -142,12 +142,16 @@ export interface StationRewardTrailCardProps {
   unavailable: boolean;
   /** How many readings to show (newest first). */
   limit?: number;
+  /** The page's scan of recent blocks was cut short: these may not be the newest readings. */
+  partial?: boolean;
 }
 
 /** How many readings the card lists; the station report summary counts the same ones. */
 export const REWARD_TRAIL_SHOWN = 5;
 
-export default function StationRewardTrailCard({ view, unavailable, limit = REWARD_TRAIL_SHOWN }: StationRewardTrailCardProps) {
+export default function StationRewardTrailCard({ view, unavailable, limit = REWARD_TRAIL_SHOWN, partial = false }: StationRewardTrailCardProps) {
+  // "Newest" only when neither the page's scan nor the trail's own window was cut short.
+  const unsure = partial || (view?.status === 'ok' && !view.windowComplete);
   if (!unavailable && view?.status === 'ok' && (view.pendingAvailable !== undefined || view.rows.some(r => r.timeline))) {
     return (
       <Box data-testid="station-reward-trail">
@@ -168,7 +172,7 @@ export default function StationRewardTrailCard({ view, unavailable, limit = REWA
         </Typography>
       </Stack>
       <Typography variant="body2" sx={{ color: textSecondary, mb: 2 }}>
-        Where this station’s newest readings are on their way to the owner’s wallet, and what each one earned.
+        Where this station’s {unsure ? 'recent readings found' : 'newest readings'} are on their way to the owner’s wallet, and what each one earned.
         Each step is a chain record. Amounts are per reading, not a total.
       </Typography>
 
@@ -180,7 +184,7 @@ export default function StationRewardTrailCard({ view, unavailable, limit = REWA
         <Alert severity="info">{view.reason}</Alert>
       ) : (
         <>
-          <Box component="ul" sx={{ m: 0, p: 0, display: 'grid', gap: 1.25 }} aria-label="Newest readings and their stages">
+          <Box component="ul" sx={{ m: 0, p: 0, display: 'grid', gap: 1.25 }} aria-label={unsure ? 'Recent readings found and their stages' : 'Newest readings and their stages'}>
             {view.rows.slice(0, limit).map((row) => <Row key={row.commitId} row={row} />)}
           </Box>
           {!view.windowComplete && (

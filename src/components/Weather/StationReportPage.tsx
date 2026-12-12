@@ -229,6 +229,8 @@ const StationReportPage: React.FC = () => {
   // chart point and not a proof link. The summary gets every row so it can say how many were left out.
   // One advancing clock for the page and the summary card, so both leave out exactly the same readings.
   const clockMs = useAdvancingClock(Date.now, SUMMARY_CLOCK_MS);
+  // The backend cut its scan of recent blocks short: no part of the page may call a reading the newest.
+  const observationsPartial = !observationsQuery.isError && observationsQuery.data?.partial === true;
   const observations = useMemo(
     () => (observationsQuery.data?.rows ?? []).filter((row) => !isFutureReading(row, clockMs)),
     [observationsQuery.data, clockMs],
@@ -473,7 +475,7 @@ const StationReportPage: React.FC = () => {
                   </Typography>
                 </Stack>
                 <Typography variant="body2" sx={{ color: palette.textSecondary }}>
-                  Last update: {stationView.lastUpdateLabel}
+                  {observationsPartial ? 'Latest reading found' : 'Last update'}: {stationView.lastUpdateLabel}
                 </Typography>
                 {latestProofPath && (
                   // backend#229: the newest chain reading opens as a shareable proof card.
@@ -508,7 +510,7 @@ const StationReportPage: React.FC = () => {
         stationId={stationId}
         clockMs={clockMs}
         observations={observationsQuery.isError ? undefined : observationsQuery.data?.rows}
-        observationsPartial={!observationsQuery.isError && observationsQuery.data?.partial === true}
+        observationsPartial={observationsPartial}
         observationsPending={observationsQuery.isPending}
         observationsUnreadable={observationsQuery.error instanceof Error && observationsQuery.error.message === STATION_OBSERVATIONS_UNREADABLE}
         rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
@@ -534,7 +536,7 @@ const StationReportPage: React.FC = () => {
         <MetricCard icon={<UVIcon />} label="UV Index" value={formatValue(stationView.uvIndex, 1)} />
       </Box>
 
-      <StationDerivedCard reading={latestObservation} />
+      <StationDerivedCard reading={latestObservation} partial={observationsPartial} />
 
       <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, mb: 3 }}>
         <CardContent sx={{ p: 3 }}>
@@ -704,7 +706,7 @@ const StationReportPage: React.FC = () => {
       {knownStationId && !compareOff && (
         <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, color: palette.text, mb: 3 }}>
           <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-            <StationCompareCard view={compareQuery.data} unavailable={compareQuery.isError} isOwner={compareOwner !== null} />
+            <StationCompareCard view={compareQuery.data} unavailable={compareQuery.isError} isOwner={compareOwner !== null} partial={observationsPartial} />
           </CardContent>
         </Card>
       )}
@@ -712,7 +714,7 @@ const StationReportPage: React.FC = () => {
       {knownStationId && !rewardTrailOff && (
         <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, color: palette.text, mb: 3 }}>
           <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-            <StationRewardTrailCard view={rewardTrailQuery.data} unavailable={rewardTrailQuery.isError} />
+            <StationRewardTrailCard view={rewardTrailQuery.data} unavailable={rewardTrailQuery.isError} partial={observationsPartial} />
           </CardContent>
         </Card>
       )}

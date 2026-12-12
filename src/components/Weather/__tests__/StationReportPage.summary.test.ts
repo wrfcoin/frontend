@@ -159,7 +159,12 @@ describe('station report summary on the station page', () => {
   });
 
   it('says the scan was partial when the backend cut its scan short, and still shows what it found', async () => {
-    installBackend([], null, { observations: [{ timestamp: ago(5), temperatureC: 10 }, { timestamp: ago(25), temperatureC: 11 }], source: 'core4', tail: { fromHeight: 100, toHeight: 164, complete: false } });
+    const nowS = Math.floor(Date.now() / 1000);
+    const compareOk = { status: 'ok', observedAt: nowS - 300, nearby: { stations: 3, radiusKm: 100, reason: null },
+      nws: { stationIdentifier: 'KAAA', observedAt: nowS - 900, reason: null },
+      variables: [{ variable: 'temperature_c', mine: 10, closeWithin: 1.5, nearby: { stations: 3, median: 10.2, lowest: 9.8, highest: 10.6, difference: -0.2, agreement: 'close' }, nws: { value: 10.1, difference: -0.1, agreement: 'close' } }],
+      notCompared: [], source: 'core4+nws' };
+    installBackend([], { status: 200, body: compareOk }, { observations: [{ timestamp: ago(5), temperatureC: 10, humidityPct: 60 }, { timestamp: ago(25), temperatureC: 11 }], source: 'core4', tail: { fromHeight: 100, toHeight: 164, complete: false } });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(React.createElement(QueryClientProvider, { client },
       React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
@@ -169,8 +174,15 @@ describe('station report summary on the station page', () => {
     await screen.findByText('Fixture station');
     await waitFor(() => expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('Partial scan of recent blocks: the newest readings may be missing. Found 2 readings on chain; longest gap between them 20 min.'));
     expect(screen.getByTestId('station-report-reporting').textContent).not.toMatch(/ ago|in the last/);
-    // The rows still feed the page: the latest values are shown.
-    expect(screen.getByText('50.0°F')).toBeInTheDocument();
+    // The rows still feed the page: the latest values are shown (the compare card may show the same value).
+    expect(screen.getAllByText('50.0°F').length).toBeGreaterThan(0);
+    // No part of the page calls a reading the newest while the scan is partial.
+    await waitFor(() => expect(screen.getByTestId('station-compare-headline')).toBeInTheDocument());
+    expect(screen.getByText(/Latest reading found:/)).toBeInTheDocument();
+    expect(screen.getByText(/Calculated from the latest reading found/)).toBeInTheDocument();
+    expect(screen.getByTestId('station-reward-trail')).toHaveTextContent('recent readings found');
+    const page = document.body.textContent ?? '';
+    expect(page.replace('the newest readings may be missing', '')).not.toMatch(/[Nn]ewest/);
   });
 
   it('polls the reward trail and the comparison as often as the readings, so the page moves together', async () => {

@@ -111,6 +111,10 @@ describe('StationReportSummaryCard', () => {
     unmount();
     render(<StationReportSummaryCard {...base} observations={[]} observationsPartial />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('Partial scan of recent blocks: the newest readings may be missing. No readings found in the part that was scanned.');
+    cleanup();
+    // Found readings, but all stamped in the future: said as such, not "no readings found".
+    render(<StationReportSummaryCard {...base} observations={[obs(-60), obs(-90)]} observationsPartial />);
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent("Partial scan of recent blocks: the newest readings may be missing. 2 readings found but stamped in the future, so not counted; check the station's clock.");
   });
 
   it('tells a failed read apart from an empty one', () => {

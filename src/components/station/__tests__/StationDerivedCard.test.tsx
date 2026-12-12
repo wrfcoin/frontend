@@ -45,3 +45,11 @@ describe('StationDerivedCard', () => {
     expect(screen.queryByTestId('station-derived')).toBeNull();
   });
 });
+
+describe('StationDerivedCard on a partial scan', () => {
+  it('says "the latest reading found", not "the newest reading"', () => {
+    render(<StationDerivedCard reading={{ timestamp: '2026-11-01T12:00:00Z', temperatureC: 20, humidityPct: 50, windSpeedMs: 3 }} partial />);
+    expect(screen.getByText(/Calculated from the latest reading found/)).toBeInTheDocument();
+    expect(screen.queryByText(/newest/)).toBeNull();
+  });
+});

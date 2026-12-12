@@ -161,10 +161,13 @@ export function comparisonReferences(view: StationCompareView | undefined): Comp
   return { nearby: view.rows.some(r => r.nearby !== null), nws: view.rows.some(r => r.nws !== null) };
 }
 
-export function headline(view: StationCompareView, isOwner = true): string {
+/** The visitor headline when the page's scan of recent blocks was cut short: no claim that this is the newest reading. */
+export const PUBLIC_HEADLINE_PARTIAL = 'The latest reading found for this station, next to nearby stations and the National Weather Service.';
+
+export function headline(view: StationCompareView, isOwner = true, partial = false): string {
   if (view.status !== 'ok') return view.reason;
   if (!hasComparison(view)) return 'Nothing to compare with yet. The reasons are below.';
-  if (!isOwner) return PUBLIC_HEADLINE;
+  if (!isOwner) return partial ? PUBLIC_HEADLINE_PARTIAL : PUBLIC_HEADLINE;
   const off = view.rows.filter(r => (r.nearby !== null && r.nearby.agreement !== 'close')
     || (r.nws !== null && r.nws.agreement !== 'close'));
   if (off.length === 0) return 'Your station agrees with its references.';

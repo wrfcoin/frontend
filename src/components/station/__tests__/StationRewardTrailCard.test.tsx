@@ -233,5 +233,18 @@ describe('station reading timeline', () => {
     show([], { pendingEnabled: true, pendingAvailable: false });
     expect(screen.getByText(/Check station registration/)).toBeInTheDocument();
     expect(screen.getByText(/Pending commits unavailable/)).toBeInTheDocument();
+describe('<StationRewardTrailCard> freshness wording', () => {
+  it('says "recent readings found" when the page scan is partial or the trail window is incomplete', () => {
+    const complete = normalizeStationRewardTrail(body([waiting, inWallet]));
+    const { unmount } = render(<StationRewardTrailCard view={complete} unavailable={false} partial />);
+    expect(screen.getByTestId('station-reward-trail')).toHaveTextContent('recent readings found');
+    expect(screen.getByTestId('station-reward-trail').textContent).not.toMatch(/newest readings/);
+    unmount();
+    const incomplete = normalizeStationRewardTrail({ ...body([waiting]), window: { readings: 1, complete: false, scope: 'recent-observations' } });
+    const second = render(<StationRewardTrailCard view={incomplete} unavailable={false} />);
+    expect(screen.getByTestId('station-reward-trail')).toHaveTextContent('recent readings found');
+    second.unmount();
+    render(<StationRewardTrailCard view={complete} unavailable={false} />);
+    expect(screen.getByTestId('station-reward-trail')).toHaveTextContent('newest readings');
   });
 });

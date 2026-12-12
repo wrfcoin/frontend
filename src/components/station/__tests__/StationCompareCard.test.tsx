@@ -138,3 +138,13 @@ describe('StationCompareCard', () => {
     expect(screen.getByText(/last 6 hours/)).toBeInTheDocument();
   });
 });
+
+describe('StationCompareCard on a partial scan', () => {
+  it('never calls the compared reading the newest', () => {
+    render(<StationCompareCard view={normalizeStationCompare(body())} unavailable={false} partial />);
+    const card = screen.getByTestId('station-compare');
+    expect(screen.getByTestId('station-compare-headline')).toHaveTextContent('The latest reading found for this station');
+    expect(card).toHaveTextContent('Latest reading found on chain');
+    expect(card.textContent).not.toMatch(/[Nn]ewest/);
+  });
+});

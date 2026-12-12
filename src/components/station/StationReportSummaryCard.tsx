@@ -119,7 +119,9 @@ export default function StationReportSummaryCard({
         {reporting.longestGapMs !== null && <>{'; longest gap between them '}{formatDuration(reporting.longestGapMs)}</>}.
         {reporting.futureSkipped > 0 && <>{` ${plural(reporting.futureSkipped, 'reading')} with a time in the future left out.`}</>}
       </>
-    ) : `${PARTIAL} No readings found in the part that was scanned.`;
+    ) : reporting.status === 'future_only'
+      ? `${PARTIAL} ${plural(reporting.futureSkipped, 'reading')} found but stamped in the future, so not counted; check the station's clock.`
+      : `${PARTIAL} No readings found in the part that was scanned.`;
   } else if (reporting.status === 'none') reportingText = 'No readings from this station in the recent blocks.';
   else if (reporting.status === 'future_only') {
     reportingText = `${plural(reporting.futureSkipped, 'reading')} with a time in the future, so not counted. Check the station's clock.`;
