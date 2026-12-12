@@ -229,6 +229,18 @@ describe('station reading timeline', () => {
     expect(screen.queryByText(/Pending commits unavailable/)).toBeNull();
     expect(screen.getByText(/Included in block #462/)).toBeInTheDocument();
   });
+  it('gives the ineligible-source registration advice to the owner only', () => {
+    const tl = { observedAt: 1790000001, votes: { approvals: 2, rejections: 0, quorum: 2, reached: true } };
+    const ineligible = { ...waiting, timeline: tl, trail: { ...waiting.trail, eligible: { state: 'not_eligible', reason: 'provenance_not_reward_eligible' } } };
+    const view = normalizeStationRewardTrail(body([ineligible], { pendingAvailable: true }));
+    const owner = render(<StationRewardTrailCard view={view} unavailable={false} isOwner />);
+    expect(screen.getByText('Reading source is ineligible. Check station registration.')).toBeInTheDocument();
+    owner.unmount();
+    render(<StationRewardTrailCard view={view} unavailable={false} />);
+    expect(screen.getByText('Reading source is ineligible.')).toBeInTheDocument();
+    expect(screen.queryByText(/Check station registration/)).toBeNull();
+  });
+
   it('offers registration and connection checks for an empty scan to the owner only', () => {
     const view = normalizeStationRewardTrail(body([], { pendingAvailable: true, pendingEnabled: true }));
     const owner = render(<StationRewardTrailCard view={{ ...view, pendingAvailable: false } as typeof view} unavailable={false} isOwner />);

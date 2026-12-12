@@ -43,7 +43,7 @@ function Explorer({ height }: { height: number }) {
   );
 }
 
-function payment(row: TrailRow | undefined): [State, string] {
+function payment(row: TrailRow | undefined, isOwner: boolean): [State, string] {
   if (!row) return ['Waiting', 'Check again after the reveal.'];
   const held = heldAt(row);
   if (isPaidRow(row)) {
@@ -51,7 +51,8 @@ function payment(row: TrailRow | undefined): [State, string] {
   }
   switch (held?.step.reason) {
     case 'zero_amount': return ['Failed', 'The reward amount was zero. Check the next reading.'];
-    case 'provenance_not_reward_eligible': return ['Failed', 'Reading source is ineligible. Check station registration.'];
+    // Advice about the station's setup is for its owner; a visitor gets the fact only.
+    case 'provenance_not_reward_eligible': return ['Failed', isOwner ? 'Reading source is ineligible. Check station registration.' : 'Reading source is ineligible.'];
     case 'no_reward_record': return ['Waiting', 'No reward record yet. Check again after another block.'];
     case 'reward_not_finalized':
     case 'block_not_finalized': return ['Waiting', 'Payment is not final. Check again after another block.'];
@@ -77,7 +78,7 @@ export default function ReadingTimeline({ view, limit, isOwner = false }: { view
   const row = rows.find(r => r.commitId === current?.id);
   const votes = row?.timeline?.votes;
   const observed = row?.timeline?.observedAt;
-  const [state, message] = payment(row);
+  const [state, message] = payment(row, isOwner);
   const paidHeight = state === 'Done' && row?.steps.settled.height;
   return (
     <Box data-testid="reading-timeline">
