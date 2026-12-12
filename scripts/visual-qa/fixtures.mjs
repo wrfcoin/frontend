@@ -483,6 +483,7 @@ export async function installRoutes(page, fx, options = {}) {
   const compareMode = options.compare || 'off';
   const rewardTrailMode = options.rewardTrail || 'off';
   const observationsMode = options.observations || 'mild';
+  const uptimeMode = options.uptime || 'off';
   const siteCheckMode = options.siteCheck || 'off';
   await page.route(url => url.pathname.startsWith('/api/') || url.pathname === '/downloads/manifest.json', async route => {
     const req = route.request();
@@ -608,6 +609,12 @@ export async function installRoutes(page, fx, options = {}) {
         row(2, 27391, 'accepted', false, { state: 'not_eligible', reason: 'provenance_not_reward_eligible' }, notReached, notReached),
         row(1, 21002, 'eligible', true, { ...done, amount: amt('0.5', '50000000') }, { state: 'unknown', reason: 'block_not_found_in_scan_window' }, notReached),
       ], window: { readings: 5, complete: true, scope: 'recent-observations' }, amountUnits: { denomination: 'WRF', baseUnitDecimals: 8 }, source: 'core4' });
+    }
+    if (/^\/api\/stations\/[^/]+\/uptime$/.test(p)) {
+      // Epic 21 hour counts (backend station-uptime.ts). 'off' is the 404 of a backend with the switch off.
+      if (uptimeMode === 'off') return json(route, { error: { code: 'NOT_FOUND', message: 'not found' } }, 404);
+      const win = (days, sampled, seen) => ({ days, hoursSampled: sampled, hoursWithReading: seen, hoursWithoutReading: sampled - seen, hoursNotSampled: days * 24 - sampled });
+      return json(route, { status: 'ok', windows: [win(7, 161, 152), win(30, 688, 641)], note: 'Checked about once an hour.', source: 'backend-sampler' });
     }
     if (/^\/api\/stations\/[^/]+\/compare$/.test(p)) {
       if (compareMode === 'off') return json(route, { error: { code: 'NOT_FOUND' } }, 404);

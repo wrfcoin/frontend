@@ -195,6 +195,21 @@ export function useStationCompare(stationId: string | undefined) {
 }
 
 /**
+ * Station uptime (Epic 21): 7- and 30-day hour counts. Same retry rule as compare: a 404 means the feature is off
+ * here (the line is then not shown) and only a server or network failure gets one more try. The backend lets
+ * the answer be cached for five minutes.
+ */
+export function useStationUptime(stationId: string | undefined) {
+  return useQuery({
+    queryKey: ['weather', 'uptime', stationId ?? ''] as const,
+    queryFn: () => stationCompareService.getStationUptime(stationId as string),
+    enabled: Boolean(stationId),
+    retry: retryStationCalibration,
+    staleTime: 300_000,
+  });
+}
+
+/**
  * Reward trail: where each recent reading is on its way to the owner's wallet (backend
  * GET /api/stations/<alias>/earnings `trail`). A 404 means the read is not live here.
  */

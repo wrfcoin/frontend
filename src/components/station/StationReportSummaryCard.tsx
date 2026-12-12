@@ -7,6 +7,7 @@ import type { StationRewardTrailView } from '../../utils/stationRewardTrail';
 import { REWARD_TRAIL_SHOWN } from './StationRewardTrailCard';
 import { readingFreshness } from '../../utils/readingFreshness';
 import type { ComparisonReferences } from '../../utils/stationCompare';
+import { uptimeLine, type StationUptimeView } from '../../utils/stationUptime';
 import {
   countRewardTrail,
   formatDuration,
@@ -59,6 +60,8 @@ export interface StationReportSummaryCardProps {
    * (off, failed, no recent reading or nothing to compare). The neighbours line names only what is there.
    */
   compareReferences: ComparisonReferences | null;
+  /** 7- and 30-day uptime counts; undefined when the read is off here (404), failed or not loaded. */
+  uptime?: StationUptimeView;
   /**
    * The page's shared clock (useAdvancingClock). When given, it is the only time this card uses, so the card
    * and the rest of the page agree on which readings are in the future. Without it the card keeps its own.
@@ -84,6 +87,7 @@ export default function StationReportSummaryCard({
   observationsPartial = false,
   rewardTrail,
   compareReferences,
+  uptime,
   clockMs,
   now = Date.now,
 }: StationReportSummaryCardProps) {
@@ -184,10 +188,23 @@ export default function StationReportSummaryCard({
         {neighboursText && (
           <Row label="Neighbours" testId="station-report-neighbours">{neighboursText}</Row>
         )}
-        <Row label="Not shown yet" testId="station-report-limits">
-          Uptime and missing hours over 7 or 30 days: the network does not publish a per-station history of when it reported yet.
-          This page shows only its recent readings.
-        </Row>
+        {uptime?.status === 'ok' ? (
+          <Row label="Uptime" testId="station-report-uptime">
+            {uptime.windows.map((w) => <Box component="span" key={w.days} sx={{ display: 'block' }}>{uptimeLine(w)}.</Box>)}
+            <Box component="span" sx={{ display: 'block', color: textSecondary, mt: 0.5 }}>
+              Checked about once an hour: an hour counts when the newest chain reading was at most an hour old. Hours not checked are not counted either way.
+            </Box>
+          </Row>
+        ) : uptime?.status === 'no_samples' ? (
+          <Row label="Uptime" testId="station-report-uptime">
+            Not enough hourly checks of this station yet. The 7- and 30-day record fills in over the coming days.
+          </Row>
+        ) : (
+          <Row label="Not shown yet" testId="station-report-limits">
+            Uptime and missing hours over 7 or 30 days: the network does not publish a per-station history of when it reported yet.
+            This page shows only its recent readings.
+          </Row>
+        )}
       </CardContent>
     </Card>
   );

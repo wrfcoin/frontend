@@ -24,7 +24,7 @@ const { default: StationReportPage } = await import('../StationReportPage');
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 let requests: string[] = [];
 
-function installBackend(extraRows: Array<Record<string, unknown>> = [], compare: { status: number; body: unknown } | null = null, observationsBody: unknown = null) {
+function installBackend(extraRows: Array<Record<string, unknown>> = [], compare: { status: number; body: unknown } | null = null, observationsBody: unknown = null, uptime: { status: number; body: unknown } | null = null) {
   requests = [];
   // Fixed when installed, so every poll returns the same rows (as a station that sends nothing new does).
   // One base time for all rows, so the gaps between them are exact.
@@ -44,6 +44,7 @@ function installBackend(extraRows: Array<Record<string, unknown>> = [], compare:
       return json(200, { observations: url.search === '' ? rows : rows.slice(0, 1), source: 'core4' });
     }
     if (compare && url.pathname === '/api/stations/st_0123456789ab/compare') return json(compare.status, compare.body);
+    if (uptime && url.pathname === '/api/stations/st_0123456789ab/uptime') return json(uptime.status, uptime.body);
     if (url.pathname === '/api/stations/st_0123456789ab/reward-trail') {
       return json(200, { readings: [], window: { readings: 0, complete: true, scope: 'recent-observations' }, amountUnits: { denomination: 'WRF', baseUnitDecimals: 8 }, source: 'core4' });
     }
@@ -349,5 +350,59 @@ describe('station report summary on the station page', () => {
     await screen.findByText('Fixture station');
     await waitFor(() => expect(screen.getByTestId('station-compare')).toHaveTextContent('Reading compared:'));
     expect(screen.getByTestId('station-compare').textContent).not.toMatch(/[Nn]ewest/);
+  });
+
+  it('shows uptime when the backend publishes it, and the "not shown yet" line when it is off (404)', async () => {
+    const w = (days: number, sampled: number, seen: number) => ({ days, hoursSampled: sampled, hoursWithReading: seen, hoursWithoutReading: sampled - seen, hoursNotSampled: days * 24 - sampled });
+    const cases: Array<[{ status: number; body: unknown }, string, string]> = [
+      [{ status: 404, body: { error: { code: 'NOT_FOUND', message: 'not found' } } }, 'station-report-limits', 'Uptime and missing hours over 7 or 30 days'],
+      [{ status: 200, body: { status: 'no_samples', windows: [w(7, 0, 0), w(30, 0, 0)], note: 'x', source: 'backend-sampler' } }, 'station-report-uptime', 'Not enough hourly checks'],
+      [{ status: 200, body: { status: 'ok', windows: [w(7, 160, 150), w(30, 700, 650)], note: 'x', source: 'backend-sampler' } }, 'station-report-uptime', '7 days: 150 of 160 checked hours had a reading'],
+    ];
+    for (const [uptime, testId, text] of cases) {
+      installBackend([], null, null, uptime);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(React.createElement(QueryClientProvider, { client },
+        React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+          React.createElement(Suspense, { fallback: null },
+            React.createElement(Routes, null,
+              React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+      await screen.findByText('Fixture station');
+      // Wait for the uptime read itself to settle (not loading), so the "not shown yet" line on a 404 is the
+      // answer to the 404 and not just the loading state.
+      await waitFor(() => {
+        const state = client.getQueryState(['weather', 'uptime', 'st_0123456789ab']);
+        expect(state?.fetchStatus).toBe('idle');
+        expect(state?.status).toBe(uptime.status === 404 ? 'error' : 'success');
+      });
+      expect(screen.getByTestId(testId)).toHaveTextContent(text);
+      // A 404 (switch off) is an answer: asked once, never retried.
+      expect(requests.filter((r) => r === '/api/stations/st_0123456789ab/uptime')).toHaveLength(1);
+      cleanup();
+    }
+  });
+
+  it('asks the uptime read at most twice for a server error that does not go away', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      installBackend([], null, null, { status: 503, body: { error: { code: 'STATION_DATA_UNAVAILABLE' } } });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(React.createElement(QueryClientProvider, { client },
+        React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+          React.createElement(Suspense, { fallback: null },
+            React.createElement(Routes, null,
+              React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+      await screen.findByText('Fixture station');
+      // Let every retry delay (client and query) run out, well past any backoff.
+      for (let i = 0; i < 12; i += 1) await act(async () => { jest.advanceTimersByTime(5_000); });
+      await waitFor(() => expect(client.getQueryState(['weather', 'uptime', 'st_0123456789ab'])?.status).toBe('error'));
+      const uptimeReads = requests.filter((r) => r === '/api/stations/st_0123456789ab/uptime').length;
+      expect(uptimeReads).toBeGreaterThanOrEqual(1);
+      expect(uptimeReads).toBeLessThanOrEqual(3);
+      expect(uptimeReads).toBe(2);
+      expect(screen.getByTestId('station-report-limits')).toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
