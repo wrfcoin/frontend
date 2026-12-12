@@ -55,8 +55,11 @@ export function summarizeRecentReporting(
   // A reading stamped in the future is a clock problem, not the newest reading: it is left out and counted.
   const readable = parsed.filter((p) => p.t <= now + FUTURE_SKEW_MS).map((p) => p.row);
   const futureSkipped = parsed.length - readable.length;
-  const times = Array.from(new Set(readable.map((row) => Date.parse(row.timestamp)))).sort((a, b) => a - b);
-  if (times.length === 0) return futureSkipped > 0 ? { status: 'future_only', futureSkipped } : { status: 'none' };
+  const distinct = Array.from(new Set(readable.map((row) => Date.parse(row.timestamp))));
+  if (distinct.length === 0) return futureSkipped > 0 ? { status: 'future_only', futureSkipped } : { status: 'none' };
+  // A reading inside the skew allowance is counted as arriving now: every figure below (gap, span, window,
+  // age) uses the same clamped times, so none of them reaches past now.
+  const times = distinct.map((t) => Math.min(t, now)).sort((a, b) => a - b);
   let longestGapMs: number | null = null;
   for (let i = 1; i < times.length; i += 1) {
     const gap = times[i] - times[i - 1];
@@ -68,13 +71,13 @@ export function summarizeRecentReporting(
     status: 'ok',
     onChain: readable.every((row) => row.source === 'chain'),
     futureSkipped,
-    readings: times.length,
+    readings: distinct.length,
     newestAt,
     oldestAt,
     spanMs: newestAt - oldestAt,
     longestGapMs,
-    sinceNewestMs: Math.max(0, now - newestAt),
-    windowMs: Math.max(0, now - oldestAt),
+    sinceNewestMs: now - newestAt,
+    windowMs: now - oldestAt,
   };
 }
 

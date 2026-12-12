@@ -91,7 +91,8 @@ describe('StationReportSummaryCard', () => {
   it('measures "in the last" from the oldest reading to now, even when the newest is a little ahead', () => {
     // 10 min old, and one 4 min ahead (inside the 5-min skew, so counted with age 0).
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(10), obs(-4)]} observationsPending={false} rewardTrail={undefined} compareReferences={null} now={now} />);
-    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('2 readings on chain in the last 10 min; newest under 1 min ago');
+    // The longest gap ends at now too: 10 min, never the 14 min to the reading's own (future) stamp.
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('2 readings on chain in the last 10 min; newest under 1 min ago; longest gap between readings 10 min.');
   });
 
   it('leaves a future-stamped reading out of a mixed window and says so', () => {

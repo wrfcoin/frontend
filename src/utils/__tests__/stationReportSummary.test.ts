@@ -48,7 +48,17 @@ describe('summarizeRecentReporting', () => {
     expect(summarizeRecentReporting([at(-60), at(-90)], NOW)).toEqual({ status: 'future_only', futureSkipped: 2 });
   });
 
-  it('never reports a negative age for a reading stamped in the future', () => {
+  it('counts a reading inside the skew allowance as arriving now, for the gap, span, window and age alike', () => {
+    expect(summarizeRecentReporting([at(10), at(-4)], NOW)).toMatchObject({
+      status: 'ok', readings: 2, futureSkipped: 0,
+      newestAt: NOW, oldestAt: NOW - 10 * 60_000,
+      spanMs: 10 * 60_000, longestGapMs: 10 * 60_000, sinceNewestMs: 0, windowMs: 10 * 60_000,
+    });
+    // Two readings both a little ahead stay two readings, with no gap between them once clamped.
+    expect(summarizeRecentReporting([at(-2), at(-4)], NOW)).toMatchObject({ readings: 2, longestGapMs: 0, windowMs: 0 });
+  });
+
+    it('never reports a negative age for a reading stamped in the future', () => {
     expect(summarizeRecentReporting([at(-3)], NOW)).toMatchObject({ sinceNewestMs: 0 });
   });
 });
