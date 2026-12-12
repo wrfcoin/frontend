@@ -53,6 +53,8 @@ export interface StationReportSummaryCardProps {
    * counted, but no line then calls a reading the newest or gives an age.
    */
   observationsPartial?: boolean;
+  /** Rows left out for an unreadable time: a newer reading may be among them (no "newest" then either). */
+  observationsDropped?: number;
   /** The reading trail; undefined when it is off here or the read failed. */
   rewardTrail: StationRewardTrailView | undefined;
   /**
@@ -85,6 +87,7 @@ export default function StationReportSummaryCard({
   observationsPending,
   observationsUnreadable = false,
   observationsPartial = false,
+  observationsDropped = 0,
   rewardTrail,
   compareReferences,
   uptime,
@@ -113,21 +116,27 @@ export default function StationReportSummaryCard({
 
   let reportingText: React.ReactNode;
   const PARTIAL = 'Partial scan of recent blocks: the newest readings may be missing.';
+  const DROPPED = observationsDropped === 1
+    ? '1 reading with an unreadable time was left out.'
+    : `${observationsDropped} readings with unreadable times were left out.`;
+  const unsure = observationsPartial || observationsDropped > 0;
+  // Each signal says what it is: a cut-short scan, rows left out, or both.
+  const UNSURE = [observationsPartial ? PARTIAL : null, observationsDropped > 0 ? DROPPED : null].filter(Boolean).join(' ');
   if (observationsPending) reportingText = 'Loading recent readings…';
   else if (observationsUnreadable) reportingText = 'The recent readings came back without a readable time, so they are not counted.';
   else if (!reporting) reportingText = 'Recent readings cannot be read right now.';
   // The page's one freshness rule decides whether this line may name the newest reading and its age.
-  else if (readingFreshness({ partial: observationsPartial, future: false, source: reporting.status === 'ok' ? 'scan' : 'none' }) !== 'newest' && observationsPartial) {
-    // A cut-short scan: counts and gaps of what was found, never "newest" or an age.
+  else if (readingFreshness({ partial: unsure, future: false, source: reporting.status === 'ok' ? 'scan' : 'none' }) !== 'newest' && unsure) {
+    // A cut-short scan or rows left out: counts and gaps of what was found, never "newest" or an age.
     reportingText = reporting.status === 'ok' ? (
       <>
-        {PARTIAL} Found {plural(reporting.readings, 'reading')} {reporting.onChain ? 'on chain' : 'received by the site (not confirmed on chain)'}
+        {UNSURE} Found {plural(reporting.readings, 'reading')} {reporting.onChain ? 'on chain' : 'received by the site (not confirmed on chain)'}
         {reporting.longestGapMs !== null && <>{'; longest gap between them '}{formatDuration(reporting.longestGapMs)}</>}.
         {reporting.futureSkipped > 0 && <>{` ${plural(reporting.futureSkipped, 'reading')} with a time in the future left out.`}</>}
       </>
     ) : reporting.status === 'future_only'
-      ? `${PARTIAL} ${plural(reporting.futureSkipped, 'reading')} found but stamped in the future, so not counted; check the station's clock.`
-      : `${PARTIAL} No readings found in the part that was scanned.`;
+      ? `${UNSURE} ${plural(reporting.futureSkipped, 'reading')} found but stamped in the future, so not counted; check the station's clock.`
+      : `${UNSURE} ${observationsPartial ? 'No readings found in the part that was scanned.' : 'No other readings found.'}`;
   } else if (reporting.status === 'none') reportingText = 'No readings from this station in the recent blocks.';
   else if (reporting.status === 'future_only') {
     reportingText = `${plural(reporting.futureSkipped, 'reading')} with a time in the future, so not counted. Check the station's clock.`;

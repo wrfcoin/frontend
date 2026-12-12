@@ -10,6 +10,7 @@ import {
   shortId,
   type StationRewardTrailView,
   type TrailRow,
+  type TrailStageKey,
   type TrailState,
   isPaidRow,
 } from '../../utils/stationRewardTrail';
@@ -95,6 +96,11 @@ function summary(row: TrailRow): { line: string; state: TrailState } {
 function Row({ row }: { row: TrailRow }) {
   const isDark = useIsDarkTheme();
   const s = summary(row);
+  // The settled and in-wallet badges and the "(settled)" note follow the page's one paid rule (isPaidRow):
+  // a "done" step without the evidence behind it is shown as unknown.
+  const paid = isPaidRow(row);
+  const shownState = (k: TrailStageKey): TrailState =>
+    (k === 'settled' || k === 'inWallet') && row.steps[k].state === 'done' && !paid ? 'unknown' : row.steps[k].state;
   const tone = TONE[s.state];
   return (
     <Box component="li" sx={{ listStyle: 'none', border: `1px solid ${border}`, borderRadius: 2, p: { xs: 1.25, sm: 1.75 } }}>
@@ -121,7 +127,7 @@ function Row({ row }: { row: TrailRow }) {
           <Step
             key={k}
             label={STAGE_LABEL[k]}
-            state={row.steps[k].state}
+            state={shownState(k)}
             height={k === 'accepted' || k === 'settled' ? row.steps[k].height : null}
             amountWrf={row.steps[k].amountWrf}
           />
@@ -133,7 +139,7 @@ function Row({ row }: { row: TrailRow }) {
       {row.amountWrf !== null && (
         <Typography variant="body2" data-testid="trail-reading-amount" sx={{ mt: 0.5, color: text, fontSize: '0.82rem' }}>
           This reading: <Box component="span" sx={{ fontWeight: 700 }}>{row.amountWrf} WRF</Box>
-          <Box component="span" sx={{ color: textSecondary }}>{row.amountSettled ? ' (settled)' : ' (eligible, not settled yet)'}</Box>
+          <Box component="span" sx={{ color: textSecondary }}>{paid ? ' (settled)' : row.amountSettled ? ' (settlement not confirmed)' : ' (eligible, not settled yet)'}</Box>
         </Typography>
       )}
     </Box>

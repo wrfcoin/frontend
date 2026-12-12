@@ -406,22 +406,29 @@ describe('station report summary on the station page', () => {
     }
   });
 
-  it('treats a window with a dropped (unreadable) newest row as partial across the page', async () => {
+  it('says rows were left out (not "partial scan") when the newest row has an unreadable time, and claims no newest', async () => {
     const t0 = Date.now();
-    installBackend([], null, { observations: [
+    const rows = [
       { timestamp: 'not a time', temperatureC: 30 },
       { timestamp: new Date(t0 - 10 * 60_000).toISOString(), temperatureC: 10, humidityPct: 60 },
       { timestamp: new Date(t0 - 30 * 60_000).toISOString(), temperatureC: 11 },
-    ], source: 'core4', tail: { complete: true } });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(React.createElement(QueryClientProvider, { client },
-      React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
-        React.createElement(Suspense, { fallback: null },
-          React.createElement(Routes, null,
-            React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
-    await screen.findByText('Fixture station');
-    await waitFor(() => expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('Partial scan of recent blocks: the newest readings may be missing. Found 2 readings on chain; longest gap between them 20 min.'));
-    expect(screen.getByText(/Latest reading found:/)).toBeInTheDocument();
-    expect(screen.queryByText(/Last update:/)).toBeNull();
+    ];
+    // A complete chain scan, and the backend's database fallback (no tail block): neither is a partial scan.
+    for (const observationsBody of [{ observations: rows, source: 'core4', tail: { complete: true } }, { observations: rows, source: 'backend-db' }]) {
+      installBackend([], null, observationsBody);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(React.createElement(QueryClientProvider, { client },
+        React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+          React.createElement(Suspense, { fallback: null },
+            React.createElement(Routes, null,
+              React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+      await screen.findByText('Fixture station');
+      await waitFor(() => expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('1 reading with an unreadable time was left out. Found 2 readings'));
+      const line = screen.getByTestId('station-report-reporting').textContent ?? '';
+      expect(line).not.toMatch(/Partial scan|newest \d| ago|in the last/);
+      expect(screen.getByText(/Latest reading found:/)).toBeInTheDocument();
+      expect(screen.queryByText(/Last update:/)).toBeNull();
+      cleanup();
+    }
   });
 });

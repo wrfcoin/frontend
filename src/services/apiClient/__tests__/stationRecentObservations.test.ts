@@ -89,14 +89,15 @@ describe('station report: recent observations read', () => {
     expect((await service.getRecentObservations('st_0123456789ab')).partial).toBe(false);
   });
 
-  it('marks the window partial when rows are dropped for an unreadable time', async () => {
+  it('reports rows dropped for an unreadable time as their own signal, apart from a cut-short scan', async () => {
     global.fetch = jest.fn(async () => json({ observations: [
       { timestamp: null, temperatureC: 30 },
       { timestamp: '2026-12-11T11:50:00Z', temperatureC: 12 },
       { timestamp: '2026-12-11T11:40:00Z', temperatureC: 11 },
     ], source: 'core4', tail: { complete: true } })) as typeof fetch;
     const win = await new WeatherService(baseUrls).getRecentObservations('st_0123456789ab');
-    expect(win).toMatchObject({ dropped: 1, partial: true });
+    // The scan itself was complete: `partial` stays false, `dropped` says what was left out.
+    expect(win).toMatchObject({ dropped: 1, partial: false });
     expect(win.rows).toHaveLength(2);
   });
 

@@ -248,6 +248,20 @@ describe('station reading timeline', () => {
     for (const r of rows.slice(1)) expect(within(r).queryByText('In the owner’s wallet.')).toBeNull();
     expect(within(rows[1]).getByText(/Payment evidence unavailable/)).toBeInTheDocument();
     expect(within(rows[2]).getByText(/Payment evidence unavailable/)).toBeInTheDocument();
+    // Every settled / in-wallet badge follows the same rule: "done" only on the paid row.
+    const badge = (row: HTMLElement, stage: string) => within(row).getByLabelText(new RegExp(`^${stage}: `)).getAttribute('aria-label') ?? '';
+    expect(badge(rows[0], 'Settled')).toMatch(/^Settled: done/);
+    expect(badge(rows[0], 'In wallet')).toMatch(/^In wallet: done/);
+    for (const r of rows.slice(1)) {
+      expect(badge(r, 'Settled')).toMatch(/^Settled: unknown/);
+      expect(badge(r, 'In wallet')).toMatch(/^In wallet: unknown/);
+    }
+    // "(settled)" only next to the paid reading's amount.
+    expect(within(rows[0]).getByTestId('trail-reading-amount')).toHaveTextContent('(settled)');
+    for (const r of rows.slice(1)) {
+      const amount = within(r).queryByTestId('trail-reading-amount');
+      if (amount) expect(amount.textContent).not.toMatch(/\(settled\)/);
+    }
   });
 
   it('gives the ineligible-source registration advice to the owner only', () => {
