@@ -250,4 +250,15 @@ describe('<StationRewardTrailCard> freshness wording', () => {
     render(<StationRewardTrailCard view={complete} unavailable={false} />);
     expect(screen.getByTestId('station-reward-trail')).toHaveTextContent('newest readings');
   });
+
+  it('the reading timeline (#143) never calls a reading the newest, partial scan or not', () => {
+    const timeline = { observedAt: 1790000001, votes: { approvals: 2, rejections: 0, quorum: 2, reached: true } };
+    for (const readings of [[{ ...waiting, timeline }, { ...inWallet, timeline }], []]) {
+      const view = normalizeStationRewardTrail(body(readings, { pendingAvailable: true }));
+      const { unmount } = render(<StationRewardTrailCard view={view} unavailable={false} partial />);
+      expect(screen.getByTestId('station-reward-trail')).toHaveTextContent('Reading timeline');
+      expect(screen.getByTestId('station-reward-trail').textContent).not.toMatch(/[Nn]ewest|[Ll]atest/);
+      unmount();
+    }
+  });
 });
