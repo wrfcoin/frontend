@@ -304,8 +304,46 @@ describe('station report summary on the station page', () => {
           React.createElement(Routes, null,
             React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
     await screen.findByText('Fixture station');
-    await waitFor(() => expect(screen.getByTestId('station-compare')).toHaveTextContent('Reading on chain with a time in the future'));
+    await waitFor(() => expect(screen.getByTestId('station-compare')).toHaveTextContent('Reading compared, with a time in the future'));
     expect(screen.queryByTestId('station-report-neighbours')).toBeNull();
+    expect(screen.getByTestId('station-compare').textContent).not.toMatch(/[Nn]ewest/);
+  });
+
+  it('does not crash on a compare answer whose time is out of a Date\'s range', async () => {
+    const nowS = Math.floor(Date.now() / 1000);
+    // Past a Date's limit (8.64e12 s) but still a safe integer, so the API client passes it through.
+    const badTime = { status: 'ok', observedAt: 9e13, nearby: { stations: 3, radiusKm: 100, reason: null },
+      nws: { stationIdentifier: 'KAAA', observedAt: nowS - 900, reason: null },
+      variables: [{ variable: 'temperature_c', mine: 10, closeWithin: 1.5, nearby: { stations: 3, median: 10.2, lowest: 9.8, highest: 10.6, difference: -0.2, agreement: 'close' }, nws: { value: 10.1, difference: -0.1, agreement: 'close' } }],
+      notCompared: [], source: 'core4+nws' };
+    installBackend([], { status: 200, body: badTime });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(React.createElement(QueryClientProvider, { client },
+      React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+        React.createElement(Suspense, { fallback: null },
+          React.createElement(Routes, null,
+            React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+    await screen.findByText('Fixture station');
+    await waitFor(() => expect(screen.getByTestId('station-compare')).toHaveTextContent('Reading compared.'));
+    // The page is still there, and the summary still renders.
+    expect(screen.getByTestId('station-report-summary')).toBeInTheDocument();
+  });
+
+  it('the compare card never says "newest", even when the readings scan is complete', async () => {
+    const nowS = Math.floor(Date.now() / 1000);
+    const ok = { status: 'ok', observedAt: nowS - 300, nearby: { stations: 3, radiusKm: 100, reason: null },
+      nws: { stationIdentifier: 'KAAA', observedAt: nowS - 900, reason: null },
+      variables: [{ variable: 'temperature_c', mine: 10, closeWithin: 1.5, nearby: { stations: 3, median: 10.2, lowest: 9.8, highest: 10.6, difference: -0.2, agreement: 'close' }, nws: { value: 10.1, difference: -0.1, agreement: 'close' } }],
+      notCompared: [], source: 'core4+nws' };
+    installBackend([], { status: 200, body: ok });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(React.createElement(QueryClientProvider, { client },
+      React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+        React.createElement(Suspense, { fallback: null },
+          React.createElement(Routes, null,
+            React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+    await screen.findByText('Fixture station');
+    await waitFor(() => expect(screen.getByTestId('station-compare')).toHaveTextContent('Reading compared:'));
     expect(screen.getByTestId('station-compare').textContent).not.toMatch(/[Nn]ewest/);
   });
 });

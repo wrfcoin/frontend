@@ -23,7 +23,8 @@ export interface CompareRow {
 export type StationCompareView =
   | {
       status: 'ok';
-      observedAt: number;
+      /** Epoch seconds of the compared reading; null when the answer's time is outside what a Date can hold. */
+      observedAt: number | null;
       nearby: { stations: number; radiusKm: number; reason: string | null };
       nws: { stationIdentifier: string | null; observedAt: number | null; reason: string | null };
       rows: CompareRow[];
@@ -42,6 +43,13 @@ const AGREEMENTS = new Set<string>(['close', 'higher', 'lower']);
 const NWS_ID_RE = /^[A-Z0-9]{3,6}$/;
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+/** The largest time a JavaScript Date holds, in seconds (8.64e15 ms). Outside 0..this, a time is not shown. */
+const MAX_DATE_SECONDS = 8.64e12;
+/** Epoch seconds a Date can hold, or null: an out-of-range time is "no time", never a crash in toISOString(). */
+export const epochSecondsOrNull = (v: unknown): number | null => {
+  const n = num(v);
+  return n !== null && n >= 0 && n <= MAX_DATE_SECONDS ? n : null;
+};
 const count = (v: unknown): number | null => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null);
 const text = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 && v.length <= 300 ? v : null);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -78,8 +86,8 @@ export function normalizeStationCompare(raw: unknown): StationCompareView {
     return { status: 'no_recent_reading', reason: text(raw.reason) ?? 'This station has no recent reading on chain.' };
   }
   if (raw.status !== 'ok') throw new Error('compare: unknown status');
-  const observedAt = num(raw.observedAt);
-  if (observedAt === null || !Array.isArray(raw.variables)) throw new Error('compare: unreadable response');
+  if (num(raw.observedAt) === null || !Array.isArray(raw.variables)) throw new Error('compare: unreadable response');
+  const observedAt = epochSecondsOrNull(raw.observedAt);
   const nearbyRaw = isObj(raw.nearby) ? raw.nearby : {};
   const nwsRaw = isObj(raw.nws) ? raw.nws : {};
   const rows: CompareRow[] = [];
@@ -98,7 +106,7 @@ export function normalizeStationCompare(raw: unknown): StationCompareView {
     status: 'ok',
     observedAt,
     nearby: { stations: count(nearbyRaw.stations) ?? 0, radiusKm: count(nearbyRaw.radiusKm) ?? 100, reason: text(nearbyRaw.reason) },
-    nws: { stationIdentifier: nwsId, observedAt: num(nwsRaw.observedAt), reason: text(nwsRaw.reason) },
+    nws: { stationIdentifier: nwsId, observedAt: epochSecondsOrNull(nwsRaw.observedAt), reason: text(nwsRaw.reason) },
     rows: rows.filter(r => r.mine !== null),
     notCompared: Array.isArray(raw.notCompared)
       ? raw.notCompared.flatMap(n => (isObj(n) && text(n.variable) && text(n.reason) ? [{ variable: String(n.variable), reason: String(n.reason) }] : []))

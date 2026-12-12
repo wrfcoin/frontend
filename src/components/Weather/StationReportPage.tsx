@@ -307,9 +307,12 @@ const StationReportPage: React.FC = () => {
       ? 'Latest reading unavailable right now'
       : FRESHNESS_TEXT[headerFreshness].header(stationView?.lastUpdateLabel ?? '');
   // The compare read carries its own reading time: the same future rule applies to it.
-  const compareFuture = compareQuery.data?.status === 'ok'
-    && isFutureReading({ timestamp: new Date(compareQuery.data.observedAt * 1000).toISOString() }, clockMs);
-  const compareFreshness = readingFreshness({ partial: observationsPartial, future: compareFuture, source: 'scan' });
+  // (observedAt is null when the answer's time is out of a Date's range: then no time and no future claim.)
+  const compareObservedAt = compareQuery.data?.status === 'ok' ? compareQuery.data.observedAt : null;
+  const compareFuture = compareObservedAt !== null
+    && isFutureReading({ timestamp: new Date(compareObservedAt * 1000).toISOString() }, clockMs);
+  // The compare read is cached separately from the 30 s readings, so it never claims to be the newest.
+  const compareFreshness = readingFreshness({ partial: observationsPartial, future: compareFuture, source: 'compare' });
 
   const filteredObservations = useMemo(
     () => filterObservationsByRange(observations, timeRange),

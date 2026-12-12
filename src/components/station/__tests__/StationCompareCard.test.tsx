@@ -144,7 +144,7 @@ describe('StationCompareCard on a partial scan', () => {
     render(<StationCompareCard view={normalizeStationCompare(body())} unavailable={false} freshness="latest_found" />);
     const card = screen.getByTestId('station-compare');
     expect(screen.getByTestId('station-compare-headline')).toHaveTextContent('The latest reading found for this station');
-    expect(card).toHaveTextContent('Latest reading found on chain');
+    expect(card).toHaveTextContent('Reading compared:');
     expect(card.textContent).not.toMatch(/[Nn]ewest/);
   });
 });
@@ -154,7 +154,20 @@ describe('StationCompareCard for a reading stamped in the future', () => {
     render(<StationCompareCard view={normalizeStationCompare(body())} unavailable={false} freshness="future" />);
     const card = screen.getByTestId('station-compare');
     expect(screen.getByTestId('station-compare-headline')).toHaveTextContent('A reading from this station with a time in the future');
-    expect(card).toHaveTextContent('Reading on chain with a time in the future');
+    expect(card).toHaveTextContent('Reading compared, with a time in the future');
     expect(card.textContent).not.toMatch(/[Nn]ewest/);
+  });
+});
+
+describe('compare times a Date cannot hold', () => {
+  it('reads an out-of-range time as no time, and the card shows none instead of crashing', () => {
+    for (const observedAt of [9e13, 1e20, -5, Number.MAX_VALUE]) {
+      const view = normalizeStationCompare(body({ observedAt, nws: { stationIdentifier: 'KBFI', observedAt: 1e20, reason: null } }));
+      expect(view.status === 'ok' && view.observedAt).toBeNull();
+      expect(view.status === 'ok' && view.nws.observedAt).toBeNull();
+      const { unmount } = render(<StationCompareCard view={view} unavailable={false} freshness="latest_found" />);
+      expect(screen.getByTestId('station-compare')).toHaveTextContent('Reading compared. Nearby means');
+      unmount();
+    }
   });
 });

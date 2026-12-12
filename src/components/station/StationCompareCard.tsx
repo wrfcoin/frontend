@@ -104,7 +104,7 @@ export default function StationCompareCard({ view, unavailable, isOwner = false,
         <>
           <Typography sx={{ color: text, mb: 0.5 }} data-testid="station-compare-headline">{headline(view, isOwner, freshness)}</Typography>
           <Typography variant="body2" sx={{ color: textSecondary, mb: 2 }}>
-            {FRESHNESS_TEXT[freshness].caption}, {timeOf(view.observedAt)}. Nearby means other WRFCoin stations within {view.nearby.radiusKm} km
+            {FRESHNESS_TEXT[freshness].caption}{view.observedAt === null ? '' : `: ${timeOf(view.observedAt)}`}. Nearby means other WRFCoin stations within {view.nearby.radiusKm} km
             {' '}(their median, shown only when at least 3 report, never any one station). NWS is the nearest National Weather Service observation.
           </Typography>
           <Stack spacing={1.5}>
