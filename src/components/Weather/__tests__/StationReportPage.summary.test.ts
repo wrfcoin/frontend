@@ -27,7 +27,9 @@ let requests: string[] = [];
 function installBackend(extraRows: Array<Record<string, unknown>> = [], compare: { status: number; body: unknown } | null = null, observationsBody: unknown = null) {
   requests = [];
   // Fixed when installed, so every poll returns the same rows (as a station that sends nothing new does).
-  const rows = [...extraRows, ...[5, 10, 15, 50].map((m) => ({ timestamp: ago(m), temperatureC: 10 }))];
+  // One base time for all rows, so the gaps between them are exact.
+  const t0 = Date.now();
+  const rows = [...extraRows, ...[5, 10, 15, 50].map((m) => ({ timestamp: new Date(t0 - m * 60_000).toISOString(), temperatureC: 10 }))];
   global.fetch = jest.fn(async (input: Parameters<typeof fetch>[0]) => {
     const url = new URL(String(input), 'https://test.invalid');
     requests.push(url.pathname + url.search);
@@ -169,7 +171,9 @@ describe('station report summary on the station page', () => {
       nws: { stationIdentifier: 'KAAA', observedAt: nowS - 900, reason: null },
       variables: [{ variable: 'temperature_c', mine: 10, closeWithin: 1.5, nearby: { stations: 3, median: 10.2, lowest: 9.8, highest: 10.6, difference: -0.2, agreement: 'close' }, nws: { value: 10.1, difference: -0.1, agreement: 'close' } }],
       notCompared: [], source: 'core4+nws' };
-    installBackend([], { status: 200, body: compareOk }, { observations: [{ timestamp: ago(5), temperatureC: 10, humidityPct: 60 }, { timestamp: ago(25), temperatureC: 11 }], source: 'core4', tail: { fromHeight: 100, toHeight: 164, complete: false } });
+    // One base time for both readings, so their gap is exactly 20 min (two ago() calls can differ by a ms).
+    const t0 = Date.now();
+    installBackend([], { status: 200, body: compareOk }, { observations: [{ timestamp: new Date(t0 - 5 * 60_000).toISOString(), temperatureC: 10, humidityPct: 60 }, { timestamp: new Date(t0 - 25 * 60_000).toISOString(), temperatureC: 11 }], source: 'core4', tail: { fromHeight: 100, toHeight: 164, complete: false } });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(React.createElement(QueryClientProvider, { client },
       React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
