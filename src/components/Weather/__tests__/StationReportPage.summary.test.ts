@@ -368,9 +368,41 @@ describe('station report summary on the station page', () => {
             React.createElement(Routes, null,
               React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
       await screen.findByText('Fixture station');
-      await waitFor(() => expect(requests).toContain('/api/stations/st_0123456789ab/uptime'));
-      await waitFor(() => expect(screen.getByTestId(testId)).toHaveTextContent(text));
+      // Wait for the uptime read itself to settle (not loading), so the "not shown yet" line on a 404 is the
+      // answer to the 404 and not just the loading state.
+      await waitFor(() => {
+        const state = client.getQueryState(['weather', 'uptime', 'st_0123456789ab']);
+        expect(state?.fetchStatus).toBe('idle');
+        expect(state?.status).toBe(uptime.status === 404 ? 'error' : 'success');
+      });
+      expect(screen.getByTestId(testId)).toHaveTextContent(text);
+      // A 404 (switch off) is an answer: asked once, never retried.
+      expect(requests.filter((r) => r === '/api/stations/st_0123456789ab/uptime')).toHaveLength(1);
       cleanup();
+    }
+  });
+
+  it('asks the uptime read at most twice for a server error that does not go away', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      installBackend([], null, null, { status: 503, body: { error: { code: 'STATION_DATA_UNAVAILABLE' } } });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(React.createElement(QueryClientProvider, { client },
+        React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+          React.createElement(Suspense, { fallback: null },
+            React.createElement(Routes, null,
+              React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+      await screen.findByText('Fixture station');
+      // Let every retry delay (client and query) run out, well past any backoff.
+      for (let i = 0; i < 12; i += 1) await act(async () => { jest.advanceTimersByTime(5_000); });
+      await waitFor(() => expect(client.getQueryState(['weather', 'uptime', 'st_0123456789ab'])?.status).toBe('error'));
+      const uptimeReads = requests.filter((r) => r === '/api/stations/st_0123456789ab/uptime').length;
+      expect(uptimeReads).toBeGreaterThanOrEqual(1);
+      expect(uptimeReads).toBeLessThanOrEqual(3);
+      expect(uptimeReads).toBe(2);
+      expect(screen.getByTestId('station-report-limits')).toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
     }
   });
 });

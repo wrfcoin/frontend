@@ -17,10 +17,16 @@ export class StationCompareService {
    * which on a route limited per client would spend the limit on repeats of a refusal.
    */
   private readonly ownerClient: ApiClient;
+  /**
+   * Reads whose query already decides on one retry (useStationUptime) go out once here, so the client's own
+   * GET retries do not stack on top: at most 2 requests for a read that keeps failing.
+   */
+  private readonly singleTryClient: ApiClient;
 
   constructor(baseUrls: ServiceBaseUrls) {
     this.client = new ApiClient({ baseUrl: baseUrls.weather });
     this.ownerClient = new ApiClient({ baseUrl: baseUrls.weather, retries: 0 });
+    this.singleTryClient = new ApiClient({ baseUrl: baseUrls.weather, retries: 0 });
   }
 
   /**
@@ -29,7 +35,7 @@ export class StationCompareService {
    */
   async getStationUptime(stationId: string): Promise<StationUptimeView> {
     const alias = toStationAlias(stationId);
-    const response = await this.client.get<unknown>(`/stations/${encodeURIComponent(alias)}/uptime`);
+    const response = await this.singleTryClient.get<unknown>(`/stations/${encodeURIComponent(alias)}/uptime`);
     return normalizeStationUptime(response);
   }
 
