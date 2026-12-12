@@ -6,7 +6,7 @@ import React from 'react';
 import '@testing-library/jest-dom';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import StationRewardTrailCard from '../StationRewardTrailCard';
-import { furthestStage, normalizeStationRewardTrail } from '../../../utils/stationRewardTrail';
+import { furthestStage, normalizeStationRewardTrail, paidReason } from '../../../utils/stationRewardTrail';
 
 const H = (n: number) => n.toString(16).padStart(64, '0');
 const done = { state: 'done' };
@@ -102,6 +102,20 @@ describe('normalizeStationRewardTrail', () => {
     expect(normalizeStationRewardTrail(body([]))).toEqual({
       status: 'not_available', reason: 'This station has no recent readings on chain.',
     });
+  });
+
+  it('paidReason names why each row is or is not paid, once per reason', () => {
+    const settledAs = (settled: Record<string, unknown>, unknown = false) => ({ commitId: H(600), readingHeight: 900,
+      trail: { stage: 'in_wallet', unknown, submitted: done, accepted: { state: 'done', height: 900 },
+        eligible: { ...done, amount: ONE }, settled, inWallet: done } });
+    const reasons = [
+      settledAs({ state: 'done', height: 910, amount: ONE }),
+      settledAs({ state: 'done', height: 910, amount: ONE }, true),
+      waiting,
+      settledAs({ state: 'done', height: 910 }),
+      settledAs({ state: 'done', amount: ONE }),
+    ].map((r) => { const v = normalizeStationRewardTrail(body([r])); return v.status === 'ok' ? paidReason(v.rows[0]) : null; });
+    expect(reasons).toEqual(['paid', 'unknown', 'held', 'no_amount', 'no_height']);
   });
 
   it('a server that could not read the chain is not available, not empty', () => {
@@ -246,8 +260,14 @@ describe('station reading timeline', () => {
     expect(rows).toHaveLength(4);
     expect(within(rows[0]).queryByText('In the owner’s wallet.')).not.toBeNull();
     for (const r of rows.slice(1)) expect(within(r).queryByText('In the owner’s wallet.')).toBeNull();
-    expect(within(rows[1]).getByText(/Payment evidence unavailable/)).toBeInTheDocument();
-    expect(within(rows[2]).getByText(/Payment evidence unavailable/)).toBeInTheDocument();
+    // Each unpaid row says why the paid rule failed, in its summary line and its amount note.
+    expect(within(rows[1]).getByText('Settled, but the settlement amount was not reported.')).toBeInTheDocument();
+    expect(within(rows[1]).getByTestId('trail-reading-amount')).toHaveTextContent('(settlement amount not reported)');
+    expect(within(rows[2]).getByText('Settled, but the pay block was not reported.')).toBeInTheDocument();
+    expect(within(rows[2]).getByTestId('trail-reading-amount')).toHaveTextContent('(settlement block not reported)');
+    expect(within(rows[3]).getByText('The node marked this reading’s status as unknown.')).toBeInTheDocument();
+    expect(within(rows[3]).getByTestId('trail-reading-amount')).toHaveTextContent('(status unknown)');
+    for (const r of rows) expect(within(r).queryByText(/amount or the pay block is missing|eligible, not settled yet/)).toBeNull();
     // Every settled / in-wallet badge follows the same rule: "done" only on the paid row.
     const badge = (row: HTMLElement, stage: string) => within(row).getByLabelText(new RegExp(`^${stage}: `)).getAttribute('aria-label') ?? '';
     expect(badge(rows[0], 'Settled')).toMatch(/^Settled: done/);

@@ -175,15 +175,26 @@ export function heldAt(row: TrailRow): { stage: TrailStageKey; step: TrailStep }
   return null;
 }
 
+/** Why a row is or is not paid, checked in this order; the trail card's badges, summary and amount note all read it. */
+export type PaidReason = 'held' | 'unknown' | 'no_amount' | 'no_height' | 'paid';
+
+export function paidReason(row: TrailRow): PaidReason {
+  // A step that is not done names its own reason first; otherwise a row the backend marks unknown is never
+  // paid, whatever its steps say.
+  if (heldAt(row)) return 'held';
+  if (row.unknown) return 'unknown';
+  if (!row.amountSettled || row.amountWrf === null) return 'no_amount';
+  if (!(typeof row.steps.settled.height === 'number' && row.steps.settled.height > 0)) return 'no_height';
+  return 'paid';
+}
+
 /**
  * The one rule for "paid" on the station page: every stage done, a settled amount and a settlement height.
  * The reading timeline's "Done" payment and the station report's "paid and settled" count both use it, so a
  * settled step without its amount or block is never counted as paid by one and as waiting by the other.
  */
 export function isPaidRow(row: TrailRow): boolean {
-  // A row the backend marks unknown is never paid, whatever its steps say.
-  return !row.unknown && !heldAt(row) && row.amountSettled && row.amountWrf !== null
-    && typeof row.steps.settled.height === 'number' && row.steps.settled.height > 0;
+  return paidReason(row) === 'paid';
 }
 
 export const shortId = (id: string) => {

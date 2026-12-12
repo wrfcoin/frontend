@@ -12,7 +12,8 @@ import {
   type TrailRow,
   type TrailStageKey,
   type TrailState,
-  isPaidRow,
+  paidReason,
+  type PaidReason,
 } from '../../utils/stationRewardTrail';
 import { useIsDarkTheme } from '../../theme/ThemeProvider';
 
@@ -82,23 +83,35 @@ function Step({ label, state, height, amountWrf }: { label: string; state: Trail
   );
 }
 
-function summary(row: TrailRow): { line: string; state: TrailState } {
-  // "In the owner's wallet" only by the page's one paid rule (isPaidRow), the same as the timeline and the summary.
-  if (isPaidRow(row)) return { line: 'In the owner’s wallet.', state: 'done' };
+function summary(row: TrailRow, reason: PaidReason): { line: string; state: TrailState } {
+  // Every line follows why the page's one paid rule (paidReason / isPaidRow) passed or failed.
+  if (reason === 'paid') return { line: 'In the owner’s wallet.', state: 'done' };
+  if (reason === 'unknown') return { line: 'The node marked this reading’s status as unknown.', state: 'unknown' };
+  if (reason === 'no_amount') return { line: 'Settled, but the settlement amount was not reported.', state: 'unknown' };
+  if (reason === 'no_height') return { line: 'Settled, but the pay block was not reported.', state: 'unknown' };
   const held = heldAt(row);
-  if (!held) return { line: 'Payment evidence unavailable: the amount or the pay block is missing.', state: 'unknown' };
+  if (!held) return { line: 'Payment status unknown.', state: 'unknown' };
   return {
     line: reasonText(held.step.reason) ?? `${STAGE_LABEL[held.stage]}: ${TONE[held.step.state].word}.`,
     state: held.step.state,
   };
 }
 
+const AMOUNT_NOTE: Record<PaidReason, string> = {
+  paid: ' (settled)',
+  unknown: ' (status unknown)',
+  no_amount: ' (settlement amount not reported)',
+  no_height: ' (settlement block not reported)',
+  held: '',
+};
+
 function Row({ row }: { row: TrailRow }) {
   const isDark = useIsDarkTheme();
-  const s = summary(row);
-  // The settled and in-wallet badges and the "(settled)" note follow the page's one paid rule (isPaidRow):
-  // a "done" step without the evidence behind it is shown as unknown.
-  const paid = isPaidRow(row);
+  // The badges, the summary line and the amount note all read the one paid rule's reason (paidReason):
+  // a "done" settled or in-wallet step without the evidence behind it is shown as unknown.
+  const reason = paidReason(row);
+  const s = summary(row, reason);
+  const paid = reason === 'paid';
   const shownState = (k: TrailStageKey): TrailState =>
     (k === 'settled' || k === 'inWallet') && row.steps[k].state === 'done' && !paid ? 'unknown' : row.steps[k].state;
   const tone = TONE[s.state];
@@ -139,7 +152,7 @@ function Row({ row }: { row: TrailRow }) {
       {row.amountWrf !== null && (
         <Typography variant="body2" data-testid="trail-reading-amount" sx={{ mt: 0.5, color: text, fontSize: '0.82rem' }}>
           This reading: <Box component="span" sx={{ fontWeight: 700 }}>{row.amountWrf} WRF</Box>
-          <Box component="span" sx={{ color: textSecondary }}>{paid ? ' (settled)' : row.amountSettled ? ' (settlement not confirmed)' : ' (eligible, not settled yet)'}</Box>
+          <Box component="span" sx={{ color: textSecondary }}>{reason === 'held' ? (row.amountSettled ? ' (settlement not confirmed)' : ' (eligible, not settled yet)') : AMOUNT_NOTE[reason]}</Box>
         </Typography>
       )}
     </Box>
