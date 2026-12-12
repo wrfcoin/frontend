@@ -69,7 +69,8 @@ import StationCalibrationCard, { CalibrationBadge } from '../station/StationCali
 import StationCompareCard from '../station/StationCompareCard';
 import StationRewardTrailCard from '../station/StationRewardTrailCard';
 import StationDerivedCard from '../station/StationDerivedCard';
-import StationReportSummaryCard from '../station/StationReportSummaryCard';
+import StationReportSummaryCard, { SUMMARY_CLOCK_MS } from '../station/StationReportSummaryCard';
+import { useAdvancingClock } from '../../hooks/useAdvancingClock';
 import { isFutureReading } from '../../utils/stationReportSummary';
 import ApiError from '../../utils/apiError';
 import type { StationObservation } from '../../services/apiClient';
@@ -225,12 +226,11 @@ const StationReportPage: React.FC = () => {
   const observationsQuery = useRecentObservations(knownStationId);
   // One clock-skew rule for the whole page: a reading stamped in the future is not the latest reading, not a
   // chart point and not a proof link. The summary gets every row so it can say how many were left out.
+  // One advancing clock for the page and the summary card, so both leave out exactly the same readings.
+  const clockMs = useAdvancingClock(Date.now, SUMMARY_CLOCK_MS);
   const observations = useMemo(
-    () => {
-      const nowMs = Date.now();
-      return (observationsQuery.data ?? []).filter((row) => !isFutureReading(row, nowMs));
-    },
-    [observationsQuery.data],
+    () => (observationsQuery.data ?? []).filter((row) => !isFutureReading(row, clockMs)),
+    [observationsQuery.data, clockMs],
   );
   const qualityQuery = useStationQuality(knownStationId);
   const submissionsQuery = useSubmissionLog(knownStationId);
@@ -505,6 +505,7 @@ const StationReportPage: React.FC = () => {
 
       <StationReportSummaryCard
         stationId={stationId}
+        clockMs={clockMs}
         observations={observationsQuery.isError ? undefined : observationsQuery.data}
         observationsPending={observationsQuery.isPending}
         observationsUnreadable={observationsQuery.error instanceof Error && observationsQuery.error.message === STATION_OBSERVATIONS_UNREADABLE}

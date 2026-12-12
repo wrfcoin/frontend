@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useAdvancingClock } from '../../hooks/useAdvancingClock';
 import { Box, Button, Card, CardContent, Stack, Typography } from '@mui/material';
 import { Assessment as ReportIcon, Link as LinkIcon } from '@mui/icons-material';
 import type { StationObservation } from '../../services/apiClient';
@@ -48,7 +49,12 @@ export interface StationReportSummaryCardProps {
   rewardTrail: StationRewardTrailView | undefined;
   /** Whether the "how does it compare" card is on this page. */
   compareShown: boolean;
-  /** Clock for tests. */
+  /**
+   * The page's shared clock (useAdvancingClock). When given, it is the only time this card uses, so the card
+   * and the rest of the page agree on which readings are in the future. Without it the card keeps its own.
+   */
+  clockMs?: number;
+  /** Clock for tests (used only without clockMs). */
   now?: () => number;
 }
 
@@ -67,19 +73,17 @@ export default function StationReportSummaryCard({
   observationsUnreadable = false,
   rewardTrail,
   compareShown,
+  clockMs,
   now = Date.now,
 }: StationReportSummaryCardProps) {
   const [copied, setCopied] = useState<'idle' | 'done' | 'failed'>('idle');
   // A poll that returns the same rows keeps the same array, so the clock ticks on its own: a station that
   // stopped reporting must not look fresh.
-  const [nowMs, setNowMs] = useState(() => now());
-  useEffect(() => {
-    const id = setInterval(() => setNowMs(now()), SUMMARY_CLOCK_MS);
-    return () => clearInterval(id);
-  }, [now]);
+  const ownClockMs = useAdvancingClock(now, SUMMARY_CLOCK_MS);
+  const nowMs = clockMs ?? ownClockMs;
   const reporting = useMemo(
-    () => (observations ? summarizeRecentReporting(observations, Math.max(nowMs, now())) : null),
-    [observations, nowMs, now],
+    () => (observations ? summarizeRecentReporting(observations, nowMs) : null),
+    [observations, nowMs],
   );
   const rewards = useMemo(() => countRewardTrail(rewardTrail, REWARD_TRAIL_SHOWN), [rewardTrail]);
 

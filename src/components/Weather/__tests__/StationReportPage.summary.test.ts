@@ -6,7 +6,7 @@
  */
 import React, { Suspense } from 'react';
 import '@testing-library/jest-dom';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
@@ -21,6 +21,8 @@ let requests: string[] = [];
 
 function installBackend(extraRows: Array<Record<string, unknown>> = []) {
   requests = [];
+  // Fixed when installed, so every poll returns the same rows (as a station that sends nothing new does).
+  const rows = [...extraRows, ...[5, 10, 15, 50].map((m) => ({ timestamp: ago(m), temperatureC: 10 }))];
   global.fetch = jest.fn(async (input: Parameters<typeof fetch>[0]) => {
     const url = new URL(String(input), 'https://test.invalid');
     requests.push(url.pathname + url.search);
@@ -31,7 +33,6 @@ function installBackend(extraRows: Array<Record<string, unknown>> = []) {
     }
     if (url.pathname === '/api/stations/st_0123456789ab/observations') {
       // Only the bare read gets the window; a limit=1 read would get one row.
-      const rows = [...extraRows, ...[5, 10, 15, 50].map((m) => ({ timestamp: ago(m), temperatureC: 10 }))];
       return json(200, { observations: url.search === '' ? rows : rows.slice(0, 1), source: 'core4' });
     }
     return json(404, { error: { code: 'NOT_FOUND' } });
@@ -74,5 +75,30 @@ describe('station report summary on the station page', () => {
     expect(screen.getByText('50.0°F')).toBeInTheDocument();
     expect(screen.queryByText('104.0°F')).toBeNull();
     expect(screen.queryByTestId('station-latest-proof-link')).toBeNull();
+  });
+
+  it('the page and the summary leave out the same future readings as the clock moves on', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      // 6 min ahead: left out now (skew is 5 min); inside the skew once the clock has moved 2 min.
+      installBackend([{ timestamp: ago(-6), temperatureC: 20 }]);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(React.createElement(QueryClientProvider, { client },
+        React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+          React.createElement(Suspense, { fallback: null },
+            React.createElement(Routes, null,
+              React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+      await screen.findByText('Fixture station');
+      await waitFor(() => expect(screen.getByTestId('station-report-reporting')).toHaveTextContent(/4 readings on chain/));
+      expect(screen.getByText('50.0°F')).toBeInTheDocument();
+      // Same rows on every poll; only the clock moves.
+      await act(async () => { jest.advanceTimersByTime(2 * 60_000); });
+      await waitFor(() => expect(screen.getByTestId('station-report-reporting')).toHaveTextContent(/5 readings on chain/));
+      expect(screen.getByTestId('station-report-reporting').textContent).not.toMatch(/future/);
+      // The page agrees: the 20 °C reading is now the latest one.
+      expect(screen.getByText('68.0°F')).toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
