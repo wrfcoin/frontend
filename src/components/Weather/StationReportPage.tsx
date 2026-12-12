@@ -230,7 +230,9 @@ const StationReportPage: React.FC = () => {
   // One advancing clock for the page and the summary card, so both leave out exactly the same readings.
   const clockMs = useAdvancingClock(Date.now, SUMMARY_CLOCK_MS);
   // The backend cut its scan of recent blocks short: no part of the page may call a reading the newest.
-  const observationsPartial = !observationsQuery.isError && observationsQuery.data?.partial === true;
+  // Taken from the same cached answer as the rows: a failed refresh keeps both (React Query keeps the last
+  // data), so the flag stays with the rows it describes until a successful read replaces both.
+  const observationsPartial = observationsQuery.data?.partial === true;
   const observations = useMemo(
     () => (observationsQuery.data?.rows ?? []).filter((row) => !isFutureReading(row, clockMs)),
     [observationsQuery.data, clockMs],

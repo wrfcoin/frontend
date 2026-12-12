@@ -94,6 +94,13 @@ describe('StationReportSummaryCard', () => {
     expect(screen.getByTestId('station-report-rewards')).toHaveTextContent(`Of the ${readingChoices} recent readings further down this page: 5 paid and settled on chain.`);
   });
 
+  it('promises no amount or block for readings that have none', () => {
+    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(5)]} observationsPending={false} rewardTrail={TRAIL} compareReferences={null} now={now} />);
+    const line = screen.getByTestId('station-report-rewards');
+    expect(line).toHaveTextContent('Of the 2 recent readings further down this page: 1 paid and settled on chain, 1 waiting. See each reading\'s status there.');
+    expect(line.textContent).not.toMatch(/amount|block/i);
+  });
+
   it('says so when there is nothing to read, and hides the neighbours line when the compare card is off', () => {
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[]} observationsPending={false} rewardTrail={undefined} compareReferences={null} now={now} />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('No readings from this station in the recent blocks.');

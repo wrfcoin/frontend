@@ -213,4 +213,47 @@ describe('station report summary on the station page', () => {
       jest.useRealTimers();
     }
   });
+
+  it('keeps the partial flag with the cached rows when a later refresh fails', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      installBackend();
+      // First answer: a cut-short scan with one reading. Every later answer: a server error.
+      let calls = 0;
+      const base = global.fetch;
+      global.fetch = jest.fn(async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+        const url = new URL(String(input), 'https://test.invalid');
+        if (url.pathname === '/api/stations/st_0123456789ab/observations') {
+          requests.push(url.pathname + url.search);
+          calls += 1;
+          if (calls === 1) {
+            return new Response(JSON.stringify({ observations: [{ timestamp: ago(5), temperatureC: 10, humidityPct: 60 }], source: 'core4', tail: { complete: false } }), { status: 200, headers: { 'content-type': 'application/json' } });
+          }
+          return new Response(JSON.stringify({ error: { code: 'STATION_DATA_UNAVAILABLE' } }), { status: 503, headers: { 'content-type': 'application/json' } });
+        }
+        return base(input, init);
+      }) as typeof fetch;
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(React.createElement(QueryClientProvider, { client },
+        React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+          React.createElement(Suspense, { fallback: null },
+            React.createElement(Routes, null,
+              React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+      await screen.findByText('Fixture station');
+      await waitFor(() => expect(screen.getByText(/Latest reading found:/)).toBeInTheDocument());
+      // The next poll and its retries all fail.
+      // (One poll plus the hook's 3 retries with backoff; step the clock until the read has failed for good.)
+      for (let i = 0; i < 30 && !(screen.getByTestId('station-report-reporting').textContent ?? '').includes('cannot be read'); i += 1) {
+        await act(async () => { jest.advanceTimersByTime(5_000); });
+      }
+      expect(calls).toBeGreaterThanOrEqual(2);
+      expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('Recent readings cannot be read right now.');
+      // The cached reading is still shown, and still not called the newest.
+      expect(screen.getByText(/Latest reading found:/)).toBeInTheDocument();
+      expect(screen.getByText(/Calculated from the latest reading found/)).toBeInTheDocument();
+      expect(screen.queryByText(/Last update:/)).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  }, 30_000);
 });

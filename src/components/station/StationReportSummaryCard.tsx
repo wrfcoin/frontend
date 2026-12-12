@@ -149,7 +149,7 @@ export default function StationReportSummaryCard({
     if (rewards.notEligible > 0) parts.push(`${rewards.notEligible} not eligible`);
     if (rewards.unknown > 0) parts.push(`${rewards.unknown} unknown`);
     // The same readings the trail card lists, or offers one at a time in its timeline selector.
-    rewardsText = `Of the ${plural(rewards.readings, 'recent reading')} further down this page: ${parts.join(', ')}. Each one's amount and blocks are shown there.`;
+    rewardsText = `Of the ${plural(rewards.readings, 'recent reading')} further down this page: ${parts.join(', ')}. See each reading's status there.`;
   }
 
   return (
