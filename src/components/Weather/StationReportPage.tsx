@@ -75,7 +75,7 @@ import { isFutureReading } from '../../utils/stationReportSummary';
 import { comparisonReferences, hasComparison } from '../../utils/stationCompare';
 import ApiError from '../../utils/apiError';
 import type { StationObservation } from '../../services/apiClient';
-import { STATION_OBSERVATIONS_UNREADABLE } from '../../services/apiClient/weatherService';
+import { STATION_OBSERVATIONS_INCOMPLETE, STATION_OBSERVATIONS_UNREADABLE } from '../../services/apiClient/weatherService';
 import { useStationOwner } from '../../hooks/api/useStationOwnerQueries';
 import { StationChainRegistrationCard } from './StationChainRegistration';
 import { useStationCompareHistory, useStationSiteCheck } from '../../hooks/api/useStationCompareHistory';
@@ -509,6 +509,7 @@ const StationReportPage: React.FC = () => {
         clockMs={clockMs}
         observations={observationsQuery.isError ? undefined : observationsQuery.data}
         observationsPending={observationsQuery.isPending}
+        observationsIncomplete={observationsQuery.error instanceof Error && observationsQuery.error.message === STATION_OBSERVATIONS_INCOMPLETE}
         observationsUnreadable={observationsQuery.error instanceof Error && observationsQuery.error.message === STATION_OBSERVATIONS_UNREADABLE}
         rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
         // Only when the compare card below really has a reference to compare with (hasComparison, the same test

@@ -122,6 +122,9 @@ export class WeatherService {
       : response.source === 'backend-db' ? 'database' as const
         : undefined;
 
+    // The backend's chain-tail walk stopped early (call cap or deadline) and found nothing: that is "not
+    // scanned", not "no readings".
+    if (mode === 'per-row' && rows.length === 0 && response?.tail?.complete === false) throw new Error(STATION_OBSERVATIONS_INCOMPLETE);
     const kept = mode === 'strict' ? rows : rows.filter((entry: any) => readableTimestamp(entry?.timestamp));
     if (mode === 'per-row' && rows.length > 0 && kept.length === 0) throw new Error(STATION_OBSERVATIONS_UNREADABLE);
     return kept.map((entry: any) => ({
@@ -220,6 +223,7 @@ function requireTimestamp(value: unknown, field: string): string {
 export const STATION_QUALITY_NOT_LIVE = 'STATION_QUALITY_NOT_LIVE';
 export const STATION_OBSERVATIONS_NOT_LIVE = 'STATION_OBSERVATIONS_NOT_LIVE';
 export const STATION_OBSERVATIONS_UNREADABLE = 'STATION_OBSERVATIONS_UNREADABLE';
+export const STATION_OBSERVATIONS_INCOMPLETE = 'STATION_OBSERVATIONS_INCOMPLETE';
 
 // core4 contribution_status (native-chain launch_api routes/transactions.rs)
 // emits these values; only these two mean the reveal was accepted on chain.

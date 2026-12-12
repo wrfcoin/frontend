@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { STATION_OBSERVATIONS_UNREADABLE, WeatherService } from '../weatherService';
+import { STATION_OBSERVATIONS_INCOMPLETE, STATION_OBSERVATIONS_UNREADABLE, WeatherService } from '../weatherService';
 
 const baseUrls = {
   api: 'https://api.test', weather: 'https://api.test', earnings: 'https://api.test',
@@ -71,6 +71,18 @@ describe('station report: recent observations read', () => {
     }
     body = { observations: [], source: 'core4' };
     await expect(service.getRecentObservations('st_0123456789ab')).resolves.toEqual([]);
+  });
+
+  it('an empty answer from a partial scan is "not scanned", not "no readings"', async () => {
+    let body: unknown = { observations: [], source: 'core4', tail: { fromHeight: 100, toHeight: 164, complete: false } };
+    global.fetch = jest.fn(async () => json(body)) as typeof fetch;
+    const service = new WeatherService(baseUrls);
+    await expect(service.getRecentObservations('st_0123456789ab')).rejects.toThrow(STATION_OBSERVATIONS_INCOMPLETE);
+    body = { observations: [], source: 'core4', tail: { fromHeight: 0, toHeight: 256, complete: true } };
+    await expect(service.getRecentObservations('st_0123456789ab')).resolves.toEqual([]);
+    // A partial scan that did find readings is used as it is.
+    body = { observations: [{ timestamp: '2026-12-11T11:55:00Z' }], source: 'core4', tail: { complete: false } };
+    expect(await service.getRecentObservations('st_0123456789ab')).toHaveLength(1);
   });
 
   it('the one-row read still fails on an unreadable time, as before', async () => {

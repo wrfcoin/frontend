@@ -102,6 +102,11 @@ describe('StationReportSummaryCard', () => {
     );
   });
 
+  it('says the scan was incomplete instead of "no readings"', () => {
+    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={undefined} observationsPending={false} observationsIncomplete rewardTrail={undefined} compareReferences={null} now={now} />);
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent("Couldn't scan all recent blocks; try again shortly.");
+  });
+
   it('tells a failed read apart from an empty one', () => {
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={undefined} observationsPending={false} rewardTrail={undefined} compareReferences={null} now={now} />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('The newest readings cannot be read right now.');

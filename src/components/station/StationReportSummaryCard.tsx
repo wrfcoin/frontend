@@ -46,6 +46,8 @@ export interface StationReportSummaryCardProps {
   observationsPending: boolean;
   /** The read answered, but no row in it had a readable time (not the same as "no readings"). */
   observationsUnreadable?: boolean;
+  /** The backend could not scan all recent blocks and found nothing (not the same as "no readings"). */
+  observationsIncomplete?: boolean;
   /** The reading trail; undefined when it is off here or the read failed. */
   rewardTrail: StationRewardTrailView | undefined;
   /**
@@ -75,6 +77,7 @@ export default function StationReportSummaryCard({
   observations,
   observationsPending,
   observationsUnreadable = false,
+  observationsIncomplete = false,
   rewardTrail,
   compareReferences,
   clockMs,
@@ -102,6 +105,7 @@ export default function StationReportSummaryCard({
 
   let reportingText: React.ReactNode;
   if (observationsPending) reportingText = 'Loading the newest readings…';
+  else if (observationsIncomplete) reportingText = 'Couldn\'t scan all recent blocks; try again shortly.';
   else if (observationsUnreadable) reportingText = 'The newest readings came back without a readable time, so they are not counted.';
   else if (!reporting) reportingText = 'The newest readings cannot be read right now.';
   else if (reporting.status === 'none') reportingText = 'No readings from this station in the recent blocks.';

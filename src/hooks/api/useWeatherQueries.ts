@@ -15,6 +15,7 @@ import {
 } from '../../services/apiClient';
 import type { WeatherStationSnapshot } from '../../lib/weatherViewModels';
 import {
+  STATION_OBSERVATIONS_INCOMPLETE,
   STATION_OBSERVATIONS_NOT_LIVE,
   STATION_OBSERVATIONS_UNREADABLE,
   STATION_QUALITY_NOT_LIVE,
@@ -30,7 +31,8 @@ export function retryStationQuality(failureCount: number, error: unknown): boole
 }
 
 export function retryStationObservations(failureCount: number, error: unknown): boolean {
-  if (error instanceof Error && (error.message === STATION_OBSERVATIONS_NOT_LIVE || error.message === STATION_OBSERVATIONS_UNREADABLE)) return false;
+  // Not live, unreadable or an incomplete scan: answers, not transport failures. The 30 s poll asks again.
+  if (error instanceof Error && [STATION_OBSERVATIONS_NOT_LIVE, STATION_OBSERVATIONS_UNREADABLE, STATION_OBSERVATIONS_INCOMPLETE].includes(error.message)) return false;
   return failureCount < 3;
 }
 
@@ -201,6 +203,8 @@ export function useStationRewardTrail(stationId: string | undefined) {
     queryFn: () => stationRewardTrailService.getStationRewardTrail(stationId as string),
     enabled: Boolean(stationId),
     retry: retryStationCalibration,
-    staleTime: 60_000,
+    // Polled like the newest readings (same cached backend chain tail), so an open page stays in step.
+    staleTime: 30_000,
+    refetchInterval: 30_000,
   });
 }

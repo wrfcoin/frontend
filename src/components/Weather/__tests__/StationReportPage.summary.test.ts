@@ -19,7 +19,7 @@ const { default: StationReportPage } = await import('../StationReportPage');
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 let requests: string[] = [];
 
-function installBackend(extraRows: Array<Record<string, unknown>> = [], compare: { status: number; body: unknown } | null = null) {
+function installBackend(extraRows: Array<Record<string, unknown>> = [], compare: { status: number; body: unknown } | null = null, observationsBody: unknown = null) {
   requests = [];
   // Fixed when installed, so every poll returns the same rows (as a station that sends nothing new does).
   const rows = [...extraRows, ...[5, 10, 15, 50].map((m) => ({ timestamp: ago(m), temperatureC: 10 }))];
@@ -33,9 +33,13 @@ function installBackend(extraRows: Array<Record<string, unknown>> = [], compare:
     }
     if (url.pathname === '/api/stations/st_0123456789ab/observations') {
       // Only the bare read gets the window; a limit=1 read would get one row.
+      if (observationsBody) return json(200, observationsBody);
       return json(200, { observations: url.search === '' ? rows : rows.slice(0, 1), source: 'core4' });
     }
     if (compare && url.pathname === '/api/stations/st_0123456789ab/compare') return json(compare.status, compare.body);
+    if (url.pathname === '/api/stations/st_0123456789ab/reward-trail') {
+      return json(200, { readings: [], window: { readings: 0, complete: true, scope: 'recent-observations' }, amountUnits: { denomination: 'WRF', baseUnitDecimals: 8 }, source: 'core4' });
+    }
     return json(404, { error: { code: 'NOT_FOUND' } });
   }) as typeof fetch;
 }
@@ -151,6 +155,40 @@ describe('station report summary on the station page', () => {
       const nothing = screen.queryByTestId('station-compare-headline')?.textContent?.startsWith('Nothing to compare') ?? false;
       if (screen.queryByTestId('station-compare-headline')) expect(nothing).toBe(!shown);
       cleanup();
+    }
+  });
+
+  it('says the scan was incomplete when the backend could not read all recent blocks', async () => {
+    installBackend([], null, { observations: [], source: 'core4', tail: { fromHeight: 100, toHeight: 164, complete: false } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(React.createElement(QueryClientProvider, { client },
+      React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+        React.createElement(Suspense, { fallback: null },
+          React.createElement(Routes, null,
+            React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+    await screen.findByText('Fixture station');
+    await waitFor(() => expect(screen.getByTestId('station-report-reporting')).toHaveTextContent("Couldn't scan all recent blocks; try again shortly."));
+  });
+
+  it('polls the reward trail as often as the newest readings, so the counts stay in step', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      installBackend();
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(React.createElement(QueryClientProvider, { client },
+        React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+          React.createElement(Suspense, { fallback: null },
+            React.createElement(Routes, null,
+              React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+      await screen.findByText('Fixture station');
+      const trailReads = () => requests.filter((r) => r === '/api/stations/st_0123456789ab/reward-trail').length;
+      const obsReads = () => requests.filter((r) => r === '/api/stations/st_0123456789ab/observations').length;
+      await waitFor(() => expect(trailReads()).toBe(1));
+      for (let i = 0; i < 2; i += 1) await act(async () => { jest.advanceTimersByTime(30_000); });
+      await waitFor(() => expect(trailReads()).toBeGreaterThanOrEqual(3));
+      expect(trailReads()).toBe(obsReads());
+    } finally {
+      jest.useRealTimers();
     }
   });
 });
