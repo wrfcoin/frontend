@@ -7,6 +7,7 @@
  * highest), only when at least 3 stations contribute, and never another station's
  * id, name or location.
  */
+import type { Freshness } from './readingFreshness';
 
 export type CompareVariable = 'temperature_c' | 'humidity_pct' | 'dewpoint_c';
 export type Agreement = 'close' | 'higher' | 'lower';
@@ -163,11 +164,14 @@ export function comparisonReferences(view: StationCompareView | undefined): Comp
 
 /** The visitor headline when the page's scan of recent blocks was cut short: no claim that this is the newest reading. */
 export const PUBLIC_HEADLINE_PARTIAL = 'The latest reading found for this station, next to nearby stations and the National Weather Service.';
+/** The visitor headline for a compared reading stamped in the future. */
+export const PUBLIC_HEADLINE_FUTURE = 'A reading from this station with a time in the future, next to nearby stations and the National Weather Service.';
 
-export function headline(view: StationCompareView, isOwner = true, partial = false): string {
+/** `freshness` comes from readingFreshness (utils/readingFreshness.ts), the page's one rule for these words. */
+export function headline(view: StationCompareView, isOwner = true, freshness: Freshness = 'newest'): string {
   if (view.status !== 'ok') return view.reason;
   if (!hasComparison(view)) return 'Nothing to compare with yet. The reasons are below.';
-  if (!isOwner) return partial ? PUBLIC_HEADLINE_PARTIAL : PUBLIC_HEADLINE;
+  if (!isOwner) return freshness === 'future' ? PUBLIC_HEADLINE_FUTURE : freshness === 'latest_found' ? PUBLIC_HEADLINE_PARTIAL : PUBLIC_HEADLINE;
   const off = view.rows.filter(r => (r.nearby !== null && r.nearby.agreement !== 'close')
     || (r.nws !== null && r.nws.agreement !== 'close'));
   if (off.length === 0) return 'Your station agrees with its references.';

@@ -141,10 +141,20 @@ describe('StationCompareCard', () => {
 
 describe('StationCompareCard on a partial scan', () => {
   it('never calls the compared reading the newest', () => {
-    render(<StationCompareCard view={normalizeStationCompare(body())} unavailable={false} partial />);
+    render(<StationCompareCard view={normalizeStationCompare(body())} unavailable={false} freshness="latest_found" />);
     const card = screen.getByTestId('station-compare');
     expect(screen.getByTestId('station-compare-headline')).toHaveTextContent('The latest reading found for this station');
     expect(card).toHaveTextContent('Latest reading found on chain');
+    expect(card.textContent).not.toMatch(/[Nn]ewest/);
+  });
+});
+
+describe('StationCompareCard for a reading stamped in the future', () => {
+  it('says so, and never calls it the newest', () => {
+    render(<StationCompareCard view={normalizeStationCompare(body())} unavailable={false} freshness="future" />);
+    const card = screen.getByTestId('station-compare');
+    expect(screen.getByTestId('station-compare-headline')).toHaveTextContent('A reading from this station with a time in the future');
+    expect(card).toHaveTextContent('Reading on chain with a time in the future');
     expect(card.textContent).not.toMatch(/[Nn]ewest/);
   });
 });

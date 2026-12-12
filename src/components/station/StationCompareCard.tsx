@@ -1,4 +1,5 @@
 import React from 'react';
+import { FRESHNESS_TEXT, type Freshness } from '../../utils/readingFreshness';
 import { Alert, Box, Chip, Stack, Typography } from '@mui/material';
 import { CompareArrows as CompareIcon } from '@mui/icons-material';
 import {
@@ -77,11 +78,11 @@ function Cell({ label, row, reference, extra, isOwner }: {
   );
 }
 
-export default function StationCompareCard({ view, unavailable, isOwner = false, partial = false }: {
+export default function StationCompareCard({ view, unavailable, isOwner = false, freshness = 'newest' }: {
   view: StationCompareView | undefined;
   unavailable: boolean;
-  /** The page's scan of recent blocks was cut short: the reading compared may not be the newest. */
-  partial?: boolean;
+  /** How the page may describe the compared reading (readingFreshness): newest, latest found, or future. */
+  freshness?: Freshness;
   /** True only when the signed-in wallet owns this station. Default false: no verdict is shown. */
   isOwner?: boolean;
 }) {
@@ -101,9 +102,9 @@ export default function StationCompareCard({ view, unavailable, isOwner = false,
         <Alert severity="info">{view.reason}</Alert>
       ) : (
         <>
-          <Typography sx={{ color: text, mb: 0.5 }} data-testid="station-compare-headline">{headline(view, isOwner, partial)}</Typography>
+          <Typography sx={{ color: text, mb: 0.5 }} data-testid="station-compare-headline">{headline(view, isOwner, freshness)}</Typography>
           <Typography variant="body2" sx={{ color: textSecondary, mb: 2 }}>
-            {partial ? 'Latest reading found on chain' : 'Newest reading on chain'}, {timeOf(view.observedAt)}. Nearby means other WRFCoin stations within {view.nearby.radiusKm} km
+            {FRESHNESS_TEXT[freshness].caption}, {timeOf(view.observedAt)}. Nearby means other WRFCoin stations within {view.nearby.radiusKm} km
             {' '}(their median, shown only when at least 3 report, never any one station). NWS is the nearest National Weather Service observation.
           </Typography>
           <Stack spacing={1.5}>

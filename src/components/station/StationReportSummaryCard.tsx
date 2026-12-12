@@ -5,6 +5,7 @@ import { Assessment as ReportIcon, Link as LinkIcon } from '@mui/icons-material'
 import type { StationObservation } from '../../services/apiClient';
 import type { StationRewardTrailView } from '../../utils/stationRewardTrail';
 import { REWARD_TRAIL_SHOWN } from './StationRewardTrailCard';
+import { readingFreshness } from '../../utils/readingFreshness';
 import type { ComparisonReferences } from '../../utils/stationCompare';
 import {
   countRewardTrail,
@@ -111,7 +112,8 @@ export default function StationReportSummaryCard({
   if (observationsPending) reportingText = 'Loading recent readings…';
   else if (observationsUnreadable) reportingText = 'The recent readings came back without a readable time, so they are not counted.';
   else if (!reporting) reportingText = 'Recent readings cannot be read right now.';
-  else if (observationsPartial) {
+  // The page's one freshness rule decides whether this line may name the newest reading and its age.
+  else if (readingFreshness({ partial: observationsPartial, future: false, source: reporting.status === 'ok' ? 'scan' : 'none' }) !== 'newest' && observationsPartial) {
     // A cut-short scan: counts and gaps of what was found, never "newest" or an age.
     reportingText = reporting.status === 'ok' ? (
       <>

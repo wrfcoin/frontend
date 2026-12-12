@@ -73,6 +73,7 @@ import StationReportSummaryCard, { SUMMARY_CLOCK_MS } from '../station/StationRe
 import { useAdvancingClock } from '../../hooks/useAdvancingClock';
 import { isFutureReading } from '../../utils/stationReportSummary';
 import { comparisonReferences, hasComparison } from '../../utils/stationCompare';
+import { FRESHNESS_TEXT, readingFreshness } from '../../utils/readingFreshness';
 import ApiError from '../../utils/apiError';
 import type { StationObservation } from '../../services/apiClient';
 import { STATION_OBSERVATIONS_UNREADABLE } from '../../services/apiClient/weatherService';
@@ -297,6 +298,19 @@ const StationReportPage: React.FC = () => {
     ? proofPagePath(latestObservation.commitId, latestObservation.height ?? null)
     : null;
 
+  // One rule for every freshness word on this page (utils/readingFreshness.ts). Station metadata
+  // (lastUpdatedAt) never stands in for a reading: a scan with no reading is said as such.
+  const headerFreshness = readingFreshness({ partial: observationsPartial, future: false, source: latestObservation ? 'scan' : 'none' });
+  const headerFreshnessText = observationsQuery.isPending
+    ? 'Loading the latest reading…'
+    : !latestObservation && observationsQuery.isError
+      ? 'Latest reading unavailable right now'
+      : FRESHNESS_TEXT[headerFreshness].header(stationView?.lastUpdateLabel ?? '');
+  // The compare read carries its own reading time: the same future rule applies to it.
+  const compareFuture = compareQuery.data?.status === 'ok'
+    && isFutureReading({ timestamp: new Date(compareQuery.data.observedAt * 1000).toISOString() }, clockMs);
+  const compareFreshness = readingFreshness({ partial: observationsPartial, future: compareFuture, source: 'scan' });
+
   const filteredObservations = useMemo(
     () => filterObservationsByRange(observations, timeRange),
     [observations, timeRange],
@@ -477,7 +491,7 @@ const StationReportPage: React.FC = () => {
                   </Typography>
                 </Stack>
                 <Typography variant="body2" sx={{ color: palette.textSecondary }}>
-                  {observationsPartial ? 'Latest reading found' : 'Last update'}: {stationView.lastUpdateLabel}
+                  {headerFreshnessText}
                 </Typography>
                 {latestProofPath && (
                   // backend#229: the newest chain reading opens as a shareable proof card.
@@ -518,7 +532,7 @@ const StationReportPage: React.FC = () => {
         rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
         // Only when the compare card below really has a reference to compare with (hasComparison, the same test
         // its "Nothing to compare with yet" headline uses), not on an error or "no recent reading".
-        compareReferences={knownStationId && !compareOff && !compareQuery.isError && hasComparison(compareQuery.data)
+        compareReferences={knownStationId && !compareOff && !compareQuery.isError && compareFreshness !== 'future' && hasComparison(compareQuery.data)
           ? comparisonReferences(compareQuery.data)
           : null}
       />
@@ -538,7 +552,7 @@ const StationReportPage: React.FC = () => {
         <MetricCard icon={<UVIcon />} label="UV Index" value={formatValue(stationView.uvIndex, 1)} />
       </Box>
 
-      <StationDerivedCard reading={latestObservation} partial={observationsPartial} />
+      <StationDerivedCard reading={latestObservation} freshness={readingFreshness({ partial: observationsPartial, future: false, source: 'scan' })} />
 
       <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, mb: 3 }}>
         <CardContent sx={{ p: 3 }}>
@@ -708,7 +722,7 @@ const StationReportPage: React.FC = () => {
       {knownStationId && !compareOff && (
         <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, color: palette.text, mb: 3 }}>
           <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-            <StationCompareCard view={compareQuery.data} unavailable={compareQuery.isError} isOwner={compareOwner !== null} partial={observationsPartial} />
+            <StationCompareCard view={compareQuery.data} unavailable={compareQuery.isError} isOwner={compareOwner !== null} freshness={compareFreshness} />
           </CardContent>
         </Card>
       )}

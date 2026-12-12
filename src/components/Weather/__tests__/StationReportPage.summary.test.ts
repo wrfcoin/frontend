@@ -6,10 +6,15 @@
  */
 import React, { Suspense } from 'react';
 import '@testing-library/jest-dom';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
+
+// Several tests render the whole page more than once. Under a full parallel test run a 1 s wait is too
+// tight, so every wait here gets 5 s and every test 30 s.
+configure({ asyncUtilTimeout: 5_000 });
+jest.setTimeout(30_000);
 
 const featureFlags = { publicReadonly: true, fullStudio: false };
 await jest.unstable_mockModule('../../../config/features', () => ({ FEATURES: featureFlags, default: featureFlags }));
@@ -256,4 +261,51 @@ describe('station report summary on the station page', () => {
       jest.useRealTimers();
     }
   }, 30_000);
+
+  it('says "No reading found in this scan" in the header, never the station metadata time, when the scan holds no reading', async () => {
+    for (const observationsBody of [
+      { observations: [], source: 'core4', tail: { complete: false } },
+      { observations: [], source: 'core4', tail: { complete: true } },
+    ]) {
+      installBackend([], null, observationsBody);
+      // The station list carries a metadata time; it must not be shown as a reading.
+      const base = global.fetch;
+      global.fetch = jest.fn(async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+        const url = new URL(String(input), 'https://test.invalid');
+        if (url.pathname === '/api/weather/stations') {
+          return new Response(JSON.stringify({ stations: [{ id: 'st_0123456789ab', name: 'Fixture station', status: 'active', lastDataUpdate: ago(120) }], total: 1, hasMore: false, nextCursor: null }), { status: 200, headers: { 'content-type': 'application/json' } });
+        }
+        return base(input, init);
+      }) as typeof fetch;
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(React.createElement(QueryClientProvider, { client },
+        React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+          React.createElement(Suspense, { fallback: null },
+            React.createElement(Routes, null,
+              React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+      await screen.findByText('Fixture station');
+      await waitFor(() => expect(screen.getByText('No reading found in this scan')).toBeInTheDocument());
+      expect(screen.queryByText(/Last update:|Latest reading found:/)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('applies the future rule to the compared reading: no neighbours line, and the card never calls it the newest', async () => {
+    const nowS = Math.floor(Date.now() / 1000);
+    const futureCompare = { status: 'ok', observedAt: nowS + 3600, nearby: { stations: 3, radiusKm: 100, reason: null },
+      nws: { stationIdentifier: 'KAAA', observedAt: nowS - 900, reason: null },
+      variables: [{ variable: 'temperature_c', mine: 10, closeWithin: 1.5, nearby: { stations: 3, median: 10.2, lowest: 9.8, highest: 10.6, difference: -0.2, agreement: 'close' }, nws: { value: 10.1, difference: -0.1, agreement: 'close' } }],
+      notCompared: [], source: 'core4+nws' };
+    installBackend([], { status: 200, body: futureCompare });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(React.createElement(QueryClientProvider, { client },
+      React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+        React.createElement(Suspense, { fallback: null },
+          React.createElement(Routes, null,
+            React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+    await screen.findByText('Fixture station');
+    await waitFor(() => expect(screen.getByTestId('station-compare')).toHaveTextContent('Reading on chain with a time in the future'));
+    expect(screen.queryByTestId('station-report-neighbours')).toBeNull();
+    expect(screen.getByTestId('station-compare').textContent).not.toMatch(/[Nn]ewest/);
+  });
 });
