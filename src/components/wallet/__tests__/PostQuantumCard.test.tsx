@@ -21,7 +21,8 @@ await jest.unstable_mockModule('../../../services/walletCrypto/pqWalletClient', 
 
 const {
   default: PostQuantumCard, PQ_STATION_NOTICE, PQ_STATION_OWNER_TITLE, PQ_STATION_OWNER_NOTICE, PQ_STATION_UNKNOWN_NOTICE,
-  PQ_STATION_CHECKING_NOTICE,
+  PQ_STATION_CHECKING_NOTICE, PQ_ALLOWLIST_TITLE, PQ_ALLOWLIST_NOTICE, PQ_ALLOWLIST_CONFIRM_LABEL,
+  PQ_NODE_BOND_TITLE, PQ_NODE_BOND_NOTICE, PQ_NODE_BOND_CONFIRM_LABEL,
 } = await import('../PostQuantumCard');
 const { markStationBound } = await import('../../../services/stationBoundWallets');
 
@@ -38,6 +39,9 @@ const typePassword = () => {
   fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pw-123456' } });
 };
 const submit = () => screen.getByTestId('pq-upgrade-submit');
+const tick = async (testId: string) => { await act(async () => { fireEvent.click(screen.getByTestId(testId)); }); };
+/** Ticks the allowlist and node-bond notices that every account must acknowledge. */
+const tickAccountNotices = async () => { await tick('pq-allowlist-ack'); await tick('pq-node-bond-ack'); };
 
 beforeEach(() => { localStorage.clear(); fetchTaggedKeyStatus.mockClear(); submitTaggedKeyUpgrade.mockClear(); });
 afterEach(cleanup);
@@ -51,6 +55,7 @@ describe('PostQuantumCard station notice', () => {
     await openConfirm();
     expect(screen.queryByTestId('pq-station-ack')).toBeNull();
     typePassword();
+    await tickAccountNotices();
     expect(submit()).toBeEnabled();
     await act(async () => { fireEvent.click(submit()); });
     expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
@@ -63,6 +68,7 @@ describe('PostQuantumCard station notice', () => {
     expect(notice).toHaveTextContent(PQ_STATION_OWNER_NOTICE);
     await openConfirm();
     typePassword();
+    await tickAccountNotices();
     expect(submit()).toBeDisabled();
     await act(async () => { fireEvent.click(submit()); });
     expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
@@ -96,6 +102,7 @@ describe('PostQuantumCard station notice', () => {
     expect(screen.queryByTestId('pq-station-notice')).toBeNull();
     await openConfirm();
     typePassword();
+    await tickAccountNotices();
     expect(submit()).toBeDisabled();
     await act(async () => { fireEvent.click(screen.getByTestId('pq-station-ack')); });
     expect(submit()).toBeEnabled();
@@ -115,9 +122,91 @@ describe('PostQuantumCard station notice', () => {
   });
 
   it('uses neutral product wording only', () => {
+    for (const text of [PQ_ALLOWLIST_NOTICE, PQ_NODE_BOND_NOTICE]) {
+      expect(text).not.toMatch(/attack|vulnerab|exploit|steal|hijack|weakness|insecure|old key|review|audit/i);
+    }
     for (const text of [PQ_STATION_NOTICE, PQ_STATION_OWNER_NOTICE, PQ_STATION_UNKNOWN_NOTICE, PQ_STATION_CHECKING_NOTICE]) {
       expect(text).toMatch(/later release/);
       expect(text).not.toMatch(/attack|vulnerab|exploit|steal|hijack|weakness|insecure|old key/i);
     }
+  });
+});
+
+describe('PostQuantumCard allowlist and node-bond notices', () => {
+  it('tells every account to finish on-chain allowlist changes first, and needs that tick', async () => {
+    await mount();
+    const notice = screen.getByTestId('pq-allowlist-notice');
+    expect(notice).toHaveTextContent(PQ_ALLOWLIST_TITLE);
+    expect(notice).toHaveTextContent(PQ_ALLOWLIST_NOTICE);
+    expect(notice).toHaveTextContent(PQ_ALLOWLIST_CONFIRM_LABEL);
+    await openConfirm();
+    typePassword();
+    await tick('pq-node-bond-ack');
+    expect(submit()).toBeDisabled();
+    await tick('pq-allowlist-ack');
+    expect(submit()).toBeEnabled();
+  });
+
+  it('tells every account to withdraw any node bond first, and needs that tick', async () => {
+    await mount();
+    const notice = screen.getByTestId('pq-node-bond-notice');
+    expect(notice).toHaveTextContent(PQ_NODE_BOND_TITLE);
+    expect(notice).toHaveTextContent(PQ_NODE_BOND_NOTICE);
+    expect(notice).toHaveTextContent(PQ_NODE_BOND_CONFIRM_LABEL);
+    await openConfirm();
+    typePassword();
+    await tick('pq-allowlist-ack');
+    expect(submit()).toBeDisabled();
+    await tick('pq-node-bond-ack');
+    expect(submit()).toBeEnabled();
+  });
+
+  // The button is disabled without the ticks, and a disabled button never fires its handler. These tests submit
+  // the confirm form directly (Enter in the password field does the same), so they exercise runUpgrade's own refusal.
+  const submitForm = async () => { await act(async () => { fireEvent.submit(screen.getByTestId('pq-upgrade-confirm')); }); };
+
+  it('the upgrade itself refuses with neither tick, even when the button is bypassed', async () => {
+    await mount();
+    await openConfirm();
+    typePassword();
+    expect(submit()).toBeDisabled();
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
+  });
+
+  it('the upgrade itself refuses without the allowlist tick, even when the button is bypassed', async () => {
+    await mount();
+    await openConfirm();
+    typePassword();
+    await tick('pq-node-bond-ack');
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
+    await tick('pq-allowlist-ack');
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
+  });
+
+  it('the upgrade itself refuses without the node-bond tick, even when the button is bypassed', async () => {
+    await mount();
+    await openConfirm();
+    typePassword();
+    await tick('pq-allowlist-ack');
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
+    await tick('pq-node-bond-ack');
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
+  });
+
+  it('the upgrade itself refuses without the station tick when one is needed, even when the button is bypassed', async () => {
+    await mount({ hasPhoneStation: async () => true });
+    await openConfirm();
+    typePassword();
+    await tickAccountNotices();
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
+    await tick('pq-station-ack');
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
   });
 });
