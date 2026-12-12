@@ -101,6 +101,25 @@ describe('StationReportSummaryCard', () => {
     expect(line.textContent).not.toMatch(/amount|block/i);
   });
 
+  it('shows 7- and 30-day uptime when published, a waiting note for no_samples, and the old line otherwise', () => {
+    const w = (days: number, sampled: number, seen: number) => ({ days, hoursSampled: sampled, hoursWithReading: seen, hoursWithoutReading: sampled - seen, hoursNotSampled: days * 24 - sampled });
+    const base = { stationId: 'st_0123456789ab', observations: [obs(5)], observationsPending: false, rewardTrail: undefined, compareReferences: null, now };
+    const { unmount } = render(<StationReportSummaryCard {...base} uptime={{ status: 'ok', windows: [w(7, 160, 150), w(30, 700, 650)] }} />);
+    expect(screen.getByTestId('station-report-uptime')).toHaveTextContent('7 days: 150 of 160 checked hours had a reading (93%), 10 without.');
+    expect(screen.getByTestId('station-report-uptime')).toHaveTextContent('30 days: 650 of 700 checked hours had a reading (92%), 50 without.');
+    expect(screen.queryByTestId('station-report-limits')).toBeNull();
+    unmount();
+    const second = render(<StationReportSummaryCard {...base} uptime={{ status: 'no_samples' }} />);
+    expect(screen.getByTestId('station-report-uptime')).toHaveTextContent('Not enough hourly checks of this station yet.');
+    second.unmount();
+    for (const uptime of [undefined, { status: 'not_available' as const }]) {
+      const r = render(<StationReportSummaryCard {...base} uptime={uptime} />);
+      expect(screen.queryByTestId('station-report-uptime')).toBeNull();
+      expect(screen.getByTestId('station-report-limits')).toHaveTextContent('Uptime and missing hours over 7 or 30 days');
+      r.unmount();
+    }
+  });
+
   it('says so when there is nothing to read, and hides the neighbours line when the compare card is off', () => {
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[]} observationsPending={false} rewardTrail={undefined} compareReferences={null} now={now} />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('No readings from this station in the recent blocks.');

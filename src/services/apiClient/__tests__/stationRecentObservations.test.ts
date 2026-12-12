@@ -104,3 +104,17 @@ describe('station report: recent observations read', () => {
     expect(requested).toEqual(['https://api.test/stations/st_0123456789ab/observations?limit=1']);
   });
 });
+
+describe('station uptime read', () => {
+  it('asks the bare alias path and reads the counts', async () => {
+    const { StationCompareService } = await import('../stationCompareService');
+    const requested: string[] = [];
+    global.fetch = jest.fn(async (input: string | URL | Request) => {
+      requested.push(String(input));
+      return json({ status: 'no_samples', windows: [], note: 'x', source: 'backend-sampler' });
+    }) as typeof fetch;
+    const view = await new StationCompareService(baseUrls).getStationUptime('st_0123456789ab');
+    expect(requested).toEqual(['https://api.test/stations/st_0123456789ab/uptime']);
+    expect(view).toEqual({ status: 'no_samples' });
+  });
+});

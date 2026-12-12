@@ -51,6 +51,7 @@ import {
   useStationCompare,
   useStationQuality,
   useStationRewardTrail,
+  useStationUptime,
   useSubmissionLog,
   useWeatherStations,
 } from '../../hooks/api/useWeatherQueries';
@@ -248,6 +249,8 @@ const StationReportPage: React.FC = () => {
   // (backend or edge), so the section is not shown at all.
   const compareQuery = useStationCompare(knownStationId);
   const compareOff = compareQuery.error instanceof ApiError && compareQuery.error.status === 404;
+  // 7- and 30-day uptime (Epic 21). Off (404), failed or unreadable: the summary keeps its "not shown yet" line.
+  const uptimeQuery = useStationUptime(knownStationId);
   const earningsSummaryQuery = useWeatherEarnings(earningsStationId);
   const earningsHistoryQuery = useWeatherEarningsHistory(earningsStationId);
   // "My first WRF earned" is the owner's moment (frontend#387). The public
@@ -535,6 +538,7 @@ const StationReportPage: React.FC = () => {
         rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
         // Only when the compare card below really has a reference to compare with (hasComparison, the same test
         // its "Nothing to compare with yet" headline uses), not on an error or "no recent reading".
+        uptime={uptimeQuery.isError ? undefined : uptimeQuery.data}
         compareReferences={knownStationId && !compareOff && !compareQuery.isError && compareFreshness !== 'future' && hasComparison(compareQuery.data)
           ? comparisonReferences(compareQuery.data)
           : null}

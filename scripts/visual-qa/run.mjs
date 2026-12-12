@@ -544,7 +544,7 @@ async function runViewport(browser, vp, tall, theme) {
     if (want('station-detail-report')) {
       try {
         await page.unroute(() => true);
-        await installRoutes(page, fx, { rewardTrail: 'ok', observations: 'gap', compare: 'ok' });
+        await installRoutes(page, fx, { rewardTrail: 'ok', observations: 'gap', compare: 'ok', uptime: 'ok' });
         await loadRoute(page, '/weather/station/st-1', errors);
         await page.getByTestId('station-report-rewards').getByText(/paid and settled on chain/).waitFor({ timeout: 15_000 });
         await page.getByTestId('station-report-summary').evaluate(el => el.scrollIntoView({ block: 'start' }));

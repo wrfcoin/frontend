@@ -4,6 +4,7 @@ import { toStationAlias } from '../../utils/stationAlias';
 import { normalizeStationCompare, type StationCompareView } from '../../utils/stationCompare';
 import { normalizeStationCompareHistory, type StationCompareHistoryView } from '../../utils/stationCompareHistory';
 import { normalizeStationSiteCheck, type StationSiteCheckView } from '../../utils/stationSiteCheck';
+import { normalizeStationUptime, type StationUptimeView } from '../../utils/stationUptime';
 
 /**
  * "How does my station compare?" (backend station-detail-routes.ts GET /api/stations/<alias>/compare, Epic 8).
@@ -20,6 +21,16 @@ export class StationCompareService {
   constructor(baseUrls: ServiceBaseUrls) {
     this.client = new ApiClient({ baseUrl: baseUrls.weather });
     this.ownerClient = new ApiClient({ baseUrl: baseUrls.weather, retries: 0 });
+  }
+
+  /**
+   * Station uptime (Epic 21, GET /api/stations/<alias>/uptime): hour counts for 7 and 30 days. Bare alias form
+   * only (the public edge admits nothing else). 404 means the feature is off here, as ApiError.
+   */
+  async getStationUptime(stationId: string): Promise<StationUptimeView> {
+    const alias = toStationAlias(stationId);
+    const response = await this.client.get<unknown>(`/stations/${encodeURIComponent(alias)}/uptime`);
+    return normalizeStationUptime(response);
   }
 
   /** The public edge admits only the bare alias form (no query). 404 means not live here, as ApiError. */
