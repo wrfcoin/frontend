@@ -175,6 +175,16 @@ export function heldAt(row: TrailRow): { stage: TrailStageKey; step: TrailStep }
   return null;
 }
 
+/**
+ * The one rule for "paid" on the station page: every stage done, a settled amount and a settlement height.
+ * The reading timeline's "Done" payment and the station report's "paid and settled" count both use it, so a
+ * settled step without its amount or block is never counted as paid by one and as waiting by the other.
+ */
+export function isPaidRow(row: TrailRow): boolean {
+  return !heldAt(row) && row.amountSettled && row.amountWrf !== null
+    && typeof row.steps.settled.height === 'number' && row.steps.settled.height > 0;
+}
+
 export const shortId = (id: string) => {
   const hex = id.replace(/^0x/, '');
   return `${hex.slice(0, 8)}…${hex.slice(-4)}`;

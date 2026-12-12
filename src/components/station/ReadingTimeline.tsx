@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Typography } from '@mui/material';
 import { lookupPublicBlock } from '../../services/publicBlock';
-import { heldAt, shortId, type StationRewardTrailView, type TrailRow } from '../../utils/stationRewardTrail';
+import { heldAt, isPaidRow, shortId, type StationRewardTrailView, type TrailRow } from '../../utils/stationRewardTrail';
 
 type View = Extract<StationRewardTrailView, { status: 'ok' }>;
 type State = 'Done' | 'Waiting' | 'Failed';
@@ -46,7 +46,7 @@ function Explorer({ height }: { height: number }) {
 function payment(row: TrailRow | undefined): [State, string] {
   if (!row) return ['Waiting', 'Check again after the reveal.'];
   const held = heldAt(row);
-  if (!held && row.amountSettled && row.steps.settled.height) {
+  if (isPaidRow(row)) {
     return ['Done', `${row.amountWrf} WRF in block #${row.steps.settled.height}. Credited to the owner.`];
   }
   switch (held?.step.reason) {
@@ -63,7 +63,8 @@ function payment(row: TrailRow | undefined): [State, string] {
   }
 }
 
-export default function ReadingTimeline({ view, limit }: { view: View; limit: number }) {
+/** `isOwner`: the signed-in wallet owns this station. Advice about the station's setup is for the owner only. */
+export default function ReadingTimeline({ view, limit, isOwner = false }: { view: View; limit: number; isOwner?: boolean }) {
   const [selected, select] = useState('');
   const rows = view.rows.slice(0, limit);
   const pending = view.pending;
@@ -81,7 +82,13 @@ export default function ReadingTimeline({ view, limit }: { view: View; limit: nu
   return (
     <Box data-testid="reading-timeline">
       {view.pendingEnabled !== false && view.pendingAvailable === false && <Typography variant="body2">Pending commits unavailable. Refresh to retry.</Typography>}
-      {!current ? <Typography variant="body2">No readings found in this scan. Check station registration and the station connection, then refresh.</Typography> : (
+      {!current ? (
+        <Typography variant="body2">
+          {isOwner
+            ? 'No readings found in this scan. Check station registration and the station connection, then refresh.'
+            : 'No readings found in this scan.'}
+        </Typography>
+      ) : (
         <>
           {choices.length > 1 && (
             <Box component="select" aria-label="Choose a reading" value={current.id} onChange={e => select(e.target.value)}

@@ -737,7 +737,7 @@ const StationReportPage: React.FC = () => {
       {knownStationId && !rewardTrailOff && (
         <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, color: palette.text, mb: 3 }}>
           <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-            <StationRewardTrailCard view={rewardTrailQuery.data} unavailable={rewardTrailQuery.isError} partial={observationsPartial} />
+            <StationRewardTrailCard view={rewardTrailQuery.data} unavailable={rewardTrailQuery.isError} partial={observationsPartial} isOwner={compareOwner !== null} />
           </CardContent>
         </Card>
       )}

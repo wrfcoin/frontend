@@ -120,6 +120,36 @@ describe('StationReportSummaryCard', () => {
     }
   });
 
+  it('counts as paid only what the timeline shows as paid: a settled step without amount or block is not', () => {
+    const tl = { observedAt: 1790000001, votes: { approvals: 2, rejections: 0, quorum: 2, reached: true } };
+    const row = (n: number, settled: Record<string, unknown>) => ({ commitId: H(300 + n), readingHeight: 700 + n, timeline: tl,
+      trail: { stage: 'in_wallet', unknown: false, submitted: done, accepted: { state: 'done', height: 700 + n },
+        eligible: { ...done, amount: ONE }, settled, inWallet: done } });
+    const view = normalizeStationRewardTrail({
+      readings: [
+        row(1, { state: 'done', height: 710, amount: ONE }),   // full evidence: paid
+        row(2, { state: 'done', height: 711 }),                // no amount
+        row(3, { state: 'done', amount: ONE }),                 // no settlement height
+        row(4, { state: 'done', height: 0, amount: ONE }),      // no usable height
+      ],
+      window: { readings: 4, complete: true, scope: 'recent-observations' }, pendingAvailable: true,
+      amountUnits: { denomination: 'WRF', baseUnitDecimals: 8 }, source: 'core4',
+    });
+    render(<>
+      <StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(5)]} observationsPending={false} rewardTrail={view} compareReferences={null} now={now} />
+      <StationRewardTrailCard view={view} unavailable={false} />
+    </>);
+    expect(screen.getByTestId('station-report-rewards')).toHaveTextContent('Of the 4 recent readings further down this page: 1 paid and settled on chain, 3 unknown.');
+    // The timeline agrees reading by reading: only the first is "Done" with an amount and a block.
+    const select = screen.getByRole('combobox', { name: 'Choose a reading' });
+    const paid: boolean[] = [];
+    for (const option of Array.from(select.querySelectorAll('option'))) {
+      fireEvent.change(select, { target: { value: option.value } });
+      paid.push(screen.queryByText(/WRF in block #/) !== null);
+    }
+    expect(paid).toEqual([true, false, false, false]);
+  });
+
   it('says so when there is nothing to read, and hides the neighbours line when the compare card is off', () => {
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[]} observationsPending={false} rewardTrail={undefined} compareReferences={null} now={now} />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('No readings from this station in the recent blocks.');

@@ -144,12 +144,14 @@ export interface StationRewardTrailCardProps {
   limit?: number;
   /** The page's scan of recent blocks was cut short: these may not be the newest readings. */
   partial?: boolean;
+  /** The signed-in wallet owns this station: only then does the timeline give setup advice. */
+  isOwner?: boolean;
 }
 
 /** How many readings the card lists; the station report summary counts the same ones. */
 export const REWARD_TRAIL_SHOWN = 5;
 
-export default function StationRewardTrailCard({ view, unavailable, limit = REWARD_TRAIL_SHOWN, partial = false }: StationRewardTrailCardProps) {
+export default function StationRewardTrailCard({ view, unavailable, limit = REWARD_TRAIL_SHOWN, partial = false, isOwner = false }: StationRewardTrailCardProps) {
   // "Newest" only when neither the page's scan nor the trail's own window was cut short.
   const unsure = partial || (view?.status === 'ok' && !view.windowComplete);
   if (!unavailable && view?.status === 'ok' && (view.pendingAvailable !== undefined || view.rows.some(r => r.timeline))) {
@@ -159,7 +161,7 @@ export default function StationRewardTrailCard({ view, unavailable, limit = REWA
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
           The reveal window lasts at least 3 blocks. Votes can arrive after inclusion.
         </Typography>
-        <ReadingTimeline view={view} limit={limit} />
+        <ReadingTimeline view={view} limit={limit} isOwner={isOwner} />
       </Box>
     );
   }

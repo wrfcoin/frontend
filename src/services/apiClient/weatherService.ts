@@ -101,9 +101,12 @@ export class WeatherService {
       `/stations/${encodeURIComponent(stationId)}/observations`,
     );
     const rows = this.observationRows(stationId, response, 'per-row');
-    // The backend's chain-tail walk stopped early (call cap or deadline): newer readings may be missing,
-    // whether or not it found some. Nothing built on this window may call a reading the newest.
-    return { rows, partial: response?.tail?.complete === false };
+    const sent = Array.isArray(response?.observations) ? response.observations.length : 0;
+    // Rows dropped for an unreadable time could have been the newest ones.
+    const dropped = Math.max(0, sent - rows.length);
+    // The backend's chain-tail walk stopped early (call cap or deadline), or rows were dropped: newer
+    // readings may be missing. Nothing built on this window may call a reading the newest.
+    return { rows, dropped, partial: response?.tail?.complete === false || dropped > 0 };
   }
 
   /**
@@ -214,6 +217,8 @@ export class WeatherService {
 /** The station report's window: its rows, and whether the backend's scan of recent blocks was cut short. */
 export interface RecentObservationsWindow {
   rows: StationObservation[];
+  /** Rows the backend sent that were left out for an unreadable time. */
+  dropped: number;
   partial: boolean;
 }
 

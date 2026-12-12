@@ -106,6 +106,12 @@ describe('countRewardTrail', () => {
     });
   });
 
+  it('never counts a settled step without its amount or block as paid', () => {
+    const noAmount = { ...settled(9), trail: { ...settled(9).trail, settled: { state: 'done', height: 419 } } };
+    const noHeight = { ...settled(10), trail: { ...settled(10).trail, settled: { state: 'done', amount: ONE } } };
+    expect(countRewardTrail(trail([settled(1), noAmount, noHeight]))).toEqual({ readings: 3, settled: 1, waiting: 0, notEligible: 0, unknown: 2 });
+  });
+
   it('has nothing to count without a readable trail', () => {
     expect(countRewardTrail(undefined)).toBeNull();
     expect(countRewardTrail({ status: 'not_available', reason: 'x' })).toBeNull();

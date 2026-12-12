@@ -58,7 +58,7 @@ describe('station report: recent observations read', () => {
     const service = new WeatherService(baseUrls);
     await expect(service.getRecentObservations('st_0123456789ab')).rejects.toThrow(STATION_OBSERVATIONS_UNREADABLE);
     body = { observations: [], source: 'core4' };
-    await expect(service.getRecentObservations('st_0123456789ab')).resolves.toEqual({ rows: [], partial: false });
+    await expect(service.getRecentObservations('st_0123456789ab')).resolves.toEqual({ rows: [], dropped: 0, partial: false });
   });
 
   it('a missing or malformed observations list is unreadable, not "no readings"', async () => {
@@ -70,14 +70,14 @@ describe('station report: recent observations read', () => {
       await expect(service.getRecentObservations('st_0123456789ab')).rejects.toThrow(STATION_OBSERVATIONS_UNREADABLE);
     }
     body = { observations: [], source: 'core4' };
-    await expect(service.getRecentObservations('st_0123456789ab')).resolves.toEqual({ rows: [], partial: false });
+    await expect(service.getRecentObservations('st_0123456789ab')).resolves.toEqual({ rows: [], dropped: 0, partial: false });
   });
 
   it('marks any cut-short scan as partial, with or without rows', async () => {
     let body: unknown = { observations: [], source: 'core4', tail: { fromHeight: 100, toHeight: 164, complete: false } };
     global.fetch = jest.fn(async () => json(body)) as typeof fetch;
     const service = new WeatherService(baseUrls);
-    expect(await service.getRecentObservations('st_0123456789ab')).toEqual({ rows: [], partial: true });
+    expect(await service.getRecentObservations('st_0123456789ab')).toEqual({ rows: [], dropped: 0, partial: true });
     body = { observations: [{ timestamp: '2026-12-11T11:55:00Z' }], source: 'core4', tail: { complete: false } };
     const partial = await service.getRecentObservations('st_0123456789ab');
     expect(partial.partial).toBe(true);
@@ -87,6 +87,17 @@ describe('station report: recent observations read', () => {
     // No tail block (the database fallback): nothing says the scan was cut short.
     body = { observations: [{ timestamp: '2026-12-11T11:55:00Z' }], source: 'backend-db' };
     expect((await service.getRecentObservations('st_0123456789ab')).partial).toBe(false);
+  });
+
+  it('marks the window partial when rows are dropped for an unreadable time', async () => {
+    global.fetch = jest.fn(async () => json({ observations: [
+      { timestamp: null, temperatureC: 30 },
+      { timestamp: '2026-12-11T11:50:00Z', temperatureC: 12 },
+      { timestamp: '2026-12-11T11:40:00Z', temperatureC: 11 },
+    ], source: 'core4', tail: { complete: true } })) as typeof fetch;
+    const win = await new WeatherService(baseUrls).getRecentObservations('st_0123456789ab');
+    expect(win).toMatchObject({ dropped: 1, partial: true });
+    expect(win.rows).toHaveLength(2);
   });
 
   it('the one-row read still fails on an unreadable time, as before', async () => {

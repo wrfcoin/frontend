@@ -229,9 +229,15 @@ describe('station reading timeline', () => {
     expect(screen.queryByText(/Pending commits unavailable/)).toBeNull();
     expect(screen.getByText(/Included in block #462/)).toBeInTheDocument();
   });
-  it('offers registration and connection checks for an empty scan', () => {
-    show([], { pendingEnabled: true, pendingAvailable: false });
+  it('offers registration and connection checks for an empty scan to the owner only', () => {
+    const view = normalizeStationRewardTrail(body([], { pendingAvailable: true, pendingEnabled: true }));
+    const owner = render(<StationRewardTrailCard view={{ ...view, pendingAvailable: false } as typeof view} unavailable={false} isOwner />);
     expect(screen.getByText(/Check station registration/)).toBeInTheDocument();
+    owner.unmount();
+    show([], { pendingEnabled: true, pendingAvailable: false });
+    // A visitor gets the plain fact, not advice about someone else's station.
+    expect(screen.getByText('No readings found in this scan.')).toBeInTheDocument();
+    expect(screen.queryByText(/Check station registration|station connection/)).toBeNull();
     expect(screen.getByText(/Pending commits unavailable/)).toBeInTheDocument();
   });
 });
