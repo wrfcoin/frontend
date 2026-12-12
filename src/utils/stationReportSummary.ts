@@ -32,6 +32,8 @@ export interface RecentReporting {
   longestGapMs: number | null;
   /** now - newestAt, in ms (0 when the newest reading is stamped in the future). */
   sinceNewestMs: number;
+  /** now - oldestAt, in ms, never negative: the "in the last …" window. */
+  windowMs: number;
 }
 
 export type RecentReportingView = RecentReporting | { status: 'none' } | { status: 'future_only'; futureSkipped: number };
@@ -72,6 +74,7 @@ export function summarizeRecentReporting(
     spanMs: newestAt - oldestAt,
     longestGapMs,
     sinceNewestMs: Math.max(0, now - newestAt),
+    windowMs: Math.max(0, now - oldestAt),
   };
 }
 

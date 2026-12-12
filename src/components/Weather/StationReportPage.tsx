@@ -510,7 +510,8 @@ const StationReportPage: React.FC = () => {
         observationsPending={observationsQuery.isPending}
         observationsUnreadable={observationsQuery.error instanceof Error && observationsQuery.error.message === STATION_OBSERVATIONS_UNREADABLE}
         rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
-        compareShown={Boolean(knownStationId && !compareOff)}
+        // Only when the compare card below really has a comparison (not an error or "no recent reading").
+        compareShown={Boolean(knownStationId && !compareOff && !compareQuery.isError && compareQuery.data?.status === 'ok')}
       />
 
       <Box

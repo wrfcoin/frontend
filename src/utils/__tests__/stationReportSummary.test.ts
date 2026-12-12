@@ -20,6 +20,7 @@ describe('summarizeRecentReporting', () => {
       spanMs: 60 * 60_000,
       longestGapMs: 45 * 60_000,
       sinceNewestMs: 10 * 60_000,
+      windowMs: 70 * 60_000,
     });
     expect(summarizeRecentReporting([...rows].reverse(), NOW)).toEqual(summarizeRecentReporting(rows, NOW));
   });

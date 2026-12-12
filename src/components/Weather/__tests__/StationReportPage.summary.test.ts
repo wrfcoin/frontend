@@ -19,7 +19,7 @@ const { default: StationReportPage } = await import('../StationReportPage');
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 let requests: string[] = [];
 
-function installBackend(extraRows: Array<Record<string, unknown>> = []) {
+function installBackend(extraRows: Array<Record<string, unknown>> = [], compare: { status: number; body: unknown } | null = null) {
   requests = [];
   // Fixed when installed, so every poll returns the same rows (as a station that sends nothing new does).
   const rows = [...extraRows, ...[5, 10, 15, 50].map((m) => ({ timestamp: ago(m), temperatureC: 10 }))];
@@ -35,6 +35,7 @@ function installBackend(extraRows: Array<Record<string, unknown>> = []) {
       // Only the bare read gets the window; a limit=1 read would get one row.
       return json(200, { observations: url.search === '' ? rows : rows.slice(0, 1), source: 'core4' });
     }
+    if (compare && url.pathname === '/api/stations/st_0123456789ab/compare') return json(compare.status, compare.body);
     return json(404, { error: { code: 'NOT_FOUND' } });
   }) as typeof fetch;
 }
@@ -99,6 +100,34 @@ describe('station report summary on the station page', () => {
       expect(screen.getByText('68.0°F')).toBeInTheDocument();
     } finally {
       jest.useRealTimers();
+    }
+  });
+
+  it('names the neighbours comparison only when the compare card really has one', async () => {
+    const nowS = Math.floor(Date.now() / 1000);
+    const ok = { status: 'ok', observedAt: nowS - 300, nearby: { stations: 3, radiusKm: 100, reason: null },
+      nws: { stationIdentifier: 'KAAA', observedAt: nowS - 900, reason: null },
+      variables: [{ variable: 'temperature_c', mine: 10, closeWithin: 1.5, nearby: { stations: 3, median: 10.2, lowest: 9.8, highest: 10.6, difference: -0.2, agreement: 'close' }, nws: { value: 10.1, difference: -0.1, agreement: 'close' } }],
+      notCompared: [], source: 'core4+nws' };
+    const cases: Array<[string, { status: number; body: unknown }, boolean]> = [
+      ['server error', { status: 503, body: { error: { code: 'COMPARE_UNAVAILABLE' } } }, false],
+      ['no recent reading', { status: 200, body: { status: 'no_recent_reading', reason: 'nothing recent' } }, false],
+      ['a real comparison', { status: 200, body: ok }, true],
+    ];
+    for (const [, compare, shown] of cases) {
+      installBackend([], compare);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(React.createElement(QueryClientProvider, { client },
+        React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
+          React.createElement(Suspense, { fallback: null },
+            React.createElement(Routes, null,
+              React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
+      await screen.findByText('Fixture station');
+      await waitFor(() => expect(requests.some((r) => r.endsWith('/compare'))).toBe(true));
+      await waitFor(() => expect(screen.getByTestId('station-compare')).toBeInTheDocument());
+      if (shown) await waitFor(() => expect(screen.getByTestId('station-report-neighbours')).toBeInTheDocument());
+      else expect(screen.queryByTestId('station-report-neighbours')).toBeNull();
+      cleanup();
     }
   });
 });

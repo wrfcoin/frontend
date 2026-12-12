@@ -106,7 +106,7 @@ export default function StationReportSummaryCard({
   } else {
     reportingText = (
       <>
-        {plural(reporting.readings, 'reading')} {reporting.onChain ? 'on chain' : 'received by the site (not confirmed on chain)'} in the last {formatDuration(reporting.spanMs + reporting.sinceNewestMs)}
+        {plural(reporting.readings, 'reading')} {reporting.onChain ? 'on chain' : 'received by the site (not confirmed on chain)'} in the last {formatDuration(reporting.windowMs)}
         {'; newest '}{formatDuration(reporting.sinceNewestMs)} ago
         {reporting.longestGapMs !== null && <>{'; longest gap between readings '}{formatDuration(reporting.longestGapMs)}</>}.
         {reporting.futureSkipped > 0 && <>{` ${plural(reporting.futureSkipped, 'reading')} with a time in the future left out.`}</>}
