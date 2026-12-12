@@ -282,6 +282,14 @@ describe('station reading timeline', () => {
       const amount = within(r).queryByTestId('trail-reading-amount');
       if (amount) expect(amount.textContent).not.toMatch(/\(settled\)/);
     }
+    // A settlement height of 0 is no block: no "#0" badge and no "block 0" in the label.
+    const zero = normalizeStationRewardTrail(body([allDone(5, { state: 'done', height: 0, amount: ONE })]));
+    cleanup();
+    render(<StationRewardTrailCard view={zero} unavailable={false} />);
+    const zeroRow = within(screen.getByTestId('station-reward-trail')).getAllByRole('listitem').filter((li) => li.parentElement?.getAttribute('aria-label')?.includes('stages'))[0];
+    expect(within(zeroRow).getByText('Settled, but the pay block was not reported.')).toBeInTheDocument();
+    expect(within(zeroRow).queryByText('#0')).toBeNull();
+    expect(badge(zeroRow, 'Settled')).not.toMatch(/block 0/);
   });
 
   it('gives the ineligible-source registration advice to the owner only', () => {

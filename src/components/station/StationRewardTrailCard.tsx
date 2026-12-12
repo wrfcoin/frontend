@@ -141,7 +141,8 @@ function Row({ row }: { row: TrailRow }) {
             key={k}
             label={STAGE_LABEL[k]}
             state={shownState(k)}
-            height={k === 'accepted' || k === 'settled' ? row.steps[k].height : null}
+            // Block 0 is never a real reading or pay block: no "#0" next to a row that says the block was not reported.
+            height={(k === 'accepted' || k === 'settled') && (row.steps[k].height ?? 0) > 0 ? row.steps[k].height : null}
             amountWrf={row.steps[k].amountWrf}
           />
         ))}
