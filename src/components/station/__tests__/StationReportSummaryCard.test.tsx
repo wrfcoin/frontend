@@ -6,6 +6,7 @@ import React from 'react';
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import StationReportSummaryCard, { SUMMARY_CLOCK_MS } from '../StationReportSummaryCard';
+import StationRewardTrailCard from '../StationRewardTrailCard';
 import { normalizeStationRewardTrail } from '../../../utils/stationRewardTrail';
 
 const NOW = Date.parse('2026-12-11T12:00:00Z');
@@ -36,7 +37,7 @@ describe('StationReportSummaryCard', () => {
       '3 readings on chain in the last 1 h 20 min; newest 5 min ago; longest gap between readings 1 h.',
     );
     expect(screen.getByTestId('station-report-rewards')).toHaveTextContent(
-      'Of the 2 readings in the reading trail below: 1 paid and settled on chain, 1 waiting.',
+      'Of the 2 recent readings further down this page: 1 paid and settled on chain, 1 waiting.',
     );
     expect(screen.getByTestId('station-report-neighbours')).toBeInTheDocument();
     // It says what it cannot show instead of stretching the window into an uptime figure.
@@ -54,7 +55,7 @@ describe('StationReportSummaryCard', () => {
       amountUnits: { denomination: 'WRF', baseUnitDecimals: 8 }, source: 'core4',
     });
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(5)]} observationsPending={false} rewardTrail={many} compareReferences={null} now={now} />);
-    expect(screen.getByTestId('station-report-rewards')).toHaveTextContent('Of the 5 readings in the reading trail below: 5 paid and settled on chain.');
+    expect(screen.getByTestId('station-report-rewards')).toHaveTextContent('Of the 5 recent readings further down this page: 5 paid and settled on chain.');
   });
 
   it('names only the references the comparison really has', () => {
@@ -73,6 +74,26 @@ describe('StationReportSummaryCard', () => {
     }
   });
 
+  it('counts the same readings the timeline offers in its selector (pending commit not counted)', () => {
+    const view = normalizeStationRewardTrail({
+      readings: Array.from({ length: 7 }, (_, i) => ({ commitId: H(200 + i), readingHeight: 600 + i,
+        timeline: { observedAt: 1790000001, votes: { approvals: 2, rejections: 0, quorum: 2, reached: true } },
+        trail: { stage: 'in_wallet', unknown: false, submitted: done, accepted: { state: 'done', height: 600 + i },
+          eligible: { ...done, amount: ONE }, settled: { state: 'done', height: 610 + i, amount: ONE }, inWallet: done } })),
+      window: { readings: 7, complete: true, scope: 'recent-observations' },
+      pendingAvailable: true, pending: { committedAt: 700, expiresAt: 703 },
+      amountUnits: { denomination: 'WRF', baseUnitDecimals: 8 }, source: 'core4',
+    });
+    render(<>
+      <StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(5)]} observationsPending={false} rewardTrail={view} compareReferences={null} now={now} />
+      <StationRewardTrailCard view={view} unavailable={false} />
+    </>);
+    const readingChoices = Array.from(screen.getByRole('combobox', { name: 'Choose a reading' }).querySelectorAll('option'))
+      .filter((o) => (o.textContent ?? '').startsWith('Reading #')).length;
+    expect(readingChoices).toBe(5);
+    expect(screen.getByTestId('station-report-rewards')).toHaveTextContent(`Of the ${readingChoices} recent readings further down this page: 5 paid and settled on chain.`);
+  });
+
   it('says so when there is nothing to read, and hides the neighbours line when the compare card is off', () => {
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[]} observationsPending={false} rewardTrail={undefined} compareReferences={null} now={now} />);
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('No readings from this station in the recent blocks.');
@@ -85,7 +106,7 @@ describe('StationReportSummaryCard', () => {
     expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('came back without a readable time');
     unmount();
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(-60)]} observationsPending={false} rewardTrail={undefined} compareReferences={null} now={now} />);
-    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent("1 reading with a time in the future, so not counted. Check the station's clock.");
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('1 reading with a time in the future, so not counted. Check the station\'s clock.');
   });
 
   it('measures "in the last" from the oldest reading to now, even when the newest is a little ahead', () => {
@@ -114,7 +135,7 @@ describe('StationReportSummaryCard', () => {
     cleanup();
     // Found readings, but all stamped in the future: said as such, not "no readings found".
     render(<StationReportSummaryCard {...base} observations={[obs(-60), obs(-90)]} observationsPartial />);
-    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent("Partial scan of recent blocks: the newest readings may be missing. 2 readings found but stamped in the future, so not counted; check the station's clock.");
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('Partial scan of recent blocks: the newest readings may be missing. 2 readings found but stamped in the future, so not counted; check the station\'s clock.');
   });
 
   it('tells a failed read apart from an empty one', () => {

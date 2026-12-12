@@ -233,6 +233,9 @@ describe('station reading timeline', () => {
     show([], { pendingEnabled: true, pendingAvailable: false });
     expect(screen.getByText(/Check station registration/)).toBeInTheDocument();
     expect(screen.getByText(/Pending commits unavailable/)).toBeInTheDocument();
+  });
+});
+
 describe('<StationRewardTrailCard> freshness wording', () => {
   it('says "recent readings found" when the page scan is partial or the trail window is incomplete', () => {
     const complete = normalizeStationRewardTrail(body([waiting, inWallet]));
