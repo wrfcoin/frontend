@@ -143,11 +143,11 @@ describe('station report summary on the station page', () => {
       else expect(screen.queryByTestId('station-report-neighbours')).toBeNull();
       const line = screen.queryByTestId('station-report-neighbours')?.textContent ?? '';
       if (shown === 'nearby') {
-        expect(line).toContain('next to nearby stations is');
+        expect(line).toContain('Compared with nearby stations: see');
         expect(line).not.toMatch(/Weather Service/);
       }
       if (shown === 'nws') {
-        expect(line).toContain('next to the nearest National Weather Service observation is');
+        expect(line).toContain('Compared with the nearest National Weather Service observation: see');
         expect(line).not.toMatch(/nearby stations/);
       }
       if (shown === true) expect(line).toContain('nearby stations and the nearest National Weather Service observation');
@@ -158,8 +158,8 @@ describe('station report summary on the station page', () => {
     }
   });
 
-  it('says the scan was incomplete when the backend could not read all recent blocks', async () => {
-    installBackend([], null, { observations: [], source: 'core4', tail: { fromHeight: 100, toHeight: 164, complete: false } });
+  it('says the scan was partial when the backend cut its scan short, and still shows what it found', async () => {
+    installBackend([], null, { observations: [{ timestamp: ago(5), temperatureC: 10 }, { timestamp: ago(25), temperatureC: 11 }], source: 'core4', tail: { fromHeight: 100, toHeight: 164, complete: false } });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(React.createElement(QueryClientProvider, { client },
       React.createElement(MemoryRouter, { initialEntries: ['/weather/station/st_0123456789ab'] },
@@ -167,10 +167,13 @@ describe('station report summary on the station page', () => {
           React.createElement(Routes, null,
             React.createElement(Route, { path: '/weather/station/:stationId', element: React.createElement(StationReportPage) }))))));
     await screen.findByText('Fixture station');
-    await waitFor(() => expect(screen.getByTestId('station-report-reporting')).toHaveTextContent("Couldn't scan all recent blocks; try again shortly."));
+    await waitFor(() => expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('Partial scan of recent blocks: the newest readings may be missing. Found 2 readings on chain; longest gap between them 20 min.'));
+    expect(screen.getByTestId('station-report-reporting').textContent).not.toMatch(/ ago|in the last/);
+    // The rows still feed the page: the latest values are shown.
+    expect(screen.getByText('50.0°F')).toBeInTheDocument();
   });
 
-  it('polls the reward trail as often as the newest readings, so the counts stay in step', async () => {
+  it('polls the reward trail and the comparison as often as the readings, so the page moves together', async () => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     try {
       installBackend();
@@ -187,6 +190,9 @@ describe('station report summary on the station page', () => {
       for (let i = 0; i < 2; i += 1) await act(async () => { jest.advanceTimersByTime(30_000); });
       await waitFor(() => expect(trailReads()).toBeGreaterThanOrEqual(3));
       expect(trailReads()).toBe(obsReads());
+      // The comparison polls with them too.
+      const compareReads = () => requests.filter((r) => r === '/api/stations/st_0123456789ab/compare').length;
+      expect(compareReads()).toBe(obsReads());
     } finally {
       jest.useRealTimers();
     }

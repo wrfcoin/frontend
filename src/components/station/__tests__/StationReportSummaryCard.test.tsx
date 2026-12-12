@@ -36,7 +36,7 @@ describe('StationReportSummaryCard', () => {
       '3 readings on chain in the last 1 h 20 min; newest 5 min ago; longest gap between readings 1 h.',
     );
     expect(screen.getByTestId('station-report-rewards')).toHaveTextContent(
-      'Of the 2 newest readings: 1 paid and settled on chain, 1 waiting.',
+      'Of the 2 readings in the reading trail below: 1 paid and settled on chain, 1 waiting.',
     );
     expect(screen.getByTestId('station-report-neighbours')).toBeInTheDocument();
     // It says what it cannot show instead of stretching the window into an uptime figure.
@@ -54,14 +54,14 @@ describe('StationReportSummaryCard', () => {
       amountUnits: { denomination: 'WRF', baseUnitDecimals: 8 }, source: 'core4',
     });
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={[obs(5)]} observationsPending={false} rewardTrail={many} compareReferences={null} now={now} />);
-    expect(screen.getByTestId('station-report-rewards')).toHaveTextContent('Of the 5 newest readings: 5 paid and settled on chain.');
+    expect(screen.getByTestId('station-report-rewards')).toHaveTextContent('Of the 5 readings in the reading trail below: 5 paid and settled on chain.');
   });
 
   it('names only the references the comparison really has', () => {
     const cases: Array<[{ nearby: boolean; nws: boolean } | null, string | null]> = [
-      [{ nearby: true, nws: true }, 'The newest reading next to nearby stations and the nearest National Weather Service observation is further down this page.'],
-      [{ nearby: true, nws: false }, 'The newest reading next to nearby stations is further down this page.'],
-      [{ nearby: false, nws: true }, 'The newest reading next to the nearest National Weather Service observation is further down this page.'],
+      [{ nearby: true, nws: true }, 'Compared with nearby stations and the nearest National Weather Service observation: see further down this page.'],
+      [{ nearby: true, nws: false }, 'Compared with nearby stations: see further down this page.'],
+      [{ nearby: false, nws: true }, 'Compared with the nearest National Weather Service observation: see further down this page.'],
       [{ nearby: false, nws: false }, null],
       [null, null],
     ];
@@ -102,14 +102,20 @@ describe('StationReportSummaryCard', () => {
     );
   });
 
-  it('says the scan was incomplete instead of "no readings"', () => {
-    render(<StationReportSummaryCard stationId="st_0123456789ab" observations={undefined} observationsPending={false} observationsIncomplete rewardTrail={undefined} compareReferences={null} now={now} />);
-    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent("Couldn't scan all recent blocks; try again shortly.");
+  it('on a partial scan, counts what was found but never calls a reading the newest or gives an age', () => {
+    const base = { stationId: 'st_0123456789ab', observationsPending: false, rewardTrail: undefined, compareReferences: null, now };
+    const { unmount } = render(<StationReportSummaryCard {...base} observations={[obs(5), obs(20), obs(80)]} observationsPartial />);
+    const line = screen.getByTestId('station-report-reporting');
+    expect(line).toHaveTextContent('Partial scan of recent blocks: the newest readings may be missing. Found 3 readings on chain; longest gap between them 1 h.');
+    expect(line.textContent).not.toMatch(/newest \d|ago|in the last/);
+    unmount();
+    render(<StationReportSummaryCard {...base} observations={[]} observationsPartial />);
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('Partial scan of recent blocks: the newest readings may be missing. No readings found in the part that was scanned.');
   });
 
   it('tells a failed read apart from an empty one', () => {
     render(<StationReportSummaryCard stationId="st_0123456789ab" observations={undefined} observationsPending={false} rewardTrail={undefined} compareReferences={null} now={now} />);
-    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('The newest readings cannot be read right now.');
+    expect(screen.getByTestId('station-report-reporting')).toHaveTextContent('Recent readings cannot be read right now.');
   });
 
   it('never says "on chain" for readings the backend read from its own database', () => {

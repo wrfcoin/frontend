@@ -75,7 +75,7 @@ import { isFutureReading } from '../../utils/stationReportSummary';
 import { comparisonReferences, hasComparison } from '../../utils/stationCompare';
 import ApiError from '../../utils/apiError';
 import type { StationObservation } from '../../services/apiClient';
-import { STATION_OBSERVATIONS_INCOMPLETE, STATION_OBSERVATIONS_UNREADABLE } from '../../services/apiClient/weatherService';
+import { STATION_OBSERVATIONS_UNREADABLE } from '../../services/apiClient/weatherService';
 import { useStationOwner } from '../../hooks/api/useStationOwnerQueries';
 import { StationChainRegistrationCard } from './StationChainRegistration';
 import { useStationCompareHistory, useStationSiteCheck } from '../../hooks/api/useStationCompareHistory';
@@ -230,7 +230,7 @@ const StationReportPage: React.FC = () => {
   // One advancing clock for the page and the summary card, so both leave out exactly the same readings.
   const clockMs = useAdvancingClock(Date.now, SUMMARY_CLOCK_MS);
   const observations = useMemo(
-    () => (observationsQuery.data ?? []).filter((row) => !isFutureReading(row, clockMs)),
+    () => (observationsQuery.data?.rows ?? []).filter((row) => !isFutureReading(row, clockMs)),
     [observationsQuery.data, clockMs],
   );
   const qualityQuery = useStationQuality(knownStationId);
@@ -507,9 +507,9 @@ const StationReportPage: React.FC = () => {
       <StationReportSummaryCard
         stationId={stationId}
         clockMs={clockMs}
-        observations={observationsQuery.isError ? undefined : observationsQuery.data}
+        observations={observationsQuery.isError ? undefined : observationsQuery.data?.rows}
+        observationsPartial={!observationsQuery.isError && observationsQuery.data?.partial === true}
         observationsPending={observationsQuery.isPending}
-        observationsIncomplete={observationsQuery.error instanceof Error && observationsQuery.error.message === STATION_OBSERVATIONS_INCOMPLETE}
         observationsUnreadable={observationsQuery.error instanceof Error && observationsQuery.error.message === STATION_OBSERVATIONS_UNREADABLE}
         rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
         // Only when the compare card below really has a reference to compare with (hasComparison, the same test

@@ -15,7 +15,6 @@ import {
 } from '../../services/apiClient';
 import type { WeatherStationSnapshot } from '../../lib/weatherViewModels';
 import {
-  STATION_OBSERVATIONS_INCOMPLETE,
   STATION_OBSERVATIONS_NOT_LIVE,
   STATION_OBSERVATIONS_UNREADABLE,
   STATION_QUALITY_NOT_LIVE,
@@ -31,8 +30,8 @@ export function retryStationQuality(failureCount: number, error: unknown): boole
 }
 
 export function retryStationObservations(failureCount: number, error: unknown): boolean {
-  // Not live, unreadable or an incomplete scan: answers, not transport failures. The 30 s poll asks again.
-  if (error instanceof Error && [STATION_OBSERVATIONS_NOT_LIVE, STATION_OBSERVATIONS_UNREADABLE, STATION_OBSERVATIONS_INCOMPLETE].includes(error.message)) return false;
+  // Not live or unreadable: answers, not transport failures. The 30 s poll asks again.
+  if (error instanceof Error && [STATION_OBSERVATIONS_NOT_LIVE, STATION_OBSERVATIONS_UNREADABLE].includes(error.message)) return false;
   return failureCount < 3;
 }
 
@@ -189,7 +188,9 @@ export function useStationCompare(stationId: string | undefined) {
     queryFn: () => stationCompareService.getStationCompare(stationId as string),
     enabled: Boolean(stationId),
     retry: retryStationCalibration,
-    staleTime: 120_000,
+    // Polled with the newest readings and the reward trail, so every part of the station page moves together.
+    staleTime: 30_000,
+    refetchInterval: 30_000,
   });
 }
 

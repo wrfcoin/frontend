@@ -46,8 +46,11 @@ export interface StationReportSummaryCardProps {
   observationsPending: boolean;
   /** The read answered, but no row in it had a readable time (not the same as "no readings"). */
   observationsUnreadable?: boolean;
-  /** The backend could not scan all recent blocks and found nothing (not the same as "no readings"). */
-  observationsIncomplete?: boolean;
+  /**
+   * The backend's scan of recent blocks was cut short, so newer readings may be missing. The rows are still
+   * counted, but no line then calls a reading the newest or gives an age.
+   */
+  observationsPartial?: boolean;
   /** The reading trail; undefined when it is off here or the read failed. */
   rewardTrail: StationRewardTrailView | undefined;
   /**
@@ -77,7 +80,7 @@ export default function StationReportSummaryCard({
   observations,
   observationsPending,
   observationsUnreadable = false,
-  observationsIncomplete = false,
+  observationsPartial = false,
   rewardTrail,
   compareReferences,
   clockMs,
@@ -104,11 +107,20 @@ export default function StationReportSummaryCard({
   };
 
   let reportingText: React.ReactNode;
-  if (observationsPending) reportingText = 'Loading the newest readings…';
-  else if (observationsIncomplete) reportingText = 'Couldn\'t scan all recent blocks; try again shortly.';
-  else if (observationsUnreadable) reportingText = 'The newest readings came back without a readable time, so they are not counted.';
-  else if (!reporting) reportingText = 'The newest readings cannot be read right now.';
-  else if (reporting.status === 'none') reportingText = 'No readings from this station in the recent blocks.';
+  const PARTIAL = 'Partial scan of recent blocks: the newest readings may be missing.';
+  if (observationsPending) reportingText = 'Loading recent readings…';
+  else if (observationsUnreadable) reportingText = 'The recent readings came back without a readable time, so they are not counted.';
+  else if (!reporting) reportingText = 'Recent readings cannot be read right now.';
+  else if (observationsPartial) {
+    // A cut-short scan: counts and gaps of what was found, never "newest" or an age.
+    reportingText = reporting.status === 'ok' ? (
+      <>
+        {PARTIAL} Found {plural(reporting.readings, 'reading')} {reporting.onChain ? 'on chain' : 'received by the site (not confirmed on chain)'}
+        {reporting.longestGapMs !== null && <>{'; longest gap between them '}{formatDuration(reporting.longestGapMs)}</>}.
+        {reporting.futureSkipped > 0 && <>{` ${plural(reporting.futureSkipped, 'reading')} with a time in the future left out.`}</>}
+      </>
+    ) : `${PARTIAL} No readings found in the part that was scanned.`;
+  } else if (reporting.status === 'none') reportingText = 'No readings from this station in the recent blocks.';
   else if (reporting.status === 'future_only') {
     reportingText = `${plural(reporting.futureSkipped, 'reading')} with a time in the future, so not counted. Check the station's clock.`;
   } else {
@@ -123,9 +135,9 @@ export default function StationReportSummaryCard({
   }
 
   const neighboursText = !compareReferences || !(compareReferences.nearby || compareReferences.nws) ? null
-    : `The newest reading next to ${compareReferences.nearby && compareReferences.nws
+    : `Compared with ${compareReferences.nearby && compareReferences.nws
       ? 'nearby stations and the nearest National Weather Service observation'
-      : compareReferences.nearby ? 'nearby stations' : 'the nearest National Weather Service observation'} is further down this page.`;
+      : compareReferences.nearby ? 'nearby stations' : 'the nearest National Weather Service observation'}: see further down this page.`;
 
   let rewardsText: React.ReactNode;
   if (!rewards) rewardsText = 'The reading trail is not available right now.';
@@ -134,7 +146,7 @@ export default function StationReportSummaryCard({
     if (rewards.waiting > 0) parts.push(`${rewards.waiting} waiting`);
     if (rewards.notEligible > 0) parts.push(`${rewards.notEligible} not eligible`);
     if (rewards.unknown > 0) parts.push(`${rewards.unknown} unknown`);
-    rewardsText = `Of the ${plural(rewards.readings, 'newest reading')}: ${parts.join(', ')}. Each reading's amount and blocks are in the reading trail below.`;
+    rewardsText = `Of the ${plural(rewards.readings, 'reading')} in the reading trail below: ${parts.join(', ')}. Each one's amount and blocks are shown there.`;
   }
 
   return (
@@ -169,7 +181,7 @@ export default function StationReportSummaryCard({
         )}
         <Row label="Not shown yet" testId="station-report-limits">
           Uptime and missing hours over 7 or 30 days: the network does not publish a per-station history of when it reported yet.
-          This page shows only its newest readings.
+          This page shows only its recent readings.
         </Row>
       </CardContent>
     </Card>

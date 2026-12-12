@@ -96,11 +96,14 @@ export class WeatherService {
    * this form and `limit=1`, nothing else. Only the station report page asks for it; map popups and
    * lists keep the one-row read.
    */
-  async getRecentObservations(stationId: string): Promise<StationObservation[]> {
+  async getRecentObservations(stationId: string): Promise<RecentObservationsWindow> {
     const response = await this.client.get<any>(
       `/stations/${encodeURIComponent(stationId)}/observations`,
     );
-    return this.observationRows(stationId, response, 'per-row');
+    const rows = this.observationRows(stationId, response, 'per-row');
+    // The backend's chain-tail walk stopped early (call cap or deadline): newer readings may be missing,
+    // whether or not it found some. Nothing built on this window may call a reading the newest.
+    return { rows, partial: response?.tail?.complete === false };
   }
 
   /**
@@ -122,9 +125,6 @@ export class WeatherService {
       : response.source === 'backend-db' ? 'database' as const
         : undefined;
 
-    // The backend's chain-tail walk stopped early (call cap or deadline) and found nothing: that is "not
-    // scanned", not "no readings".
-    if (mode === 'per-row' && rows.length === 0 && response?.tail?.complete === false) throw new Error(STATION_OBSERVATIONS_INCOMPLETE);
     const kept = mode === 'strict' ? rows : rows.filter((entry: any) => readableTimestamp(entry?.timestamp));
     if (mode === 'per-row' && rows.length > 0 && kept.length === 0) throw new Error(STATION_OBSERVATIONS_UNREADABLE);
     return kept.map((entry: any) => ({
@@ -211,6 +211,12 @@ export class WeatherService {
   }
 }
 
+/** The station report's window: its rows, and whether the backend's scan of recent blocks was cut short. */
+export interface RecentObservationsWindow {
+  rows: StationObservation[];
+  partial: boolean;
+}
+
 function readableTimestamp(value: unknown): value is string {
   return typeof value === 'string' && Number.isFinite(Date.parse(value));
 }
@@ -223,7 +229,6 @@ function requireTimestamp(value: unknown, field: string): string {
 export const STATION_QUALITY_NOT_LIVE = 'STATION_QUALITY_NOT_LIVE';
 export const STATION_OBSERVATIONS_NOT_LIVE = 'STATION_OBSERVATIONS_NOT_LIVE';
 export const STATION_OBSERVATIONS_UNREADABLE = 'STATION_OBSERVATIONS_UNREADABLE';
-export const STATION_OBSERVATIONS_INCOMPLETE = 'STATION_OBSERVATIONS_INCOMPLETE';
 
 // core4 contribution_status (native-chain launch_api routes/transactions.rs)
 // emits these values; only these two mean the reveal was accepted on chain.
