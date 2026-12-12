@@ -72,7 +72,7 @@ import StationDerivedCard from '../station/StationDerivedCard';
 import StationReportSummaryCard, { SUMMARY_CLOCK_MS } from '../station/StationReportSummaryCard';
 import { useAdvancingClock } from '../../hooks/useAdvancingClock';
 import { isFutureReading } from '../../utils/stationReportSummary';
-import { hasComparison } from '../../utils/stationCompare';
+import { comparisonReferences, hasComparison } from '../../utils/stationCompare';
 import ApiError from '../../utils/apiError';
 import type { StationObservation } from '../../services/apiClient';
 import { STATION_OBSERVATIONS_UNREADABLE } from '../../services/apiClient/weatherService';
@@ -513,7 +513,9 @@ const StationReportPage: React.FC = () => {
         rewardTrail={rewardTrailOff || rewardTrailQuery.isError ? undefined : rewardTrailQuery.data}
         // Only when the compare card below really has a reference to compare with (hasComparison, the same test
         // its "Nothing to compare with yet" headline uses), not on an error or "no recent reading".
-        compareShown={Boolean(knownStationId && !compareOff && !compareQuery.isError && hasComparison(compareQuery.data))}
+        compareReferences={knownStationId && !compareOff && !compareQuery.isError && hasComparison(compareQuery.data)
+          ? comparisonReferences(compareQuery.data)
+          : null}
       />
 
       <Box

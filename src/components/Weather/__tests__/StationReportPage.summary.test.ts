@@ -109,7 +109,7 @@ describe('station report summary on the station page', () => {
       nws: { stationIdentifier: 'KAAA', observedAt: nowS - 900, reason: null },
       variables: [{ variable: 'temperature_c', mine: 10, closeWithin: 1.5, nearby: { stations: 3, median: 10.2, lowest: 9.8, highest: 10.6, difference: -0.2, agreement: 'close' }, nws: { value: 10.1, difference: -0.1, agreement: 'close' } }],
       notCompared: [], source: 'core4+nws' };
-    const cases: Array<[string, { status: number; body: unknown }, boolean]> = [
+    const cases: Array<[string, { status: number; body: unknown }, boolean | 'nearby' | 'nws']> = [
       ['server error', { status: 503, body: { error: { code: 'COMPARE_UNAVAILABLE' } } }, false],
       ['no recent reading', { status: 200, body: { status: 'no_recent_reading', reason: 'nothing recent' } }, false],
       // status ok but no reference at all (StationCompareCard.test.tsx "shows the reason when a reference is missing").
@@ -118,6 +118,11 @@ describe('station report summary on the station page', () => {
         nws: { stationIdentifier: null, observedAt: null, reason: 'The National Weather Service did not answer for this area (it covers the US only).' },
         variables: [{ variable: 'temperature_c', mine: 25, closeWithin: 1.5, nearby: null, nws: null }] } }, false],
       ['a real comparison', { status: 200, body: ok }, true],
+      // Only one kind of reference: the line names that one only.
+      ['nearby only', { status: 200, body: { ...ok, nws: { stationIdentifier: null, observedAt: null, reason: 'No NWS observation for this area.' },
+        variables: [{ ...ok.variables[0], nws: null }] } }, 'nearby'],
+      ['NWS only', { status: 200, body: { ...ok, nearby: { stations: 0, radiusKm: 100, reason: 'Not enough nearby stations.' },
+        variables: [{ ...ok.variables[0], nearby: null }] } }, 'nws'],
     ];
     for (const [, compare, shown] of cases) {
       installBackend([], compare);
@@ -132,6 +137,16 @@ describe('station report summary on the station page', () => {
       await waitFor(() => expect(screen.getByTestId('station-compare')).toBeInTheDocument());
       if (shown) await waitFor(() => expect(screen.getByTestId('station-report-neighbours')).toBeInTheDocument());
       else expect(screen.queryByTestId('station-report-neighbours')).toBeNull();
+      const line = screen.queryByTestId('station-report-neighbours')?.textContent ?? '';
+      if (shown === 'nearby') {
+        expect(line).toContain('next to nearby stations is');
+        expect(line).not.toMatch(/Weather Service/);
+      }
+      if (shown === 'nws') {
+        expect(line).toContain('next to the nearest National Weather Service observation is');
+        expect(line).not.toMatch(/nearby stations/);
+      }
+      if (shown === true) expect(line).toContain('nearby stations and the nearest National Weather Service observation');
       // The summary and the compare card agree: the line is there exactly when the card has something to compare.
       const nothing = screen.queryByTestId('station-compare-headline')?.textContent?.startsWith('Nothing to compare') ?? false;
       if (screen.queryByTestId('station-compare-headline')) expect(nothing).toBe(!shown);

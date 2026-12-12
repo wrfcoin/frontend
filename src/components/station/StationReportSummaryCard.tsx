@@ -5,6 +5,7 @@ import { Assessment as ReportIcon, Link as LinkIcon } from '@mui/icons-material'
 import type { StationObservation } from '../../services/apiClient';
 import type { StationRewardTrailView } from '../../utils/stationRewardTrail';
 import { REWARD_TRAIL_SHOWN } from './StationRewardTrailCard';
+import type { ComparisonReferences } from '../../utils/stationCompare';
 import {
   countRewardTrail,
   formatDuration,
@@ -47,8 +48,11 @@ export interface StationReportSummaryCardProps {
   observationsUnreadable?: boolean;
   /** The reading trail; undefined when it is off here or the read failed. */
   rewardTrail: StationRewardTrailView | undefined;
-  /** Whether the "how does it compare" card is on this page. */
-  compareShown: boolean;
+  /**
+   * Which references the compare card further down really has (comparisonReferences), or null when it has none
+   * (off, failed, no recent reading or nothing to compare). The neighbours line names only what is there.
+   */
+  compareReferences: ComparisonReferences | null;
   /**
    * The page's shared clock (useAdvancingClock). When given, it is the only time this card uses, so the card
    * and the rest of the page agree on which readings are in the future. Without it the card keeps its own.
@@ -72,7 +76,7 @@ export default function StationReportSummaryCard({
   observationsPending,
   observationsUnreadable = false,
   rewardTrail,
-  compareShown,
+  compareReferences,
   clockMs,
   now = Date.now,
 }: StationReportSummaryCardProps) {
@@ -114,6 +118,11 @@ export default function StationReportSummaryCard({
     );
   }
 
+  const neighboursText = !compareReferences || !(compareReferences.nearby || compareReferences.nws) ? null
+    : `The newest reading next to ${compareReferences.nearby && compareReferences.nws
+      ? 'nearby stations and the nearest National Weather Service observation'
+      : compareReferences.nearby ? 'nearby stations' : 'the nearest National Weather Service observation'} is further down this page.`;
+
   let rewardsText: React.ReactNode;
   if (!rewards) rewardsText = 'The reading trail is not available right now.';
   else {
@@ -151,10 +160,8 @@ export default function StationReportSummaryCard({
 
         <Row label="Recent reporting" testId="station-report-reporting">{reportingText}</Row>
         <Row label="Rewards" testId="station-report-rewards">{rewardsText}</Row>
-        {compareShown && (
-          <Row label="Neighbours" testId="station-report-neighbours">
-            The newest reading next to nearby stations and the nearest National Weather Service observation is further down this page.
-          </Row>
+        {neighboursText && (
+          <Row label="Neighbours" testId="station-report-neighbours">{neighboursText}</Row>
         )}
         <Row label="Not shown yet" testId="station-report-limits">
           Uptime and missing hours over 7 or 30 days: the network does not publish a per-station history of when it reported yet.

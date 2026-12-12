@@ -144,7 +144,21 @@ export const PUBLIC_HEADLINE = 'The newest reading from this station, next to ne
  * names the comparison only when it is true, so the two cannot disagree.
  */
 export function hasComparison(view: StationCompareView | undefined): boolean {
-  return view?.status === 'ok' && view.rows.some(r => r.nearby !== null || r.nws !== null);
+  const refs = comparisonReferences(view);
+  return refs !== null && (refs.nearby || refs.nws);
+}
+
+export interface ComparisonReferences {
+  /** At least one variable has a nearby-stations median. */
+  nearby: boolean;
+  /** At least one variable has a National Weather Service value. */
+  nws: boolean;
+}
+
+/** Which references the comparison actually has; null when the view is not ok. */
+export function comparisonReferences(view: StationCompareView | undefined): ComparisonReferences | null {
+  if (view?.status !== 'ok') return null;
+  return { nearby: view.rows.some(r => r.nearby !== null), nws: view.rows.some(r => r.nws !== null) };
 }
 
 export function headline(view: StationCompareView, isOwner = true): string {
