@@ -161,23 +161,52 @@ describe('PostQuantumCard allowlist and node-bond notices', () => {
     expect(submit()).toBeEnabled();
   });
 
-  it('refuses to submit the upgrade until both ticks are given', async () => {
+  // The button is disabled without the ticks, and a disabled button never fires its handler. These tests submit
+  // the confirm form directly (Enter in the password field does the same), so they exercise runUpgrade's own refusal.
+  const submitForm = async () => { await act(async () => { fireEvent.submit(screen.getByTestId('pq-upgrade-confirm')); }); };
+
+  it('the upgrade itself refuses with neither tick, even when the button is bypassed', async () => {
     await mount();
     await openConfirm();
     typePassword();
     expect(submit()).toBeDisabled();
-    await act(async () => { fireEvent.click(submit()); });
+    await submitForm();
     expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
-    await tick('pq-allowlist-ack');
-    await act(async () => { fireEvent.click(submit()); });
-    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
-    await tick('pq-allowlist-ack'); // untick
+  });
+
+  it('the upgrade itself refuses without the allowlist tick, even when the button is bypassed', async () => {
+    await mount();
+    await openConfirm();
+    typePassword();
     await tick('pq-node-bond-ack');
-    await act(async () => { fireEvent.click(submit()); });
+    await submitForm();
     expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
     await tick('pq-allowlist-ack');
-    expect(submit()).toBeEnabled();
-    await act(async () => { fireEvent.click(submit()); });
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
+  });
+
+  it('the upgrade itself refuses without the node-bond tick, even when the button is bypassed', async () => {
+    await mount();
+    await openConfirm();
+    typePassword();
+    await tick('pq-allowlist-ack');
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
+    await tick('pq-node-bond-ack');
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
+  });
+
+  it('the upgrade itself refuses without the station tick when one is needed, even when the button is bypassed', async () => {
+    await mount({ hasPhoneStation: async () => true });
+    await openConfirm();
+    typePassword();
+    await tickAccountNotices();
+    await submitForm();
+    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
+    await tick('pq-station-ack');
+    await submitForm();
     expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
   });
 });

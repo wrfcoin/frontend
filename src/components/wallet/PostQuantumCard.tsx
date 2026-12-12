@@ -245,7 +245,12 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
             {error && <WrfAlert severity="error">{error}</WrfAlert>}
             {confirming ? (
               <Box
+                component="form"
+                noValidate
+                aria-label="Confirm post-quantum upgrade"
                 data-testid="pq-upgrade-confirm"
+                // Enter in the password field submits too; runUpgrade itself refuses until every tick is given.
+                onSubmit={(e: React.FormEvent) => { e.preventDefault(); void runUpgrade(); }}
                 sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, p: 1.5, borderRadius: '10px', backgroundColor: palette.background.row }}
               >
                 <Typography sx={{ fontWeight: 600, m: 0 }}>Confirm Post-Quantum Upgrade</Typography>
@@ -275,7 +280,7 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
                     loading={busy}
                     disabled={busy || !acksGiven}
                     data-testid="pq-upgrade-submit"
-                    onClick={() => void runUpgrade()}
+                    type="submit"
                   >
                     Sign &amp; Upgrade
                   </WrfButton>
