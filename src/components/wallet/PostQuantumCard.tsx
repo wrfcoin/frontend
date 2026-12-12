@@ -38,6 +38,24 @@ export const PQ_STATION_CONFIRM_LABEL =
   'I understand that managing my station with an upgraded account is coming in a later release, and I still want to upgrade now.';
 
 /**
+ * Shown to every account before upgrading (this card does not read the allowlist): an upgraded account cannot
+ * change its existing on-chain send allowlist yet. Same wording as the phone app.
+ */
+export const PQ_ALLOWLIST_TITLE = 'Finish your on-chain allowlist changes first';
+export const PQ_ALLOWLIST_NOTICE =
+  "After the upgrade you cannot change this account's on-chain send allowlist yet. Add or remove any addresses, and let any waiting changes take effect, before you upgrade.";
+export const PQ_ALLOWLIST_CONFIRM_LABEL = 'My on-chain allowlist changes are finished.';
+
+/**
+ * Shown to every account before upgrading (this card does not read node bonds): the upgrade is refused while the
+ * account owns a node bond. Same wording as the phone app.
+ */
+export const PQ_NODE_BOND_TITLE = 'Withdraw any node bond first';
+export const PQ_NODE_BOND_NOTICE =
+  'An account that owns a node bond cannot be upgraded. If this account bonded a node, withdraw that bond first, then upgrade.';
+export const PQ_NODE_BOND_CONFIRM_LABEL = 'This account has no node bond, or I have withdrawn it.';
+
+/**
  * 'none' only when every check ran and answered "no station" (this browser's record, the phone station and the
  * "my stations" list); anything else, including a check that is switched off, asks for the extra confirmation.
  */
@@ -45,6 +63,26 @@ export type PqStationCheck = 'checking' | 'none' | 'owns' | 'unknown';
 
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 const bodySx = { color: palette.text.secondary, fontSize: '0.875rem', m: 0 } as const;
+const tickSx = { m: 0, mt: 0.5, alignItems: 'flex-start', '& .MuiFormControlLabel-label': { fontSize: '0.875rem', pt: 1 } } as const;
+
+function NoticeTick({ checked, disabled, onChange, label, testId }: {
+  checked: boolean; disabled: boolean; onChange: (v: boolean) => void; label: string; testId: string;
+}) {
+  return (
+    <FormControlLabel
+      sx={tickSx}
+      control={
+        <Checkbox
+          checked={checked}
+          disabled={disabled}
+          onChange={e => onChange(e.target.checked)}
+          inputProps={{ 'data-testid': testId } as React.InputHTMLAttributes<HTMLInputElement>}
+        />
+      }
+      label={label}
+    />
+  );
+}
 
 type Props = {
   ownerAddress: string | null;
@@ -62,6 +100,8 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
   const [error, setError] = useState('');
   const [stationCheck, setStationCheck] = useState<PqStationCheck>('checking');
   const [stationAck, setStationAck] = useState(false);
+  const [allowlistAck, setAllowlistAck] = useState(false);
+  const [nodeBondAck, setNodeBondAck] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const upgradeOffered = Boolean(ownerAddress && status && status.feature_active_at_next_height && !status.upgraded);
 
@@ -108,9 +148,10 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
   }
 
   const needsStationAck = stationCheck !== 'none';
+  const acksGiven = allowlistAck && nodeBondAck && (!needsStationAck || stationAck);
   const runUpgrade = async () => {
     const pw = passwordRef.current?.value ?? '';
-    if (!pw || busy || (needsStationAck && !stationAck)) return;
+    if (!pw || busy || !acksGiven) return;
     setBusy(true);
     setError('');
     try {
@@ -175,6 +216,26 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
             ) : (
               <WrfAlert severity="info" data-testid="pq-station-notice">{PQ_STATION_NOTICE}</WrfAlert>
             )}
+            <WrfAlert severity="warning" title={PQ_ALLOWLIST_TITLE} data-testid="pq-allowlist-notice">
+              {PQ_ALLOWLIST_NOTICE}
+              <NoticeTick
+                checked={allowlistAck}
+                disabled={busy}
+                onChange={setAllowlistAck}
+                label={PQ_ALLOWLIST_CONFIRM_LABEL}
+                testId="pq-allowlist-ack"
+              />
+            </WrfAlert>
+            <WrfAlert severity="warning" title={PQ_NODE_BOND_TITLE} data-testid="pq-node-bond-notice">
+              {PQ_NODE_BOND_NOTICE}
+              <NoticeTick
+                checked={nodeBondAck}
+                disabled={busy}
+                onChange={setNodeBondAck}
+                label={PQ_NODE_BOND_CONFIRM_LABEL}
+                testId="pq-node-bond-ack"
+              />
+            </WrfAlert>
             {txHash && (
               <WrfAlert severity="success">
                 Post-quantum upgrade submitted (tx {txHash.slice(0, 12)}…). It takes effect once included in the next
@@ -196,17 +257,12 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
                   disabled={busy}
                 />
                 {needsStationAck && (
-                  <FormControlLabel
-                    sx={{ m: 0, alignItems: 'flex-start', '& .MuiFormControlLabel-label': { fontSize: '0.875rem', pt: 1 } }}
-                    control={
-                      <Checkbox
-                        checked={stationAck}
-                        disabled={busy}
-                        onChange={e => setStationAck(e.target.checked)}
-                        inputProps={{ 'data-testid': 'pq-station-ack' } as React.InputHTMLAttributes<HTMLInputElement>}
-                      />
-                    }
+                  <NoticeTick
+                    checked={stationAck}
+                    disabled={busy}
+                    onChange={setStationAck}
                     label={PQ_STATION_CONFIRM_LABEL}
+                    testId="pq-station-ack"
                   />
                 )}
                 <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
@@ -217,7 +273,7 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
                     variant="primary"
                     size="sm"
                     loading={busy}
-                    disabled={busy || (needsStationAck && !stationAck)}
+                    disabled={busy || !acksGiven}
                     data-testid="pq-upgrade-submit"
                     onClick={() => void runUpgrade()}
                   >
