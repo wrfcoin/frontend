@@ -292,6 +292,48 @@ describe('station reading timeline', () => {
     expect(badge(zeroRow, 'Settled')).not.toMatch(/block 0/);
   });
 
+  it('says "paid" only for a row paidReason calls paid, in the plain trail and the timeline', () => {
+    const tl = { observedAt: 1790000001, votes: { approvals: 2, rejections: 0, quorum: 2, reached: true } };
+    const allDone = (n: number, settled: Record<string, unknown>, unknown = false) => ({ commitId: H(700 + n), readingHeight: 950 + n,
+      trail: { stage: 'in_wallet', unknown, submitted: done, accepted: { state: 'done', height: 950 + n },
+        eligible: { ...done, amount: ONE }, settled, inWallet: done } });
+    const heldOn = (n: number, stage: 'eligible' | 'settled', reason: string) => {
+      const base = allDone(n, { state: 'done', height: 960 + n, amount: ONE });
+      return { ...base, trail: { ...base.trail, [stage]: { state: stage === 'eligible' ? 'not_eligible' : 'pending', reason },
+        ...(stage === 'eligible' ? { settled: notReached } : {}), inWallet: notReached } };
+    };
+    const cases: Array<[string, Record<string, unknown>]> = [
+      ['paid', allDone(1, { state: 'done', height: 961, amount: ONE })],
+      ['unknown', allDone(2, { state: 'done', height: 962, amount: ONE }, true)],
+      ['held', heldOn(3, 'settled', 'block_not_finalized')],
+      ['held', heldOn(4, 'settled', 'reward_not_finalized')],
+      ['held', heldOn(5, 'eligible', 'provenance_not_reward_eligible')],
+      ['no_amount', allDone(6, { state: 'done', height: 966 })],
+      ['no_height', allDone(7, { state: 'done', amount: ONE })],
+    ];
+    // "paid" as a word, case ignored: "Paid in a block", "Reward paid", "Not paid" all count.
+    // Checked per text node: joined textContent runs words together ("Reward paidPayment …") and hides them.
+    const PAID = /\bpaid\b/i;
+    const saysPaid = (el: HTMLElement) => {
+      const walker = document.createTreeWalker(el, window.NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) if (PAID.test(n.textContent ?? '')) return true;
+      return PAID.test(el.getAttribute('aria-label') ?? '') || Array.from(el.querySelectorAll('[aria-label]')).some((e) => PAID.test(e.getAttribute('aria-label') ?? ''));
+    };
+    for (const [want, reading] of cases) {
+      const plain = normalizeStationRewardTrail(body([reading]));
+      if (plain.status !== 'ok') throw new Error('fixture did not normalize');
+      expect(paidReason(plain.rows[0])).toBe(want);
+      const card = render(<StationRewardTrailCard view={plain} unavailable={false} />);
+      const rowEl = within(screen.getByTestId('station-reward-trail')).getAllByRole('listitem').filter((li) => li.parentElement?.getAttribute('aria-label')?.includes('stages'))[0];
+      expect(saysPaid(rowEl)).toBe(false);
+      card.unmount();
+      const timed = normalizeStationRewardTrail(body([{ ...reading, timeline: tl }], { pendingAvailable: true }));
+      const tlCard = render(<StationRewardTrailCard view={timed} unavailable={false} isOwner />);
+      if (want !== 'paid') expect(saysPaid(screen.getByTestId('reading-timeline'))).toBe(false);
+      tlCard.unmount();
+    }
+  });
+
   it('gives the ineligible-source registration advice to the owner only', () => {
     const tl = { observedAt: 1790000001, votes: { approvals: 2, rejections: 0, quorum: 2, reached: true } };
     const ineligible = { ...waiting, timeline: tl, trail: { ...waiting.trail, eligible: { state: 'not_eligible', reason: 'provenance_not_reward_eligible' } } };

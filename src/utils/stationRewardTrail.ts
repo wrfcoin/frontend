@@ -60,13 +60,16 @@ const CODE_RE = /^[a-z_]{1,64}$/;
 const WRF_RE = /^(0|[1-9]\d{0,30})(\.\d{1,8})?$/;
 const AMOUNT_STAGES = new Set<TrailStageKey>(['eligible', 'settled']);
 
-/** Plain words for each reason code the backend can send. An unlisted code is shown as "unknown reason". */
+/**
+ * Plain words for each reason code the backend can send. An unlisted code is shown as "unknown reason".
+ * A reason only ever describes a reading that is not paid yet, so none of these says "paid".
+ */
 export const REASON_TEXT: Record<string, string> = {
   no_reward_record: 'Waiting for attesters to agree on this reading.',
-  provenance_not_reward_eligible: 'Not paid: this reading is not from a verified real station.',
+  provenance_not_reward_eligible: 'Not eligible for pay: this reading is not from a verified real station.',
   zero_amount: 'Counted, but its pay share was zero.',
   reward_not_finalized: 'Pay is decided but not final yet.',
-  block_not_finalized: 'Paid in a block that is not final yet.',
+  block_not_finalized: 'Payment is in a block that is not final yet.',
   block_not_found_in_scan_window: 'Unknown: the pay block is older than the node keeps searchable.',
   block_scan_incomplete: 'Unknown: the node could not search all of its history.',
   account_missing: 'Unknown: the wallet record could not be read.',

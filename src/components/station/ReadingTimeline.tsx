@@ -117,7 +117,7 @@ export default function ReadingTimeline({ view, limit, isOwner = false }: { view
             <Step title="Block inclusion" state={row?.readingHeight ? 'Done' : 'Waiting'}>
               {row?.readingHeight ? `Included in block #${row.readingHeight}.` : 'Check again for the reveal block.'}
             </Step>
-            <Step title="Reward paid" state={state}>{message}</Step>
+            <Step title="Reward payment" state={state}>{message}</Step>
             {paidHeight ? <Explorer key={paidHeight} height={paidHeight} />
               : <Step title="Explorer" state="Waiting">Block totals need a confirmed payment block.</Step>}
           </Box>
