@@ -52,6 +52,21 @@ describe('PublicMainnetLaunchPage', () => {
     expect(screen.getByTestId('mainnet-status')).toHaveTextContent('001');
   });
 
+  it('defines circulating supply from chain state and lists every excluded balance', () => {
+    renderPage();
+    const circulating = screen.getByTestId('mainnet-circulating-supply');
+    expect(circulating).toHaveTextContent(/Spendable on-chain account balances, computed directly from chain state/i);
+    expect(circulating).toHaveTextContent(/locked node bonds and escrow/i);
+    expect(circulating).toHaveTextContent(/locked stake/i);
+    expect(circulating).toHaveTextContent(/slashed or forfeiture sinks/i);
+    expect(circulating).toHaveTextContent(/governance and advisory proposal deposits/i);
+    expect(circulating).toHaveTextContent(/paymaster deposits/i);
+    expect(circulating).toHaveTextContent(/treasury reserves/i);
+    expect(circulating).toHaveTextContent(/shielded pool balances/i);
+    expect(circulating).toHaveTextContent(/burned WRF/i);
+    expect(circulating).toHaveTextContent(/disclosed project-run producers and attesters are spendable and included/i);
+  });
+
   it('shows every reward path as "To be confirmed" while none is confirmed', () => {
     expect(REWARD_PATHS.length).toBeGreaterThan(0);
     expect(REWARD_PATHS.every(p => p.status === 'tbc')).toBe(true);
