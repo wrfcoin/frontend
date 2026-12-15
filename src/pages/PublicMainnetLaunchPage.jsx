@@ -22,7 +22,7 @@ export const LAUNCH = {
   statusNote: 'Mainnet has not started. This page changes when it does.',
   chainId: '001',
   networkId: 'mainnet',
-  maxSupply: 'Maximum supply: 21,000,000 WRF. Later rewards re-issue only burned coins.',
+  maxSupply: 'Planned maximum in existence: 21,000,000 WRF. Tail rewards would only reissue previously burned WRF.',
 };
 
 /** The ways to earn WRF on mainnet. status: 'tbc' until the path has passed end to end on mainnet. */
@@ -30,25 +30,25 @@ export const REWARD_PATHS = [
   {
     key: 'station-ambient',
     name: 'Weather station (Ambient Weather)',
-    how: 'Connect the station from the website with your own Ambient keys. Each accepted reading is paid after it is checked.',
+    how: 'Connect the station from the website with your own Ambient keys. Which readings are paid, and how much, will be set out in the emission schedule.',
     status: 'tbc',
   },
   {
     key: 'station-phone',
     name: 'Android phone as a station',
-    how: 'The WRFCoin app turns a phone with a barometer into a station after it is activated.',
+    how: 'The WRFCoin app can use a phone with a barometer as a station once it is activated.',
     status: 'tbc',
   },
   {
     key: 'forecast-compute',
     name: 'Forecast compute',
-    how: 'Computers that run forecast jobs and submit the results.',
+    how: 'Computers that run forecast jobs and submit the results. How this path is paid at launch is not settled yet.',
     status: 'tbc',
   },
   {
     key: 'node',
     name: 'Running a node',
-    how: 'A node checks every block for itself. Whether a bonded outside node is paid at launch is not decided yet.',
+    how: 'Anyone can run a node that follows the chain. Whether a bonded outside node is paid at launch is not decided yet.',
     status: 'tbc',
   },
 ];
@@ -57,7 +57,7 @@ const STATUS_LABEL = { live: 'Live', tbc: 'To be confirmed', off: 'Not at launch
 
 /** Launch documents. url null = reserved, not published yet. */
 export const LAUNCH_DOCS = [
-  { key: 'genesis', name: 'Genesis file and hashes', what: 'The exact starting state of the chain. All balances start at zero.', url: null },
+  { key: 'genesis', name: 'Genesis file and hashes', what: 'The exact starting state of the chain. Planned: every balance starts at zero.', url: null },
   { key: 'emission', name: 'Emission schedule', what: 'How many WRF each block creates, how that shrinks over time, how burned coins are re-issued, and how it is split.', url: null },
   { key: 'keys', name: 'Team-run keys and infrastructure', what: 'Every block producer, attester and governance key the project runs, and every service it operates.', url: null },
   { key: 'earned', name: 'How WRF is earned and verified', what: 'One reading and one forecast traced from submission to reward, and how to check it on your own node.', url: null },
@@ -95,7 +95,7 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
         <h2>No sale. Not an investment.</h2>
         <p>
           There is no token sale, presale, offering, premine or fundraising, and nobody is selling WRF on the project&apos;s
-          behalf. New WRF are created only as protocol rewards for weather data and forecast compute. Anyone offering to sell
+          behalf. New WRF are created only by the protocol, as block rewards. Anyone offering to sell
           you WRF in the project&apos;s name is not the project. Nobody from the project will ever ask for your recovery words.
         </p>
       </section>
@@ -112,14 +112,15 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
 
       <WrfCard component="section" aria-label="How WRF is earned" className="fc-section" header={<div className="fc-section-head"><h2>How WRF is earned</h2></div>}>
         <p className="ml-text">
-          Each block creates new WRF as set by the published emission schedule. Most of it pays for useful weather work:
-          station readings that pass checks, and forecast jobs. The rest pays the attesters who check readings and the nodes
-          that make blocks. The exact split will be in the emission schedule. Your own node recomputes every payout and
-          rejects a block whose payouts are wrong.
+          New WRF will be created only as block rewards, under an emission schedule that will be published before launch.
+          The planned reward categories are: weather work (station readings and forecast jobs), the attesters who check
+          readings, the block producers, and bonded nodes. The exact amounts, the split and which work qualifies will be in
+          that schedule. The &ldquo;How WRF is earned and verified&rdquo; document will set out what your own node can and
+          cannot check.
         </p>
         <p className="ml-text" data-testid="mainnet-team-share">
-          At launch the block producers and attesters are all run by the project, so their share of each block is paid to
-          project-run keys. Those keys are listed in the team-run keys document.
+          At launch the block producers and attesters are all run by the project, so their rewards will be paid to
+          project-run keys. The team-run keys document, to be published before launch, will list them.
         </p>
         <ul className="ml-paths" data-testid="mainnet-reward-paths">
           {rewardPaths.map(path => (
@@ -151,13 +152,16 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
 
       <div className="fc-grid-2 ml-grid">
         <WrfCard component="section" aria-label="How to join" className="fc-section" header={<div className="fc-section-head"><h2>How to join</h2></div>}>
-          <p className="ml-text"><strong>Today, on the testnet.</strong> Everything below works now on chain 888, with test coins that have no value:</p>
-          <ol className="ml-list" data-testid="mainnet-join-testnet">
-            <li><Link className="fc-guide" to="/onboarding">Make a wallet</Link>: 12 recovery words, no email, no account.</li>
-            <li><Link className="fc-guide" to="/connect-station">Connect an Ambient Weather station</Link>, or install the Android app from <Link className="fc-guide" to="/downloads">Downloads</Link>.</li>
-            <li>Run a node on Windows, Linux or macOS from <Link className="fc-guide" to="/downloads">Downloads</Link>. It checks every block itself.</li>
-          </ol>
-          <p className="ml-text"><strong>At launch.</strong> The website, the explorer, the Android app and the node will each let you choose Mainnet or Testnet. The mainnet join guide will be linked above before launch.</p>
+          <p className="ml-text" data-testid="mainnet-join-testnet">
+            <strong>Today, on the testnet.</strong> You can try WRFCoin now on the test network (chain 888), with test coins
+            that have no value. <Link className="fc-guide" to="/downloads">Downloads</Link> lists what you can install and how
+            ready each platform is.
+          </p>
+          <p className="ml-text" data-testid="mainnet-join-launch">
+            <strong>At launch.</strong> We plan for the website, the explorer, the Android app and the node to let you choose
+            Mainnet or Testnet. The mainnet join guide will say what has been verified on each platform, and will be linked
+            above before launch.
+          </p>
         </WrfCard>
         <WrfCard component="section" aria-label="Not in this launch" className="fc-section" header={<div className="fc-section-head"><h2>Not in this launch</h2></div>}>
           <ul className="ml-list" data-testid="mainnet-not-in-launch">
@@ -171,7 +175,7 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
         <h2>Testnet</h2>
         <p>
           Chain 888 is the test network and keeps running after launch. Testnet WRF has no value and does not carry over to
-          mainnet: mainnet starts with every balance at zero, and stations register again on mainnet. Numbers you see elsewhere
+          mainnet: mainnet is planned to start with every balance at zero, and stations register again on mainnet. Numbers you see elsewhere
           on this site today are testnet numbers.
         </p>
       </section>

@@ -5,6 +5,8 @@
  * shows as live only when its record says so, a launch document is a link only once it has a URL, the
  * testnet is labelled, and no price or investment language appears.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { jest } from '@jest/globals';
 import '@testing-library/jest-dom/jest-globals';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -41,10 +43,10 @@ describe('PublicMainnetLaunchPage', () => {
     expect(screen.getByTestId('mainnet-status')).toHaveTextContent(`${LAUNCH.status}.`);
   });
 
-  it('states the owner-approved supply line: a fixed 21,000,000 maximum, re-issuing only burned coins', () => {
+  it('states the supply as planned policy: a 21,000,000 maximum in existence, the tail reissuing only burned WRF', () => {
     renderPage();
     expect(screen.getByTestId('mainnet-max-supply')).toHaveTextContent(
-      'Maximum supply: 21,000,000 WRF. Later rewards re-issue only burned coins.',
+      'Planned maximum in existence: 21,000,000 WRF. Tail rewards would only reissue previously burned WRF.',
     );
     expect(screen.getByTestId('mainnet-status')).toHaveTextContent('18:00 UTC');
     expect(screen.getByTestId('mainnet-status')).toHaveTextContent('001');
@@ -97,6 +99,32 @@ describe('PublicMainnetLaunchPage', () => {
     const testnet = screen.getByTestId('mainnet-testnet-label');
     expect(testnet).toHaveTextContent(/Chain 888 is the test network/);
     expect(testnet).toHaveTextContent(/does not carry over to mainnet/);
+    expect(testnet).toHaveTextContent(/planned to start with every balance at zero/);
+  });
+
+  it('makes no unverified promise about payouts, verification or what a node recomputes', () => {
+    const { container } = renderPage();
+    const text = container.textContent;
+    expect(text).not.toMatch(/each accepted reading is paid/i);
+    expect(text).not.toMatch(/recomputes every payout/i);
+    expect(text).not.toMatch(/listed in the team-run keys document/i);
+    expect(text).not.toMatch(/everything below works/i);
+    expect(screen.getByTestId('mainnet-team-share')).toHaveTextContent(/to be published before launch/);
+    expect(screen.getByTestId('mainnet-join-launch')).toHaveTextContent(/We plan for the website/);
+  });
+
+  it('links no route that the public build admits only conditionally (onboarding, wallet, station join)', () => {
+    const { container } = renderPage();
+    const hrefs = [...container.querySelectorAll('a')].map(a => a.getAttribute('href'));
+    for (const gated of ['/onboarding', '/wallet', '/connect-station', '/earn']) {
+      expect(hrefs).not.toContain(gated);
+    }
+    expect(hrefs).toContain('/downloads');
+  });
+
+  it('keeps inline links underlined at rest (colour alone is under 3:1 against body text)', () => {
+    const css = readFileSync(join(process.cwd(), 'src/pages/PublicMainnetLaunchPage.css'), 'utf8');
+    expect(css).toMatch(/\.ml-page a, \.ml-page a\.fc-guide \{[^}]*text-decoration: underline;/);
   });
 
   it('uses no price, market or investment-return language', () => {

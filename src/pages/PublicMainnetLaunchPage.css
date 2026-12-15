@@ -25,6 +25,8 @@
 .ml-list { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; font-size: 0.875rem; color: var(--fc-text-secondary); }
 .ml-grid { grid-template-columns: 1.4fr 1fr; }
 .ml-contact { margin-top: 8px; }
+/* Inline links keep an underline at rest: colour alone is under 3:1 against the surrounding text (WCAG G183). */
+.ml-page a, .ml-page a.fc-guide { text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 900px) {
   .ml-paths, .ml-grid { grid-template-columns: 1fr; }
