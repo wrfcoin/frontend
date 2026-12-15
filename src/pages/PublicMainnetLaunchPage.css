@@ -1,0 +1,36 @@
+/* Mainnet launch status (/mainnet). Builds on PublicForecastersPage.css; colours are the --fc-* design tokens
+   injected by useForecasterThemeVars, so both themes follow the body theme. */
+.ml-page { max-width: 1120px; }
+.ml-kicker { margin: 0 0 6px; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fc-primary-light); }
+.ml-nosale, .ml-testnet { margin: 0 0 16px; padding: 16px 20px; border-radius: var(--fc-r-md); border: 1px solid var(--fc-border); background: var(--fc-bg-secondary); }
+.ml-nosale { border-left: 4px solid var(--fc-warning-light); }
+.ml-testnet { border-left: 4px solid var(--fc-info-light); }
+.ml-nosale h2, .ml-testnet h2 { margin: 0 0 6px; font-size: 1rem; font-weight: 600; }
+.ml-nosale p, .ml-testnet p { margin: 0; font-size: 0.875rem; color: var(--fc-text-secondary); max-width: 80ch; }
+.ml-kv { grid-template-columns: 110px 1fr; }
+.ml-mono { font-family: var(--fc-mono); font-size: 0.875em; }
+.ml-text { margin: 0 0 10px; font-size: 0.875rem; color: var(--fc-text-secondary); }
+.ml-muted { margin: 0; font-size: 0.8125rem; color: var(--fc-text-muted); }
+.ml-paths, .ml-docs { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.ml-paths { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ml-path, .ml-docs li { padding: 12px 14px; border: 1px solid var(--fc-border); border-radius: var(--fc-r-md); min-width: 0; }
+.ml-path p, .ml-docs p { margin: 6px 0 0; font-size: 0.8125rem; color: var(--fc-text-secondary); }
+.ml-path-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 0.875rem; }
+.ml-pill { flex: none; display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--fc-border); white-space: nowrap; }
+.ml-pill--live { color: var(--fc-success-light); }
+.ml-pill--tbc { color: var(--fc-warning-light); }
+.ml-pill--off { color: var(--fc-text-muted); }
+.ml-doc-name { font-size: 0.875rem; font-weight: 600; }
+.ml-soon { display: inline-block; white-space: nowrap; margin-left: 8px; font-size: 0.75rem; font-weight: 600; color: var(--fc-text-muted); }
+.ml-list { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; font-size: 0.875rem; color: var(--fc-text-secondary); }
+.ml-grid { grid-template-columns: 1.4fr 1fr; }
+.ml-contact { margin-top: 8px; }
+
+@media (max-width: 900px) {
+  .ml-paths, .ml-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .ml-page { padding: 20px 16px 40px; }
+  .ml-kv { grid-template-columns: 1fr; gap: 2px 0; }
+  .ml-kv dd { margin-bottom: 10px; }
+}

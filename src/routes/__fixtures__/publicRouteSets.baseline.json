@@ -126,6 +126,7 @@
     "/api-terms",
     "/security",
     "/downloads",
+    "/mainnet",
     "/standards",
     "/standards/*",
     "/incentives",
@@ -140,6 +141,7 @@
     "/api-terms",
     "/security",
     "/downloads",
+    "/mainnet",
     "*"
   ],
   "fullStudio=false,publicReadonly=true": [
@@ -158,6 +160,7 @@
     "/api-terms",
     "/security",
     "/downloads",
+    "/mainnet",
     "*"
   ],
   "fullStudio=true,publicReadonly=false": [
@@ -203,6 +206,7 @@
     "/api-terms",
     "/security",
     "/downloads",
+    "/mainnet",
     "/standards",
     "/standards/*",
     "/incentives",
@@ -255,6 +259,7 @@
     "/api-terms",
     "/security",
     "/downloads",
+    "/mainnet",
     "/standards",
     "/standards/*",
     "/incentives",

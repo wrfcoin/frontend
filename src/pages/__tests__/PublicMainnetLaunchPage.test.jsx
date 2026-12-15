@@ -1,0 +1,111 @@
+/** @jest-environment jsdom */
+/**
+ * Mainnet launch status page (/mainnet; 2026-12-15 mainnet sprint). The page is static copy. These tests pin
+ * the rules the copy must keep: it says there is no sale, it reads nothing over the network, a reward path
+ * shows as live only when its record says so, a launch document is a link only once it has a URL, the
+ * testnet is labelled, and no price or investment language appears.
+ */
+import { jest } from '@jest/globals';
+import '@testing-library/jest-dom/jest-globals';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+
+afterEach(cleanup);
+
+const {
+  default: PublicMainnetLaunchPage, MainnetLaunchView, LAUNCH, REWARD_PATHS, LAUNCH_DOCS,
+} = await import('../PublicMainnetLaunchPage');
+
+const renderPage = () => render(<MemoryRouter><PublicMainnetLaunchPage /></MemoryRouter>);
+const renderView = props => render(<MemoryRouter><MainnetLaunchView {...props} /></MemoryRouter>);
+
+describe('PublicMainnetLaunchPage', () => {
+  it('reads nothing over the network', () => {
+    globalThis.fetch = jest.fn();
+    renderPage();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it('states the target date and that there is no sale, offering or fundraising', () => {
+    renderPage();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('WRFCoin mainnet');
+    expect(screen.getByText(/Mainnet target January 1, 2027/)).toBeInTheDocument();
+    expect(screen.getByText(
+      'WRFCoin is targeting January 1, 2027 for the launch of its native mainnet. There is no token sale, offering, or fundraising.',
+      { exact: false },
+    )).toBeInTheDocument();
+    const noSale = screen.getByTestId('mainnet-no-sale');
+    expect(noSale).toHaveTextContent('No sale. Not an investment.');
+    expect(noSale).toHaveTextContent(/no token sale, presale, offering, premine or fundraising/);
+    expect(noSale).toHaveTextContent(/will ever ask for your recovery words/);
+    expect(screen.getByTestId('mainnet-status')).toHaveTextContent(`${LAUNCH.status}.`);
+  });
+
+  it('shows every reward path as "To be confirmed" while none is confirmed', () => {
+    expect(REWARD_PATHS.length).toBeGreaterThan(0);
+    expect(REWARD_PATHS.every(p => p.status === 'tbc')).toBe(true);
+    renderPage();
+    for (const p of REWARD_PATHS) {
+      const item = screen.getByTestId(`mainnet-path-${p.key}`);
+      expect(item).toHaveTextContent(p.name);
+      expect(item).toHaveTextContent('To be confirmed');
+      expect(item).not.toHaveTextContent('Live');
+    }
+  });
+
+  it('shows "Live" only for a path whose record says live', () => {
+    const paths = REWARD_PATHS.map((p, i) => (i === 0 ? { ...p, status: 'live' } : p));
+    renderView({ rewardPaths: paths });
+    expect(screen.getByTestId(`mainnet-path-${paths[0].key}`)).toHaveTextContent('Live');
+    expect(screen.getByTestId(`mainnet-path-${paths[1].key}`)).toHaveTextContent('To be confirmed');
+  });
+
+  it('discloses that producer and attester shares go to project-run keys at launch', () => {
+    renderPage();
+    expect(screen.getByTestId('mainnet-team-share')).toHaveTextContent(/producers and attesters are all run by the project/);
+  });
+
+  it('reserves each launch document without a link until it has a URL', () => {
+    expect(LAUNCH_DOCS.every(d => d.url === null)).toBe(true);
+    renderPage();
+    const docs = screen.getByTestId('mainnet-docs');
+    expect(within(docs).queryAllByRole('link')).toHaveLength(0);
+    for (const d of LAUNCH_DOCS) {
+      expect(screen.getByTestId(`mainnet-doc-${d.key}`)).toHaveTextContent('Coming before launch');
+    }
+  });
+
+  it('links a launch document once it has a URL', () => {
+    const docs = LAUNCH_DOCS.map((d, i) => (i === 0 ? { ...d, url: 'https://github.com/wrfcoin/core4' } : d));
+    renderView({ docs });
+    const link = within(screen.getByTestId(`mainnet-doc-${docs[0].key}`)).getByRole('link');
+    expect(link).toHaveAttribute('href', 'https://github.com/wrfcoin/core4');
+    expect(screen.getByTestId(`mainnet-doc-${docs[0].key}`)).not.toHaveTextContent('Coming before launch');
+  });
+
+  it('labels the testnet and says testnet balances do not carry over', () => {
+    renderPage();
+    const testnet = screen.getByTestId('mainnet-testnet-label');
+    expect(testnet).toHaveTextContent(/Chain 888 is the test network/);
+    expect(testnet).toHaveTextContent(/does not carry over to mainnet/);
+  });
+
+  it('uses no price, market or investment-return language', () => {
+    const { container } = renderPage();
+    const text = container.textContent;
+    // "Not an investment." is the one allowed use of the word.
+    const withoutDisclaimer = text.replace('Not an investment.', '');
+    for (const banned of [/\bprice/i, /\bprofit/i, /\breturns?\b/i, /\binvest/i, /get in early/i, /\bairdrop/i, /\bbuy\b/i, /market cap/i, /\bmoon\b/i, /\byield\b/i]) {
+      expect(withoutDisclaimer).not.toMatch(banned);
+    }
+  });
+
+  it('links only to public routes and project-owned sites', () => {
+    const { container } = renderPage();
+    const hrefs = [...container.querySelectorAll('a')].map(a => a.getAttribute('href'));
+    expect(hrefs.length).toBeGreaterThan(0);
+    for (const href of hrefs) {
+      expect(href.startsWith('/') || href.startsWith('https://github.com/wrfcoin')).toBe(true);
+    }
+  });
+});

@@ -11,7 +11,7 @@ import { collectRoutePaths, filterPublicRouteNodes } from '../publicRouteFilter'
 
 const STATION = '/weather/station/:stationId';
 const PRIOR_READONLY = ['/explore', '/explorer', '/map', '/search'];
-const CORE = ['/', '/terms', '/privacy', '/api-terms', '/security', '/downloads', '*'];
+const CORE = ['/', '/terms', '/privacy', '/api-terms', '/security', '/downloads', '/mainnet', '*'];
 
 function mounted(publicReadonly) {
   const tree = appRouteElements({ validatorOpsEnabled: true, networkInsightsEnabled: true, isFeatureEnabled: () => true });

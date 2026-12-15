@@ -36,6 +36,7 @@ export const ROUTES = [
   { name: 'status', route: '/status' },
   { name: 'forecast-check', route: '/forecast-check' },
   { name: 'forecast-skill', route: '/forecast-skill' },
+  { name: 'mainnet', route: '/mainnet' },
   { name: 'coverage', route: '/coverage' },
   { name: 'daily-high', route: '/forecast/daily-high', note: 'run with VITE_ENABLE_BUCKET_FORECASTS=true: signed out, tomorrow tab' },
   { name: 'challenges', route: '/challenges' },

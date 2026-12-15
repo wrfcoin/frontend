@@ -142,6 +142,7 @@ describe('PublicTestnetLandingPage', () => {
       '/coverage',
       '/wallet',
       '/connect-station',
+      '/mainnet',
       '/downloads',
       '/terms',
       '/privacy',
@@ -162,7 +163,7 @@ describe('PublicTestnetLandingPage', () => {
     const hrefs = screen
       .getAllByRole('link')
       .map(link => link.getAttribute('href'));
-    expect(hrefs).toEqual(['/downloads', '/terms', '/privacy', '/api-terms', '/security']);
+    expect(hrefs).toEqual(['/mainnet', '/downloads', '/terms', '/privacy', '/api-terms', '/security']);
     // No /onboarding route on this build, so no faucet link either, and no forecast call to action.
     expect(screen.queryByTestId('landing-faucet')).toBeNull();
     expect(screen.queryByTestId('landing-forecast-cta')).toBeNull();
