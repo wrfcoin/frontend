@@ -1,3 +1,4 @@
+import { IS_MAINNET, NETWORK_NAME } from '../config/network';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
@@ -24,7 +25,7 @@ type View = { kind: 'loading' } | { kind: 'bad' } | PublicTransactionLookup;
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 const STATUS_TEXT: Record<PublicTransaction['status'], { title: string; note: string }> = {
-  included: { title: 'Confirmed', note: 'This transaction is in a block on the testnet.' },
+  included: { title: 'Confirmed', note: `This transaction is in a block on ${NETWORK_NAME}.` },
   pending: { title: 'Waiting', note: 'The node has this transaction and it is waiting for the next block (about 77 seconds).' },
   unknown: {
     title: 'Not found',
@@ -166,7 +167,7 @@ function ExploreTxView({ param }: { param: string }) {
             <Message title="Busy">Too many lookups right now. Please try again in a minute.</Message>
           )}
           {view.kind === 'unavailable' && (
-            <Message title="Unavailable">The testnet node did not answer. Please try again in a minute.</Message>
+            <Message title="Unavailable">The {NETWORK_NAME} node did not answer. Please try again in a minute.</Message>
           )}
         </Box>
         {hash && view.kind !== 'loading' && mayChange(view) && (
@@ -183,8 +184,8 @@ function ExploreTxView({ param }: { param: string }) {
 
       <Typography sx={{ mt: 2, fontSize: '0.8125rem', color: palette.text.muted }}>
         This page shows what the chain makes public about a hash: whether it is in a block, which block,
-        and what kind of transaction it is. Recent blocks are on the{' '}
-        <RouterLink to="/explore">explorer</RouterLink>. Test coins have no value.
+        and what kind of transaction it is. Recent blocks are on the {NETWORK_NAME}{' '}
+        <RouterLink to="/explore">explorer</RouterLink>.{!IS_MAINNET && ' Test coins have no value.'}
       </Typography>
     </Box>
   );

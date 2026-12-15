@@ -1,3 +1,4 @@
+import { IS_MAINNET, NETWORK_NAME } from '../../config/network';
 import React, { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -179,7 +180,7 @@ export default function AddressLookup({ initialAddress }: { initialAddress?: str
               />
             </Box>
             <Typography sx={{ mt: 1.5, fontSize: '0.8125rem', color: palette.text.muted }}>
-              As of block {view.value.height.toLocaleString()}. Test coins have no value.
+              {NETWORK_NAME} · As of block {view.value.height.toLocaleString()}.{!IS_MAINNET && ' Test coins have no value.'}
             </Typography>
             <NotifyMe address={view.value.address} />
           </Box>
@@ -192,7 +193,7 @@ export default function AddressLookup({ initialAddress }: { initialAddress?: str
           <Message title="Busy">Too many lookups right now. Please try again in a minute.</Message>
         )}
         {view.kind === 'unavailable' && (
-          <Message title="Unavailable">The testnet node did not answer. Nothing is shown rather than a guessed number.</Message>
+          <Message title="Unavailable">The {NETWORK_NAME} node did not answer. Please try again in a minute.</Message>
         )}
       </Box>
     </WrfCard>

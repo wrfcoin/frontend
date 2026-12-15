@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WrfAlert, WrfCard, WrfEmptyState } from '../components/DesignSystem';
+import { NETWORK_NAME, WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../config/network';
 import { NETWORK_STATUS_PATH, publicGet } from '../services/publicReadonlyApi';
 import { When, useForecasterThemeVars } from './publicForecastersShared';
 import './PublicForecastersPage.css';
 import './PublicNetworkStatusPage.css';
 
 /**
- * Network status (/status; owner decision 2026-11-01): the public view of "is the testnet working?", in the
+ * Network status (/status; owner decision 2026-11-01): the public view of "is the network working?", in the
  * site's own style. Grafana and Prometheus stay a private operator cockpit; this page shows only the few
  * safe numbers GET /api/public/network-status gives: block pace against the ~77 s cadence, producers online
  * by their public label, the node's peer count, the newest paid node-pay epoch and scheduled upgrades.
@@ -245,7 +246,7 @@ export default function PublicNetworkStatusPage() {
         <div>
           <h1>Network status</h1>
           <p className="fc-lede">
-            Is the WRFCoin testnet making blocks right now? A few numbers read from the chain itself, refreshed every minute.
+            Is {NETWORK_NAME} making blocks right now? These readings refresh every minute.
           </p>
         </div>
         <div className="fc-head-side"><Link className="fc-guide" to="/nodes">Who runs it</Link></div>
@@ -269,6 +270,19 @@ export default function PublicNetworkStatusPage() {
   }
 
   const d = good.data;
+  // A node that disagrees with this build cannot speak for the selected network.
+  const identity = d.network;
+  if (identity?.status === 'ok' && (
+    identity.networkId !== WRFCOIN_NETWORK_ID ||
+    !identity.chainId ||
+    (WRFCOIN_CHAIN_ID && identity.chainId !== WRFCOIN_CHAIN_ID)
+  )) {
+    return shell(
+      <WrfAlert severity="warning" role="alert" actionLabel="Retry" onAction={() => load()}>
+        The network identity could not be verified. Check that you opened the right network and try again.
+      </WrfAlert>,
+    );
+  }
   const b = d.blocks?.status === 'ok' ? d.blocks : null;
   const stale = failure !== null;
   // Stale: the age is frozen at the last reading's arrival and no claim is made about the chain now.

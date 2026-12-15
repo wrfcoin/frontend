@@ -1,3 +1,4 @@
+import { IS_MAINNET, NETWORK_NAME } from '../config/network';
 import React, { useEffect, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
@@ -155,12 +156,12 @@ export default function ExploreBlockPage() {
             <Message title="Not found">This node has no block at this height. It may not be made yet: a new block comes about every 77 seconds.</Message>
           )}
           {view.kind === 'busy' && <Message title="Busy">Too many lookups right now. Please try again in a minute.</Message>}
-          {view.kind === 'unavailable' && <Message title="Unavailable">The testnet node did not answer. Please try again in a minute.</Message>}
+          {view.kind === 'unavailable' && <Message title="Unavailable">The {NETWORK_NAME} node did not answer. Please try again in a minute.</Message>}
         </Box>
       </WrfCard>
 
       <Typography sx={{ mt: 2, fontSize: '0.8125rem', color: palette.text.muted }}>
-        Recent blocks are on the <RouterLink to="/explore">explorer</RouterLink>. Test coins have no value.
+        Recent blocks are on the {NETWORK_NAME} <RouterLink to="/explore">explorer</RouterLink>.{!IS_MAINNET && ' Test coins have no value.'}
       </Typography>
     </Box>
   );
