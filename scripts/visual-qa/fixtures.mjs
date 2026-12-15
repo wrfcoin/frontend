@@ -209,7 +209,7 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
       status: 'ok', rosterSource: 'core4 genesis_producer_pins.rs (testnet genesis roster)',
       window: { fromHeight: 44767, toHeight: 44830, read: 64, unreadable: 0, unsigned: 0 },
       members: [
-        { producerId: 'n5-node-a', publicKey: '1e5180e7add06bbe07cf2698ec9d4882ae1cfb54b13de67bae92a4e625ceec1a', payoutAddress: '0x680d51f7543ca70029866956376306d47ce60ed0', blocksInWindow: 64, lastBlock: { height: 44830, time: iso(60_000) }, earnedTotal: '4812500000000' },
+        { producerId: 'n5-node-a', publicKey: '1e5180e7add06bbe07cf2698ec9d4882ae1cfb54b13de67bae92a4e625ceec1a', payoutAddress: '0x19147ee4e2057669db0d9ff98559266ebbff8cf9', blocksInWindow: 64, lastBlock: { height: 44830, time: iso(60_000) }, earnedTotal: '4812500000000' },
         { producerId: 'producer-standby', publicKey: 'cd77a1f439ec6896727f585e81228795c8008c8f8db7763bb9c42afa8d119aaa', payoutAddress: '0x39ee2e595a55c71256282fe5c42a398594985b1a', blocksInWindow: 0, lastBlock: null, earnedTotal: '0' },
         { producerId: 'mango-mini', publicKey: '1f7a4ec7699e361390cb89297a2b4441e676b17c95b122063eda25b1f64e0f1e', payoutAddress: '0xc536d2026661522cb8631b3c723d4af43784a990', blocksInWindow: 0, lastBlock: null, earnedTotal: '0' },
       ],

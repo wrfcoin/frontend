@@ -19,7 +19,7 @@ const snapshot = (over = {}) => ({
     status: 'ok', rosterSource: 'core4 genesis_producer_pins.rs (testnet genesis roster)',
     window: { fromHeight: 11937, toHeight: 12000, read: 64, unreadable: 0, unsigned: 0 },
     members: [
-      { producerId: 'n5-node-a', publicKey: N5, payoutAddress: '0x680d51f7543ca70029866956376306d47ce60ed0', blocksInWindow: 64, lastBlock: { height: 12000, time: '2026-10-31T12:00:00.000Z' }, earnedTotal: '123400000000' },
+      { producerId: 'n5-node-a', publicKey: N5, payoutAddress: '0x19147ee4e2057669db0d9ff98559266ebbff8cf9', blocksInWindow: 64, lastBlock: { height: 12000, time: '2026-10-31T12:00:00.000Z' }, earnedTotal: '123400000000' },
       { producerId: 'mango-mini', publicKey: 'cd'.repeat(32), payoutAddress: '0xc536d2026661522cb8631b3c723d4af43784a990', blocksInWindow: 0, lastBlock: null, earnedTotal: null },
     ],
     unrostered: [{ publicKey: 'ab'.repeat(32), blocksInWindow: 2, lastBlock: { height: 11990, time: null } }],
