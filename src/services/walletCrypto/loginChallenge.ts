@@ -72,6 +72,11 @@ function configured(value: unknown): string {
   return value === undefined || value === null ? '' : String(value).trim();
 }
 
+/** The challenge's purpose line for a network: the backend names the network it serves. */
+export function loginPurposeFor(network: string): string {
+  return network === 'mainnet' ? 'Sign in to WRFCoin Mainnet.' : 'Sign in to WRFCoin Testnet.';
+}
+
 /**
  * What the client expects a login challenge to be bound to, from explicit
  * config or the build: origin from VITE_WALLET_AUTH_ORIGIN, chain ID from
@@ -93,7 +98,8 @@ export function resolveEd25519LoginExpectations(
   const network = configured(config.networkId) || configured(env.VITE_WRFCOIN_NETWORK_ID);
 
   if (!origin) refuse('wallet auth origin is not configured (VITE_WALLET_AUTH_ORIGIN)');
-  if (!/^[1-9]\d*$/.test(chainId)) refuse('wallet auth chain ID is not configured');
+  // An opaque string, as core4 uses it: mainnet is "001" (a leading zero is part of the id, never a number).
+  if (!/^[A-Za-z0-9._-]{1,64}$/.test(chainId)) refuse('wallet auth chain ID is not configured');
   if (!/^[A-Za-z0-9._-]{1,64}$/.test(network)) refuse('wallet auth network is not configured');
 
   return {
@@ -152,7 +158,7 @@ export function assertEd25519LoginChallenge(
     refuse('challenge names a different relying party');
   }
   if (addressLine !== address) refuse('challenge is for a different address');
-  if (blank1 !== '' || blank2 !== '' || purpose !== 'Sign in to WRFCoin Testnet.') {
+  if (blank1 !== '' || blank2 !== '' || purpose !== loginPurposeFor(expected.network)) {
     refuse('challenge does not have the expected shape');
   }
   if (uri !== `URI: ${origin}`) refuse('challenge names a different origin');
@@ -219,7 +225,7 @@ export function assertSessionKeyLoginChallenge(
     refuse('challenge names a different relying party');
   }
   if (addressLine !== address) refuse('challenge is for a different address');
-  if (blank1 !== '' || blank2 !== '' || purpose !== 'Sign in to WRFCoin Testnet.') {
+  if (blank1 !== '' || blank2 !== '' || purpose !== loginPurposeFor(expected.network)) {
     refuse('challenge does not have the expected shape');
   }
   if (uri !== `URI: ${origin}`) refuse('challenge names a different origin');

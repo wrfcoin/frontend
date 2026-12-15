@@ -22,10 +22,10 @@ import { withOwnerKey } from '../../services/walletCrypto/deviceSession';
 import { loadStoredPasskey } from '../../services/walletCrypto/passkeySend';
 import { passkeyRecordAddress } from '../../services/walletCrypto/passkey';
 import { readVault } from '../../services/walletVault';
-import { WRFCOIN_CHAIN_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../../config/network';
 
 /** The chain's network name this site is built for (the ownership message names it). */
-export const STATION_NETWORK_ID = 'testnet';
+export const STATION_NETWORK_ID = WRFCOIN_NETWORK_ID;
 
 /**
  * A wallet that is still in memory and can sign for a station: the brand-new wallet made on the connect

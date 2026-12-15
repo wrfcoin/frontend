@@ -7,7 +7,7 @@ import { WrfAlert } from '../components/DesignSystem/WrfAlert';
 import { WrfBadge } from '../components/DesignSystem/WrfBadge';
 import { palette } from '../components/DesignSystem/tokens';
 import { formatBaseUnitsToWrf } from '../services/apiClient/number';
-import { WRFCOIN_CHAIN_ID } from '../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../config/network';
 import { bytesToHex, passkeyRecordAddress, type PasskeyCredentialRecord } from '../services/walletCrypto/passkey';
 import { loadStoredPasskey } from '../services/walletCrypto/passkeySend';
 import {
@@ -50,7 +50,7 @@ function describeError(error: unknown): string {
  */
 export default function PasskeyBondPayoutPage({
   chainId = WRFCOIN_CHAIN_ID,
-  networkId = 'testnet',
+  networkId = WRFCOIN_NETWORK_ID,
   credentials,
   initialRecord,
 }: { chainId?: string | null; networkId?: string; credentials?: Credentials; initialRecord?: PasskeyCredentialRecord | null } = {}) {

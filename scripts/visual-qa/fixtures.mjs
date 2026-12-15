@@ -17,6 +17,10 @@ export function readFixture(name) {
 }
 
 /** Everything the stubs serve, built once per run. */
+// The build's chain and network (run.mjs passes them to Vite): a mainnet capture needs a mainnet challenge.
+const LOGIN_CHAIN = process.env.VITE_WRFCOIN_CHAIN_ID || '777';
+const LOGIN_NETWORK = process.env.VITE_WRFCOIN_NETWORK_ID || 'testnet';
+
 export function buildFixtures({ origin, host, now = Date.now() }) {
   const iso = msAgo => new Date(now - msAgo).toISOString();
   const PEER = '0x680d3a9b2f41c7e8d05a6b3c9e1f2a4d7b8c40ed';
@@ -26,8 +30,8 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
   const challengeFor = (address, nonce) => {
     const issued = new Date();
     const expiry = new Date(issued.getTime() + 5 * 60_000);
-    return ['wrfcoin_wallet_login_ed25519_v1', `${host} wants you to sign in with your WRFCoin ed25519 account:`, address.toLowerCase(), '', 'Sign in to WRFCoin Testnet.', '',
-      `URI: ${origin}`, 'Version: 1', 'Scheme: ed25519', 'Chain ID: 777', 'Network: testnet', `Nonce: ${nonce}`, `Issued At: ${issued.toISOString()}`, `Expiration Time: ${expiry.toISOString()}`].join('\n');
+    return ['wrfcoin_wallet_login_ed25519_v1', `${host} wants you to sign in with your WRFCoin ed25519 account:`, address.toLowerCase(), '', LOGIN_NETWORK === 'mainnet' ? 'Sign in to WRFCoin Mainnet.' : 'Sign in to WRFCoin Testnet.', '',
+      `URI: ${origin}`, 'Version: 1', 'Scheme: ed25519', `Chain ID: ${LOGIN_CHAIN}`, `Network: ${LOGIN_NETWORK}`, `Nonce: ${nonce}`, `Issued At: ${issued.toISOString()}`, `Expiration Time: ${expiry.toISOString()}`].join('\n');
   };
 
   const BLOCKS = Array.from({ length: 25 }, (_, i) => ({ height: 44812 - i, hash: `0x${hex(64)}`, previousHash: `0x${hex(64)}`, timestamp: iso(60_000 + i * 77_000), transactions: [3, 0, 1, 7, 2, 0, 4, 1, 0, 12][i % 10] }));

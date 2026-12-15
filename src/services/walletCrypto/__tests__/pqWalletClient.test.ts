@@ -23,6 +23,7 @@ TEST_ACCOUNT.destroy();
 jest.unstable_mockModule('../../../config/network', () => ({
   WRFCOIN_CHAIN_ID: '888',
   WRFCOIN_NETWORK_ID: 'testnet',
+  assertSigningNetwork: () => {},
 }));
 jest.unstable_mockModule('../../../config/features', () => ({
   FEATURES: { walletSend: true },

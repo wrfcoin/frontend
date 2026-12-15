@@ -13,7 +13,7 @@
  */
 import { sha3_256 } from '@noble/hashes/sha3.js';
 import { ApiClient } from '../apiClient/client';
-import { WRFCOIN_CHAIN_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../../config/network';
 import { FEATURES } from '../../config/features';
 import { addressBytes } from './chainProtections';
 import { withOwnerKey } from './deviceSession';
@@ -30,7 +30,7 @@ import {
 
 const encoder = new TextEncoder();
 export const ADVISORY_ACTION_DOMAIN_TAG = 'wrfcoin.advisory_governance_action.v1';
-export const ADVISORY_NETWORK_ID = 'testnet';
+export const ADVISORY_NETWORK_ID = WRFCOIN_NETWORK_ID;
 export const MAX_TITLE_BYTES = 160;
 export const MAX_SUMMARY_BYTES = 1024;
 const PROPOSAL_ID_RE = /^adv-[0-9a-f]{16}$/;

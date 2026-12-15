@@ -1,5 +1,7 @@
 import React, { Suspense, lazy, useState, useEffect, useRef } from 'react';
 import { TestnetChip } from '../common/TestnetNotice';
+import NetworkSwitch from '../common/NetworkSwitch';
+import { IS_MAINNET } from '../../config/network';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import './StartMenu.css';
 import { getWebSocketClient } from '../../services/websocketService';
@@ -952,7 +954,8 @@ const StartMenu = ({ darkMode, toggleDarkMode, isFeatureEnabled = () => false })
               <SearchBar placeholder="Search Wrfcoin Core..." width="250px" />
             </div>
           )}
-          <TestnetChip />
+          <NetworkSwitch />
+          {!IS_MAINNET && <TestnetChip />}
           {multiWallet && (
             <Suspense fallback={null}><HeaderWalletChip /></Suspense>
           )}

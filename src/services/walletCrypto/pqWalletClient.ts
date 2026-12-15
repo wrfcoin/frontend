@@ -5,7 +5,7 @@
  * - `GET  /api/wallet/:address/tagged-key` -> `core4` `GET  /accounts/{address}/tagged-key`
  * - `POST /api/wallet/tagged-key/upgrade`  -> `core4` `POST /accounts/tagged-key/upgrade`
  */
-import { WRFCOIN_CHAIN_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../../config/network';
 import { ApiClient } from '../apiClient/client';
 import { readVault, unlockVault } from '../walletVault';
 import {
@@ -129,7 +129,7 @@ export async function submitTaggedKeyUpgrade(
     payload = buildClassicalToHybridUpgradePayload(
       {
         chainId: WRFCOIN_CHAIN_ID,
-        networkId: 'testnet',
+        networkId: WRFCOIN_NETWORK_ID,
         account: owner,
         nonce: BigInt(status.next_nonce),
       },

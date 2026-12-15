@@ -12,7 +12,7 @@
  * Every relay goes to the same-origin backend, like vaultTransfer.ts.
  */
 import { ApiClient } from '../apiClient/client';
-import { WRFCOIN_CHAIN_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, assertSigningNetwork } from '../../config/network';
 import { readVault, unlockVault } from '../walletVault';
 import { deriveAccount, bytesToHex } from './firstPartyKeys';
 import { assertReviewedQuoteStillHolds, nativeAddress, validatePreview, type TransferPreview } from './vaultTransfer';
@@ -167,7 +167,7 @@ export async function submitDeviceTransfer(
   const refusal = recipientRefusal(p.to);
   if (refusal) throw new DeviceSendRefusedError(refusal);
   validatePreview(p);
-  if (!WRFCOIN_CHAIN_ID || p.chainId !== WRFCOIN_CHAIN_ID) throw new Error('Wrong signing network');
+  assertSigningNetwork(p.chainId, p.networkId);
   const device = await loadDeviceKey(p.from);
   if (!device) throw new Error('This device has no key');
   // The nonce, the network fee and the balance must still be what was reviewed (fresh review otherwise).

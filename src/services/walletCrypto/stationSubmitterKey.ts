@@ -1,4 +1,4 @@
-import { WRFCOIN_CHAIN_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../../config/network';
 import { readVault, unlockVault } from '../walletVault';
 import { ApiClient } from '../apiClient/client';
 import { toStationAlias, isStationAlias } from '../../utils/stationAlias';
@@ -69,7 +69,7 @@ export function submitterKeyFields(r: SubmitterKeyRequest): SubmitterKeyFields {
   if (r.relayPubkey !== null && !isCanonicalSubmitterPubkey(r.relayPubkey)) throw new Error('Invalid relay key');
   return {
     chainId: WRFCOIN_CHAIN_ID,
-    networkId: 'testnet',
+    networkId: WRFCOIN_NETWORK_ID,
     stationId: r.stationId,
     ownerAddress: r.ownerAddress.toLowerCase(),
     actionNonce: BigInt(r.ownerNonce),
