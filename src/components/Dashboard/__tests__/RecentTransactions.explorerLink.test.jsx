@@ -6,7 +6,7 @@ import '@testing-library/jest-dom/jest-globals';
 // The hash link must come from the shared helper (config/network.ts), never from the raw build value:
 // VITE_EXPLORER_URL=self is not a URL prefix, and a raw read built "self/tx/<hash>".
 const explorerTxUrl = jest.fn();
-jest.unstable_mockModule('../../../config/network', () => ({ networkIdFrom: (r) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, explorerTxUrl }));
+jest.unstable_mockModule('../../../config/network', () => ({ networkIdFrom: (r) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, assertSigningNetwork: () => {}, explorerTxUrl }));
 const { TransactionHash } = await import('../RecentTransactions');
 
 const HASH = '0x' + 'ab'.repeat(32);

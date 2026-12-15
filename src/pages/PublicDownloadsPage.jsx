@@ -9,7 +9,7 @@ import {
 } from '../components/DesignSystem/tokens';
 import ReleaseFacts, { CommandLine, CopyButton } from '../components/downloads/ReleaseFacts';
 import { DOWNLOADS_MANIFEST_PATH, fileNameOf, formatBytes, loadDownloadsManifest } from '../services/downloadsManifest';
-import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../config/network';
+import { IS_MAINNET, WRFCOIN_CHAIN_ID } from '../config/network';
 import './PublicDownloadsPage.css';
 
 /**
@@ -83,6 +83,8 @@ export const MANIFEST_URL = `https://wrfcoin.com${DOWNLOADS_MANIFEST_PATH}`;
  * The testnet (chain 888) genesis block hash, unprefixed. Source of truth: infra
  * testnet/cut-pins.env WRFCOIN_CUT_GENESIS_HASH. A node reports it 0x-prefixed.
  */
+/** The public testnet's chain id (the CLI instructions are testnet-only until mainnet's hash is published). */
+export const TESTNET_CHAIN_ID = '888';
 export const TESTNET_GENESIS_HASH = '553a3758386d9631037d7469686acb4a121ced81dcf5cde256e2d05667c5f332';
 
 /** Per-OS checksum commands. Each renders as its own one-line, copyable code box. */
@@ -346,8 +348,10 @@ export default function PublicDownloadsPage() {
         <>
           <p className="dl-secondary">The <span className="dl-mono">wrfcoin</span> CLI for scripted sends, address inspection and node operators. Built with Rust from the core4 repository. On Windows, the node installer also installs it as <span className="dl-mono">wrfcoin.exe</span>; prebuilt Linux and macOS binaries are not published yet.</p>
           <CommandLine text={CLI_BUILD_COMMAND} />
-          <p className="dl-req"><strong>Needs</strong> a Rust toolchain. Set <span className="dl-mono">WRFCOIN_CHAIN_ID={WRFCOIN_CHAIN_ID ?? '<published-chain-id>'}</span> and <span className="dl-mono">WRFCOIN_NETWORK_ID={WRFCOIN_NETWORK_ID}</span> before sending. Your node should report this testnet genesis hash:</p>
-          <CommandLine text={TESTNET_GENESIS_HASH} label="Copy the genesis hash" />
+          {/* Testnet only, with the testnet's own ids and hash. Mainnet's settings and genesis hash are published at launch. */}
+          <p className="dl-req"><strong>Needs</strong> a Rust toolchain. For the testnet, set <span className="dl-mono">WRFCOIN_CHAIN_ID={IS_MAINNET ? TESTNET_CHAIN_ID : (WRFCOIN_CHAIN_ID ?? '<published-chain-id>')}</span> and <span className="dl-mono">WRFCOIN_NETWORK_ID=testnet</span> before sending. Your testnet node should report this testnet genesis hash:</p>
+          <CommandLine text={TESTNET_GENESIS_HASH} label="Copy the testnet genesis hash" />
+          {IS_MAINNET && <p className="dl-req" data-testid="cli-mainnet-pending">Mainnet settings for the CLI and the mainnet genesis hash are published at launch; until then these instructions are for the testnet.</p>}
           {facts('cli-source', { verifyHint: { command: 'sha256sum target/release/wrfcoin', text: 'compare with the manifest entry for your platform' } })}
           {byId.has('cli-linux-x86_64') ? facts('cli-linux-x86_64') : null}
           <p className="dl-rel-note">Release hashes appear only when they are available in the manifest.</p>
