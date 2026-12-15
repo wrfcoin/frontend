@@ -12,7 +12,7 @@
  * Every relay goes to the same-origin backend, like vaultTransfer.ts.
  */
 import { ApiClient } from '../apiClient/client';
-import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../../config/network';
+import { WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../../config/network';
 import { readVault, unlockVault } from '../walletVault';
 import { deriveAccount, bytesToHex } from './firstPartyKeys';
 import { assertReviewedQuoteStillHolds, nativeAddress, validatePreview, type TransferPreview } from './vaultTransfer';
