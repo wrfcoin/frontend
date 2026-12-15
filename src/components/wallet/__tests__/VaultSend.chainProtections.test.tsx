@@ -7,10 +7,10 @@ const from = `0x${'1'.repeat(40)}`;
 const listed = `0x${'5'.repeat(40)}`;
 const pendingAddr = `0x${'3'.repeat(40)}`;
 const stranger = `0x${'7'.repeat(40)}`;
-const p = { from, to: listed, amountBaseUnits: '100000000', nonce: '3', chainId: '888', networkId: 'testnet' };
+const p = { from, to: listed, amountBaseUnits: '100000000', nonce: '3', chainId: '888', networkId: 'testnet', feeBaseUnits: '0' };
 const prepare = jest.fn<(...args: unknown[]) => Promise<typeof p>>();
 const submit = jest.fn<(...args: unknown[]) => Promise<{ txHash: string }>>();
-await jest.unstable_mockModule('../../../services/walletCrypto/vaultTransfer', () => ({ previewVaultTransfer: prepare, submitVaultTransfer: submit }));
+await jest.unstable_mockModule('../../../services/walletCrypto/vaultTransfer', () => ({ previewVaultTransfer: prepare, submitVaultTransfer: submit, QUOTE_CHANGED_MESSAGE: 'quote changed', BALANCE_CHANGED_MESSAGE: 'balance changed' }));
 await jest.unstable_mockModule('../../../services/walletCrypto/deviceSession', () => ({
   checkThisDeviceCanSend: async () => ({ ok: true }),
   submitDeviceTransfer: jest.fn(),
@@ -47,7 +47,7 @@ beforeEach(() => {
 });
 
 const openWith = (to: string) => {
-  render(<VaultSend address={from} />);
+  render(<VaultSend address={from} availableUnits="100000000000" />);
   fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
   fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: to } });
   fireEvent.change(screen.getByLabelText('Amount in WRF'), { target: { value: '1' } });

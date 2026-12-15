@@ -148,7 +148,13 @@ describe('Stage 2D PQ wallet client & hybrid vault transfer', () => {
     global.fetch = jest.fn(async (input: unknown, init?: { body?: unknown }) => {
       const url = String(input);
       if (url === `/api/wallet/${OWNER}/nonce`) {
-        return new Response(JSON.stringify({ nonce: '4' }), {
+        return new Response(JSON.stringify({ nonce: '4', transfer_fee: { active: false, scheduled: false, base_units: '0' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === `/api/wallet/${OWNER}`) {
+        return new Response(JSON.stringify({ balance: '1000000000' }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         });
@@ -175,6 +181,7 @@ describe('Stage 2D PQ wallet client & hybrid vault transfer', () => {
       nonce: '4',
       chainId: '888',
       networkId: 'testnet' as const,
+      feeBaseUnits: '0',
     };
     const res = await submitVaultTransfer(preview, 'correct-password', undefined, {
       hybridPqSuite: CryptoSuiteId.HybridEd25519MlDsa65,

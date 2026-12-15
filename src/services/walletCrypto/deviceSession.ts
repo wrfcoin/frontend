@@ -12,11 +12,10 @@
  * Every relay goes to the same-origin backend, like vaultTransfer.ts.
  */
 import { ApiClient } from '../apiClient/client';
-import { requireExactBaseUnits } from '../apiClient/number';
 import { WRFCOIN_CHAIN_ID } from '../../config/network';
 import { readVault, unlockVault } from '../walletVault';
 import { deriveAccount, bytesToHex } from './firstPartyKeys';
-import { nativeAddress, validatePreview, type TransferPreview } from './vaultTransfer';
+import { assertReviewedQuoteStillHolds, nativeAddress, validatePreview, type TransferPreview } from './vaultTransfer';
 import { getOrCreateDeviceKey, loadDeviceKey, forgetDeviceKey, type DeviceKey } from './deviceKeyStore';
 import {
   checkDeviceSend,
@@ -149,11 +148,6 @@ export function deviceFallbackMessage(decision: DeviceSendDecision | null): stri
   }
 }
 
-async function nonceOf(from: string): Promise<string> {
-  const response = await client.get<{ nonce: unknown }>(`/wallet/${nativeAddress(from)}/nonce`);
-  return requireExactBaseUnits(response.nonce, 'wallet nonce');
-}
-
 /** The app-level allowlist (address book, frontend#42) refused this recipient; nothing was signed. */
 export class DeviceSendRefusedError extends Error {
   constructor(message: string) { super(message); this.name = 'DeviceSendRefusedError'; }
@@ -176,7 +170,8 @@ export async function submitDeviceTransfer(
   if (!WRFCOIN_CHAIN_ID || p.chainId !== WRFCOIN_CHAIN_ID) throw new Error('Wrong signing network');
   const device = await loadDeviceKey(p.from);
   if (!device) throw new Error('This device has no key');
-  if (await nonceOf(p.from) !== p.nonce) throw new Error('Nonce changed. Review the transfer again.');
+  // The nonce, the network fee and the balance must still be what was reviewed (fresh review otherwise).
+  await assertReviewedQuoteStillHolds(p);
   const message = sessionKeyTransferMessage({
     chainId: p.chainId, networkId: p.networkId, from: p.from, to: p.to,
     amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce), sessionPublicKey: device.publicKeyHex,

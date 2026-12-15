@@ -16,9 +16,57 @@ import { assertOrdinarySendRecipient } from './recipientStatus';
 // Public transfers always use the same-origin admitted backend relay. The
 // studio's configurable service URLs cannot redirect a signed authorization.
 const client = new ApiClient({ baseUrl: '/api' });
-async function getNonce(from: string): Promise<string> {
-  const response = await client.get<{ nonce: unknown }>(`/wallet/${nativeAddress(from)}/nonce`);
-  return requireExactBaseUnits(response.nonce, 'wallet nonce');
+async function getNonceAndFee(from: string): Promise<{ nonce: string; feeBaseUnits?: string }> {
+  const response = await client.get<{ nonce: unknown; transfer_fee?: unknown }>(`/wallet/${nativeAddress(from)}/nonce`);
+  const nonce = requireExactBaseUnits(response.nonce, 'wallet nonce');
+  const feeBaseUnits = transferFeeFrom(response);
+  return feeBaseUnits === undefined ? { nonce } : { nonce, feeBaseUnits };
+}
+
+/** Confirmation needs a fresh review: the quote (nonce, fee) moved or can no longer be read. */
+export const QUOTE_CHANGED_MESSAGE = 'The network fee or nonce changed. Review the transfer again.';
+/** Confirmation stops: amount + fee no longer fits the latest balance, or the balance cannot be read. */
+export const BALANCE_CHANGED_MESSAGE = 'Your available balance no longer covers the amount plus the network fee. Review the transfer again.';
+
+/** The spendable balance the backend reads from the node now, exact base units. */
+async function getAvailable(from: string): Promise<bigint> {
+  const response = await client.get<{ balance?: unknown; available?: unknown }>(`/wallet/${nativeAddress(from)}`);
+  return BigInt(requireExactBaseUnits(response.balance ?? response.available, 'wallet balance'));
+}
+
+/**
+ * Checked right before a reviewed transfer is submitted (password and device paths): the nonce and the
+ * network fee read now must be exactly what the user reviewed, and the latest balance must cover amount +
+ * fee. Any difference, or anything that cannot be read, needs a fresh review. The fee is never signed;
+ * this only stops a send the chain would charge differently or refuse.
+ */
+export async function assertReviewedQuoteStillHolds(p: TransferPreview): Promise<void> {
+  if (p.feeBaseUnits === undefined) throw new Error(QUOTE_CHANGED_MESSAGE);
+  let now: { nonce: string; feeBaseUnits?: string };
+  try { now = await getNonceAndFee(p.from); } catch { throw new Error(QUOTE_CHANGED_MESSAGE); }
+  if (now.nonce !== p.nonce || now.feeBaseUnits !== p.feeBaseUnits) throw new Error(QUOTE_CHANGED_MESSAGE);
+  let available: bigint;
+  try { available = await getAvailable(p.from); } catch { throw new Error(BALANCE_CHANGED_MESSAGE); }
+  if (BigInt(p.amountBaseUnits) + BigInt(p.feeBaseUnits) > available) throw new Error(BALANCE_CHANGED_MESSAGE);
+}
+
+/**
+ * The burned network fee (`transfer_fee_burn`) from the backend's nonce answer,
+ * in core4's `/network/info` shape: base units as a decimal string, "0" when no
+ * fee is in force at the next block. Undefined when the answer has no fee field
+ * or the field breaks that shape (never guessed as zero from a bad value).
+ * Display and balance check only: the fee is not part of what the wallet signs;
+ * the node declares and charges it.
+ */
+export function transferFeeFrom(response: unknown): string | undefined {
+  if (!response || typeof response !== 'object') return undefined;
+  const fee = (response as { transfer_fee?: unknown }).transfer_fee;
+  if (!fee || typeof fee !== 'object' || Array.isArray(fee)) return undefined;
+  const { active, scheduled, base_units: raw } = fee as Record<string, unknown>;
+  if (typeof active !== 'boolean' || typeof scheduled !== 'boolean') return undefined;
+  if (typeof raw !== 'string' || !/^(0|[1-9][0-9]{0,18})$/.test(raw)) return undefined;
+  if (BigInt(raw) > 18446744073709551615n || active !== (BigInt(raw) > 0n)) return undefined;
+  return raw;
 }
 
 export interface TransferPreview {
@@ -28,6 +76,8 @@ export interface TransferPreview {
   readonly nonce: string;
   readonly chainId: string;
   readonly networkId: 'testnet';
+  /** The burned network fee the node will charge, in base units, when the network reported it ("0": none). */
+  readonly feeBaseUnits?: string;
 }
 
 // Native addresses have no mixed-case checksum; accept the canonical format
@@ -57,8 +107,11 @@ export async function previewVaultTransfer(fromInput: string, to: string, amount
   assertOrdinarySendRecipient(to);
   const amountBaseUnits = wrfToBaseUnits(amount).toString();
   if (!WRFCOIN_CHAIN_ID) throw new Error('Signing chain is not configured');
-  const nonce = await getNonce(from);
-  const p = Object.freeze({ from, to, amountBaseUnits, nonce, chainId: WRFCOIN_CHAIN_ID, networkId: 'testnet' } as const);
+  const { nonce, feeBaseUnits } = await getNonceAndFee(from);
+  const p = Object.freeze({
+    from, to, amountBaseUnits, nonce, chainId: WRFCOIN_CHAIN_ID, networkId: 'testnet',
+    ...(feeBaseUnits === undefined ? {} : { feeBaseUnits }),
+  } as const);
   validatePreview(p);
   return p;
 }
@@ -136,21 +189,23 @@ export async function submitVaultTransfer(
   // Snapshot so later mutation of the caller's object (async edits) cannot change what is signed.
   const p: TransferPreview = Object.freeze({ ...input });
   validatePreview(p);
-  // Sign first (PBKDF2 unlock is slow), then recheck the nonce immediately before submit:
-  // a nonce that moved during the KDF discards the signed body and needs a fresh review.
+  // Sign first (PBKDF2 unlock is slow), then recheck nonce, fee and balance immediately before submit:
+  // a quote that moved during the KDF discards the signed body and needs a fresh review.
   // `p` is frozen and is the exact object the user confirmed; the body is built only from it.
   const body =
     options?.hybridPqSuite !== undefined
       ? await signHybridVaultTransfer(p, password, options.hybridPqSuite)
       : await signVaultTransfer(p, password);
   password = '';
-  if (await getNonce(p.from) !== p.nonce) throw new Error('Nonce changed. Review the transfer again.');
+  await assertReviewedQuoteStillHolds(p);
   // A protected classical account also needs the security key's touch over the same preimage.
   // Hybrid PQ spends carry `tagged_key_auth` and never mix with `security_key_auth`.
   const securityKeyAuth =
     coSign && options?.hybridPqSuite === undefined
       ? await coSign(p.from, transparentTransferMessage({ ...p, amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce) }))
       : undefined;
+  // The key prompt can wait up to two minutes: check the quote and balance again after it, right before posting.
+  if (securityKeyAuth !== undefined) await assertReviewedQuoteStillHolds(p);
   const response = await client.post<{ hash?: string; status?: string }>(
     '/wallet/send',
     securityKeyAuth ? { ...body, security_key_auth: securityKeyAuth } : body,

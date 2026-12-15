@@ -85,7 +85,8 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
       ],
       complete: false, totalInWindow: 10,
     },
-    nonce: { nonce: '17' },
+    // Burned transfer fee in force (core4 /network/info shape, passed on by the backend nonce answer).
+    nonce: { nonce: '17', transfer_fee: { active: true, scheduled: true, base_units: '5000', wrf: '0.00005', burned: true, sponsorable: false } },
     send: { hash: `0x${hex(64)}`, status: 'submitted' },
     mobileStation: { stationId: 'st_7d29a4c1e0b8', status: 'on_chain', updatedAt: iso(12 * 60_000) },
     ownership: { stationAlias: 'st_7d29a4c1e0b8', owner: own, ownerNonce: 1, ownerDeactivated: false, rewardsSuspended: false, frozen: null, pendingRecovery: null, observedAtHeight: 48912, settledHeight: 48900 },
