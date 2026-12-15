@@ -13,7 +13,7 @@
  */
 import { sha3_256 } from '@noble/hashes/sha3.js';
 import { ApiClient } from '../apiClient/client';
-import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../../config/network';
 import { FEATURES } from '../../config/features';
 import { addressBytes } from './chainProtections';
 import { withOwnerKey } from './deviceSession';
@@ -175,6 +175,7 @@ async function relay(body: unknown): Promise<AdvisorySubmitted> {
 
 function chainId(): string {
   if (!WRFCOIN_CHAIN_ID) throw new Error('The signing chain is not configured in this build.');
+  assertSigningNetwork(WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID);
   return WRFCOIN_CHAIN_ID;
 }
 

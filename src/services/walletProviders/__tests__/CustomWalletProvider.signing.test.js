@@ -280,12 +280,12 @@ describe('CustomWalletProvider signing boundary', () => {
       expect(sign).not.toHaveBeenCalled();
     });
 
-    it('fails closed when the network is unset even though chain and origin are set', async () => {
-      const provider = new CustomWalletProvider({ walletAuthOrigin: ORIGIN, walletAuthChainId: '777' });
+    it('fails closed when a network override contradicts the build (unset = the testnet build)', async () => {
+      const provider = new CustomWalletProvider({ walletAuthOrigin: ORIGIN, walletAuthChainId: '777', walletAuthNetwork: 'mainnet' });
       await provider.connect({ address, mnemonic });
       const sign = jest.spyOn(provider.signingAccount, 'sign');
 
-      await expect(provider.signLoginChallenge(loginChallenge())).rejects.toThrow('network is not configured');
+      await expect(provider.signLoginChallenge(loginChallenge())).rejects.toThrow('contradicts');
       expect(sign).not.toHaveBeenCalled();
     });
 

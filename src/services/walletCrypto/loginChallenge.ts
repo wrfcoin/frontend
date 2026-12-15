@@ -1,3 +1,5 @@
+import { networkConfigError, networkIdFrom } from '../../config/network';
+
 /**
  * Client-side gate for the ed25519 wallet-login challenge (backend#1205,
  * security review of backend#1208, finding 2).
@@ -81,7 +83,8 @@ export function loginPurposeFor(network: string): string {
  * What the client expects a login challenge to be bound to, from explicit
  * config or the build: origin from VITE_WALLET_AUTH_ORIGIN, chain ID from
  * VITE_WALLET_AUTH_CHAIN_ID or VITE_WRFCOIN_CHAIN_ID, network from
- * VITE_WRFCOIN_NETWORK_ID. There are no runtime fallbacks (not even
+ * VITE_WRFCOIN_NETWORK_ID (unset = testnet, as for every signer; an override
+ * that contradicts the build is refused). There are no runtime fallbacks (not even
  * window.location.origin): each must equal what the backend's wallet auth is
  * configured with, and a missing value fails closed.
  */
@@ -95,10 +98,19 @@ export function resolveEd25519LoginExpectations(
     configured(config.walletAuthChainId) ||
     configured(env.VITE_WALLET_AUTH_CHAIN_ID) ||
     configured(env.VITE_WRFCOIN_CHAIN_ID);
-  const network = configured(config.networkId) || configured(env.VITE_WRFCOIN_NETWORK_ID);
+  // The network is the build's own (config/network.ts): VITE_WRFCOIN_NETWORK_ID, unset meaning testnet, the
+  // same rule every signer uses. An explicit override must agree with it, and the chain must belong to it.
+  const buildNetwork = networkIdFrom(env.VITE_WRFCOIN_NETWORK_ID);
+  if (buildNetwork === null) refuse('wallet auth network is not configured (VITE_WRFCOIN_NETWORK_ID must be testnet or mainnet)');
+  const override = configured(config.networkId);
+  if (override && override !== buildNetwork) refuse(`wallet auth network ${override} contradicts this ${buildNetwork} build`);
+  const network: string = buildNetwork;
+  const buildChain = configured(env.VITE_WRFCOIN_CHAIN_ID);
+  if (buildChain && chainId && chainId !== buildChain) refuse(`wallet auth chain ID ${chainId} contradicts this build's chain ${buildChain}`);
+  if (chainId && networkConfigError(env.VITE_WRFCOIN_NETWORK_ID, chainId)) refuse(`wallet auth chain ID ${chainId} does not belong to the ${buildNetwork} network`);
 
   if (!origin) refuse('wallet auth origin is not configured (VITE_WALLET_AUTH_ORIGIN)');
-  // An opaque string, as core4 uses it: mainnet is "001" (a leading zero is part of the id, never a number).
+  // An opaque string, as core4 uses it (mainnet "111"); never parsed as a number, so a leading zero is kept.
   if (!/^[A-Za-z0-9._-]{1,64}$/.test(chainId)) refuse('wallet auth chain ID is not configured');
   if (!/^[A-Za-z0-9._-]{1,64}$/.test(network)) refuse('wallet auth network is not configured');
 

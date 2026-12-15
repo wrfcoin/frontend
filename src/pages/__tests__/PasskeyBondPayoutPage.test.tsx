@@ -13,7 +13,7 @@ import { p256 } from '@noble/curves/nist.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { hexToBytes, passkeyRecordAddress, type PasskeyCredentialRecord } from '../../services/walletCrypto/passkey';
 
-await jest.unstable_mockModule('../../config/network', () => ({ WRFCOIN_NETWORK_ID: 'testnet', IS_MAINNET: false, NETWORK_LABEL: 'Testnet', faucetOpenFrom: (n: string, raw: unknown) => n === 'testnet' && raw === 'true', assertSigningNetwork: () => {}, WRFCOIN_CHAIN_ID: '888' }));
+await jest.unstable_mockModule('../../config/network', () => ({ networkIdFrom: (r: unknown) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, WRFCOIN_NETWORK_ID: 'testnet', IS_MAINNET: false, NETWORK_LABEL: 'Testnet', faucetOpenFrom: (n: string, raw: unknown) => n === 'testnet' && raw === 'true', assertSigningNetwork: () => {}, WRFCOIN_CHAIN_ID: '888' }));
 const { default: PasskeyBondPayoutPage, NO_COINS_NOTE } = await import('../PasskeyBondPayoutPage');
 
 const priv = p256.utils.randomSecretKey();

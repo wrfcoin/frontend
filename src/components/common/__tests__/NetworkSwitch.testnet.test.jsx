@@ -19,6 +19,6 @@ it('the default build is Testnet, with no link while VITE_OTHER_NETWORK_URL is u
 
 it('a testnet build refuses to sign for mainnet', () => {
   expect(() => network.assertSigningNetwork('888', 'testnet')).not.toThrow();
-  expect(() => network.assertSigningNetwork('001', 'mainnet')).toThrow('Wrong signing network');
+  expect(() => network.assertSigningNetwork('111', 'mainnet')).toThrow('Wrong signing network');
   expect(() => network.assertSigningNetwork('888', 'mainnet')).toThrow('Wrong signing network');
 });

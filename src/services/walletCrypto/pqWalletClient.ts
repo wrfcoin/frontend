@@ -5,7 +5,7 @@
  * - `GET  /api/wallet/:address/tagged-key` -> `core4` `GET  /accounts/{address}/tagged-key`
  * - `POST /api/wallet/tagged-key/upgrade`  -> `core4` `POST /accounts/tagged-key/upgrade`
  */
-import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../../config/network';
 import { ApiClient } from '../apiClient/client';
 import { readVault, unlockVault } from '../walletVault';
 import {
@@ -101,6 +101,7 @@ export async function submitTaggedKeyUpgrade(
   if (!WRFCOIN_CHAIN_ID) {
     throw new Error('Signing chain is not configured');
   }
+  assertSigningNetwork(WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID);
   if (readVault()?.address.toLowerCase() !== owner) {
     throw new Error('Wallet changed; refresh and try again.');
   }

@@ -1,4 +1,4 @@
-import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../../config/network';
 import { readVault, unlockVault } from '../walletVault';
 import { ApiClient } from '../apiClient/client';
 import { toStationAlias, isStationAlias } from '../../utils/stationAlias';
@@ -62,6 +62,7 @@ export function buildSubmitterKeyPayload(f: SubmitterKeyFields, ownerPubkey: str
 
 export function submitterKeyFields(r: SubmitterKeyRequest): SubmitterKeyFields {
   if (!WRFCOIN_CHAIN_ID) throw new Error('Signing chain is not configured');
+  assertSigningNetwork(WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID);
   if (isStationAlias(r.stationId)) throw new Error('The raw station id is needed to sign');
   if (!Number.isSafeInteger(r.ownerNonce) || r.ownerNonce < 0 || !Number.isSafeInteger(r.observedAtHeight) || r.observedAtHeight < 0) {
     throw new Error('Ownership state is incomplete');

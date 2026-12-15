@@ -107,6 +107,7 @@ export async function previewVaultTransfer(fromInput: string, to: string, amount
   assertOrdinarySendRecipient(to);
   const amountBaseUnits = wrfToBaseUnits(amount).toString();
   if (!WRFCOIN_CHAIN_ID) throw new Error('Signing chain is not configured');
+  assertSigningNetwork(WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID);
   const { nonce, feeBaseUnits } = await getNonceAndFee(from);
   const p = Object.freeze({
     from, to, amountBaseUnits, nonce, chainId: WRFCOIN_CHAIN_ID, networkId: WRFCOIN_NETWORK_ID,

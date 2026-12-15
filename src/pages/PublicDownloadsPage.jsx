@@ -9,7 +9,7 @@ import {
 } from '../components/DesignSystem/tokens';
 import ReleaseFacts, { CommandLine, CopyButton } from '../components/downloads/ReleaseFacts';
 import { DOWNLOADS_MANIFEST_PATH, fileNameOf, formatBytes, loadDownloadsManifest } from '../services/downloadsManifest';
-import { WRFCOIN_CHAIN_ID } from '../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../config/network';
 import './PublicDownloadsPage.css';
 
 /**
@@ -346,7 +346,7 @@ export default function PublicDownloadsPage() {
         <>
           <p className="dl-secondary">The <span className="dl-mono">wrfcoin</span> CLI for scripted sends, address inspection and node operators. Built with Rust from the core4 repository. On Windows, the node installer also installs it as <span className="dl-mono">wrfcoin.exe</span>; prebuilt Linux and macOS binaries are not published yet.</p>
           <CommandLine text={CLI_BUILD_COMMAND} />
-          <p className="dl-req"><strong>Needs</strong> a Rust toolchain. Set <span className="dl-mono">WRFCOIN_CHAIN_ID={WRFCOIN_CHAIN_ID ?? '<published-chain-id>'}</span> and <span className="dl-mono">WRFCOIN_NETWORK_ID=testnet</span> before sending. Your node should report this testnet genesis hash:</p>
+          <p className="dl-req"><strong>Needs</strong> a Rust toolchain. Set <span className="dl-mono">WRFCOIN_CHAIN_ID={WRFCOIN_CHAIN_ID ?? '<published-chain-id>'}</span> and <span className="dl-mono">WRFCOIN_NETWORK_ID={WRFCOIN_NETWORK_ID}</span> before sending. Your node should report this testnet genesis hash:</p>
           <CommandLine text={TESTNET_GENESIS_HASH} label="Copy the genesis hash" />
           {facts('cli-source', { verifyHint: { command: 'sha256sum target/release/wrfcoin', text: 'compare with the manifest entry for your platform' } })}
           {byId.has('cli-linux-x86_64') ? facts('cli-linux-x86_64') : null}

@@ -19,7 +19,7 @@ let isDark = true;
 
 const actualNetwork = await import('../../config/network');
 await jest.unstable_mockModule('../../config/network', () => ({
-  ...actualNetwork,
+  networkIdFrom: (r) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, ...actualNetwork,
   explorerTxUrl: hash => (explorerBase && hash ? `${explorerBase}/tx/${hash}` : null),
 }));
 const actualTheme = await import('../../theme/ThemeProvider');

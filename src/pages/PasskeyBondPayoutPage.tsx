@@ -7,7 +7,7 @@ import { WrfAlert } from '../components/DesignSystem/WrfAlert';
 import { WrfBadge } from '../components/DesignSystem/WrfBadge';
 import { palette } from '../components/DesignSystem/tokens';
 import { formatBaseUnitsToWrf } from '../services/apiClient/number';
-import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../config/network';
 import { bytesToHex, passkeyRecordAddress, type PasskeyCredentialRecord } from '../services/walletCrypto/passkey';
 import { loadStoredPasskey } from '../services/walletCrypto/passkeySend';
 import {
@@ -82,6 +82,7 @@ export default function PasskeyBondPayoutPage({
     setBusy(true); setError(null);
     try {
       if (!chainId) throw new BondPacketError('The signing chain is not configured in this build. Nothing was approved.');
+      try { assertSigningNetwork(chainId, networkId); } catch { throw new BondPacketError('This build is not set up to sign for that network. Nothing was approved.'); }
       const { json } = await approveBondPayout(packet, record, { chainId, networkId }, credentials);
       setApproved(json);
     } catch (e) { setError(describeError(e)); } finally { setBusy(false); }

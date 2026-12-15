@@ -15,8 +15,8 @@ describe('VITE_WRFCOIN_NETWORK_ID', () => {
 });
 
 describe('network settings must agree (domain separation)', () => {
-  it('accepts mainnet 001 and testnet 888/777', () => {
-    expect(networkConfigError('mainnet', '001')).toBeNull();
+  it('accepts mainnet 111 and testnet 888/777', () => {
+    expect(networkConfigError('mainnet', '111')).toBeNull();
     expect(networkConfigError('testnet', '888')).toBeNull();
     expect(networkConfigError(undefined, '777')).toBeNull();
   });
@@ -24,8 +24,8 @@ describe('network settings must agree (domain separation)', () => {
   it('refuses a mainnet build carrying a testnet chain id, and the reverse', () => {
     expect(networkConfigError('mainnet', '888')).toMatch(/testnet chain/);
     expect(networkConfigError('mainnet', '777')).toMatch(/testnet chain/);
-    expect(networkConfigError('testnet', '001')).toMatch(/not a testnet chain/);
-    expect(networkConfigError(undefined, '001')).toMatch(/not a testnet chain/);
+    expect(networkConfigError('testnet', '111')).toMatch(/not a testnet chain/);
+    expect(networkConfigError(undefined, '111')).toMatch(/not a testnet chain/);
   });
 
   it('compares chain ids as strings: "001" is not "1", and "1" is not mainnet\'s id', () => {
@@ -34,7 +34,7 @@ describe('network settings must agree (domain separation)', () => {
   });
 
   it('refuses an unknown network id', () => {
-    expect(networkConfigError('devnet', '001')).toMatch(/must be "testnet" or "mainnet"/);
+    expect(networkConfigError('devnet', '111')).toMatch(/must be "testnet" or "mainnet"/);
   });
 });
 

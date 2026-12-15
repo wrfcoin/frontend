@@ -12,6 +12,7 @@ import { deriveAccount, bytesToHex } from '../walletCrypto/firstPartyKeys.ts';
 import { buildSignedTransfer, wrfToBaseUnits } from '../walletCrypto/transferPayload.ts';
 import { genericMessageSigningBytes } from '../walletCrypto/genericMessage.ts';
 import { assertOrdinarySendRecipient } from '../walletCrypto/recipientStatus.ts';
+import { networkIdFrom } from '../../config/network.ts';
 import {
   assertEd25519LoginChallenge,
   resolveEd25519LoginExpectations,
@@ -190,8 +191,9 @@ export class CustomWalletProvider extends BaseWalletProvider {
       const chainId = String(
         this.config?.chainId ?? import.meta.env?.VITE_WRFCOIN_CHAIN_ID ?? '',
       ).trim();
+      // The build's network (unset = testnet), the rule every signer uses (config/network.ts).
       const networkId = String(
-        this.config?.networkId ?? import.meta.env?.VITE_WRFCOIN_NETWORK_ID ?? '',
+        this.config?.networkId ?? networkIdFrom(import.meta.env?.VITE_WRFCOIN_NETWORK_ID) ?? '',
       ).trim();
       if (!chainId || !networkId) {
         throw new Error(

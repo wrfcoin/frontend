@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WrfAlert, WrfCard, WrfEmptyState } from '../components/DesignSystem';
-import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, explorerTxUrl } from '../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, explorerTxUrl, NETWORK_CONFIG_ERROR } from '../config/network';
 import { publicGet } from '../services/publicReadonlyApi';
 import { readVault } from '../services/walletVault';
 import { withOwnerKey } from '../services/walletCrypto/deviceSession';
@@ -226,7 +226,7 @@ export default function ForecastNewPage() {
     if (!canSign || !valueOk || !password) return;
     setBusy(true); setNotice(null); setDone(null);
     try {
-      if (!WRFCOIN_CHAIN_ID) { setNotice({ tone: 'error', message: 'Signing chain is not configured on this site.' }); return; }
+      if (!WRFCOIN_CHAIN_ID || NETWORK_CONFIG_ERROR) { setNotice({ tone: 'error', message: 'Signing chain is not configured on this site.' }); return; }
       const intent = { wallet: you, stationAlias: alias, variable, leadHours: lead, value: roundForecastValue(numeric) };
       const draft = await requestForecastDraft({ stationAlias: alias, variable, leadHours: lead, value: intent.value });
       if (draft.kind !== 'ok') { setNotice({ tone: 'warning', message: failure(draft) }); return; }

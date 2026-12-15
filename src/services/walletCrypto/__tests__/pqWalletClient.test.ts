@@ -21,7 +21,7 @@ const TO = '0x2222222222222222222222222222222222222222';
 TEST_ACCOUNT.destroy();
 
 jest.unstable_mockModule('../../../config/network', () => ({
-  WRFCOIN_CHAIN_ID: '888',
+  networkIdFrom: (r: unknown) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, WRFCOIN_CHAIN_ID: '888',
   WRFCOIN_NETWORK_ID: 'testnet',
   assertSigningNetwork: () => {},
 }));

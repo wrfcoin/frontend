@@ -2,7 +2,7 @@
  * Signed actions for the chain-enforced protections (see protections.ts for the gate and the relays).
  * Each action unlocks the 12-word phrase once with the wallet password, signs, and forgets the key.
  */
-import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../../config/network';
 import { withOwnerKey } from './deviceSession';
 import {
   SECURITY_KEY_ESCAPE_DEFAULT_BLOCKS,
@@ -31,6 +31,7 @@ export const PROTECTIONS_UNLOCK_FAILED = 'Could not sign. Check your wallet pass
 
 function chainId(): string {
   if (!WRFCOIN_CHAIN_ID) throw new Error('Signing chain is not configured');
+  assertSigningNetwork(WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID);
   return WRFCOIN_CHAIN_ID;
 }
 

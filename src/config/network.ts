@@ -10,7 +10,7 @@
 /**
  * One site build serves ONE network (mainnet launch, 2027-01-01). The network is a build setting,
  * VITE_WRFCOIN_NETWORK_ID ("testnet" or "mainnet"; unset means "testnet"), together with
- * VITE_WRFCOIN_CHAIN_ID ("888" testnet, "001" mainnet). Every signature this site makes binds that
+ * VITE_WRFCOIN_CHAIN_ID ("888" testnet, "111" mainnet, DECISIONS 1af976e). Every signature this site makes binds that
  * chain id and network id, and every request goes to this site's own /api, which relays to that
  * network's node only. So a transfer signed on one network cannot be sent to, or accepted by, the
  * other. The Mainnet/Testnet switch is a link to the other network's site (VITE_OTHER_NETWORK_URL),
@@ -62,8 +62,8 @@ const TESTNET_CHAIN_IDS = new Set(['777', '888']);
 /**
  * Why this build's network settings contradict each other, or null when they agree: a network id
  * that is neither network, or a chain id from the other network (a mainnet build signing for 888,
- * or a testnet build signing for a non-test chain such as 001). Compared as strings, never numbers:
- * mainnet's "001" is not "1".
+ * or a testnet build signing for a non-test chain such as 111). Compared as strings, never numbers:
+ * "0111" or "111.0" is not "111".
  */
 export function networkConfigError(networkRaw: unknown, chainId: string | null): string | null {
   const network = networkIdFrom(networkRaw);
