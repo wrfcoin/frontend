@@ -20,9 +20,11 @@ export const LAUNCH = {
   targetTime: '18:00 UTC (10:00 Pacific)',
   status: 'Preparing',
   statusNote: 'Mainnet has not started. This page changes when it does.',
-  chainId: '001',
+  chainId: '111',
   networkId: 'mainnet',
   maxSupply: 'Planned maximum in existence: 21,000,000 WRF. Tail rewards would only reissue previously burned WRF.',
+  circulatingSupply:
+    'Spendable on-chain account balances, computed directly from chain state. Excludes locked node bonds and escrow, locked stake, slashed or forfeiture sinks, active governance and advisory proposal deposits, paymaster deposits, treasury reserves, shielded pool balances, and burned WRF. Rewards earned by disclosed project-run producers and attesters are spendable and included.',
 };
 
 /** The ways to earn WRF on mainnet. status: 'tbc' until the path has passed end to end on mainnet. */
@@ -105,6 +107,7 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
           <dt>Status</dt><dd><strong>{launch.status}</strong>. {launch.statusNote}</dd>
           <dt>Target</dt><dd>{launch.target}, {launch.targetTime}</dd>
           <dt>Supply</dt><dd data-testid="mainnet-max-supply">{launch.maxSupply}</dd>
+          <dt>Circulating supply</dt><dd data-testid="mainnet-circulating-supply">{launch.circulatingSupply}</dd>
           <dt>Chain ID</dt><dd><span className="ml-mono">{launch.chainId}</span> (network id <span className="ml-mono">{launch.networkId}</span>)</dd>
           <dt>Testnet</dt><dd>Chain 888 keeps running as the test network.</dd>
         </dl>

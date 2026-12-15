@@ -44,12 +44,28 @@ describe('PublicMainnetLaunchPage', () => {
   });
 
   it('states the supply as planned policy: a 21,000,000 maximum in existence, the tail reissuing only burned WRF', () => {
-    renderPage();
+    const { container } = renderPage();
     expect(screen.getByTestId('mainnet-max-supply')).toHaveTextContent(
       'Planned maximum in existence: 21,000,000 WRF. Tail rewards would only reissue previously burned WRF.',
     );
     expect(screen.getByTestId('mainnet-status')).toHaveTextContent('18:00 UTC');
-    expect(screen.getByTestId('mainnet-status')).toHaveTextContent('001');
+    expect(screen.getByTestId('mainnet-status')).toHaveTextContent('111');
+    expect(container.textContent).not.toContain('001');
+  });
+
+  it('defines circulating supply from chain state and lists every excluded balance', () => {
+    renderPage();
+    const circulating = screen.getByTestId('mainnet-circulating-supply');
+    expect(circulating).toHaveTextContent(/Spendable on-chain account balances, computed directly from chain state/i);
+    expect(circulating).toHaveTextContent(/locked node bonds and escrow/i);
+    expect(circulating).toHaveTextContent(/locked stake/i);
+    expect(circulating).toHaveTextContent(/slashed or forfeiture sinks/i);
+    expect(circulating).toHaveTextContent(/governance and advisory proposal deposits/i);
+    expect(circulating).toHaveTextContent(/paymaster deposits/i);
+    expect(circulating).toHaveTextContent(/treasury reserves/i);
+    expect(circulating).toHaveTextContent(/shielded pool balances/i);
+    expect(circulating).toHaveTextContent(/burned WRF/i);
+    expect(circulating).toHaveTextContent(/disclosed project-run producers and attesters are spendable and included/i);
   });
 
   it('shows every reward path as "To be confirmed" while none is confirmed', () => {
