@@ -17,8 +17,33 @@ import { assertOrdinarySendRecipient } from './recipientStatus';
 // studio's configurable service URLs cannot redirect a signed authorization.
 const client = new ApiClient({ baseUrl: '/api' });
 async function getNonce(from: string): Promise<string> {
-  const response = await client.get<{ nonce: unknown }>(`/wallet/${nativeAddress(from)}/nonce`);
-  return requireExactBaseUnits(response.nonce, 'wallet nonce');
+  return (await getNonceAndFee(from)).nonce;
+}
+
+async function getNonceAndFee(from: string): Promise<{ nonce: string; feeBaseUnits?: string }> {
+  const response = await client.get<{ nonce: unknown; transfer_fee?: unknown }>(`/wallet/${nativeAddress(from)}/nonce`);
+  const nonce = requireExactBaseUnits(response.nonce, 'wallet nonce');
+  const feeBaseUnits = transferFeeFrom(response);
+  return feeBaseUnits === undefined ? { nonce } : { nonce, feeBaseUnits };
+}
+
+/**
+ * The burned network fee (`transfer_fee_burn`) from the backend's nonce answer,
+ * in core4's `/network/info` shape: base units as a decimal string, "0" when no
+ * fee is in force at the next block. Undefined when the answer has no fee field
+ * or the field breaks that shape (never guessed as zero from a bad value).
+ * Display and balance check only: the fee is not part of what the wallet signs;
+ * the node declares and charges it.
+ */
+export function transferFeeFrom(response: unknown): string | undefined {
+  if (!response || typeof response !== 'object') return undefined;
+  const fee = (response as { transfer_fee?: unknown }).transfer_fee;
+  if (!fee || typeof fee !== 'object' || Array.isArray(fee)) return undefined;
+  const { active, scheduled, base_units: raw } = fee as Record<string, unknown>;
+  if (typeof active !== 'boolean' || typeof scheduled !== 'boolean') return undefined;
+  if (typeof raw !== 'string' || !/^(0|[1-9][0-9]{0,18})$/.test(raw)) return undefined;
+  if (BigInt(raw) > 18446744073709551615n || active !== (BigInt(raw) > 0n)) return undefined;
+  return raw;
 }
 
 export interface TransferPreview {
@@ -28,6 +53,8 @@ export interface TransferPreview {
   readonly nonce: string;
   readonly chainId: string;
   readonly networkId: 'testnet';
+  /** The burned network fee the node will charge, in base units, when the network reported it ("0": none). */
+  readonly feeBaseUnits?: string;
 }
 
 // Native addresses have no mixed-case checksum; accept the canonical format
@@ -57,8 +84,11 @@ export async function previewVaultTransfer(fromInput: string, to: string, amount
   assertOrdinarySendRecipient(to);
   const amountBaseUnits = wrfToBaseUnits(amount).toString();
   if (!WRFCOIN_CHAIN_ID) throw new Error('Signing chain is not configured');
-  const nonce = await getNonce(from);
-  const p = Object.freeze({ from, to, amountBaseUnits, nonce, chainId: WRFCOIN_CHAIN_ID, networkId: 'testnet' } as const);
+  const { nonce, feeBaseUnits } = await getNonceAndFee(from);
+  const p = Object.freeze({
+    from, to, amountBaseUnits, nonce, chainId: WRFCOIN_CHAIN_ID, networkId: 'testnet',
+    ...(feeBaseUnits === undefined ? {} : { feeBaseUnits }),
+  } as const);
   validatePreview(p);
   return p;
 }

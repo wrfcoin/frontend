@@ -122,3 +122,27 @@ it('mixed-case own address is lowercased: nonce URL is canonical and signing mat
   expect(await signVaultTransfer(preview, 'public test password'))
     .toEqual(await signVaultTransfer(p, 'public test password'));
 }, 30000);
+
+it('network fee: carries the burned fee from the nonce answer into the preview, display only', async () => {
+  const fetch = jest.fn<typeof globalThis.fetch>();
+  globalThis.fetch = fetch;
+  fetch.mockResolvedValueOnce(new Response(JSON.stringify({
+    nonce: '7', transfer_fee: { active: true, scheduled: true, base_units: '5000', wrf: '0.00005', burned: true },
+  }), { status: 200 }));
+  const preview = await previewVaultTransfer(p.from, p.to, '1.50000000');
+  expect(preview).toEqual({ ...p, feeBaseUnits: '5000' });
+  // The signed body is the same with or without a fee: the node declares and charges it.
+  expect(await signVaultTransfer(preview, 'public test password')).toEqual(await signVaultTransfer(p, 'public test password'));
+}, 30000);
+
+it.each([
+  ['active with zero', { active: true, scheduled: true, base_units: '0' }],
+  ['inactive with a figure', { active: false, scheduled: false, base_units: '5000' }],
+  ['a number', { active: true, scheduled: true, base_units: 5000 }],
+  ['no flags', { base_units: '5000' }],
+])('network fee: a malformed transfer_fee (%s) is left out, never read as zero', async (_label, fee) => {
+  const fetch = jest.fn<typeof globalThis.fetch>();
+  globalThis.fetch = fetch;
+  fetch.mockResolvedValueOnce(new Response(JSON.stringify({ nonce: '7', transfer_fee: fee }), { status: 200 }));
+  expect(await previewVaultTransfer(p.from, p.to, '1.50000000')).toEqual(p);
+});

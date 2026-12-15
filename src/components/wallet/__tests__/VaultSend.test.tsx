@@ -3,7 +3,7 @@ import React from 'react';
 import { jest, beforeEach, it, expect } from '@jest/globals';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 const p = { from: '0x' + '1'.repeat(40), to: '0x' + '2'.repeat(40), amountBaseUnits: '9007199254740991', nonce: '9007199254740993', chainId: '777', networkId: 'testnet' };
-const prepare = jest.fn<() => Promise<typeof p>>();
+const prepare = jest.fn<() => Promise<typeof p & { feeBaseUnits?: string }>>();
 const submit = jest.fn<(...args: unknown[]) => Promise<{ txHash: string }>>();
 const deviceCheck = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const deviceSubmit = jest.fn<(...args: unknown[]) => Promise<{ txHash: string }>>();
@@ -147,4 +147,36 @@ it('device key: no device key (or the feature off) keeps the password flow uncha
   expect(screen.queryByTestId('device-signs')).toBeNull();
   expect(screen.queryByTestId('device-fallback')).toBeNull();
   expect(screen.getByLabelText('Wallet password for this send')).toBeTruthy();
+});
+
+it('network fee: shows the burned fee the network reported in the review', async () => {
+  prepare.mockResolvedValue({ ...p, feeBaseUnits: '5000' });
+  await review();
+  expect(screen.getByTestId('send-review-fee').textContent).toBe('0.00005000 WRF (burned)');
+});
+
+it('network fee: says "None" when no fee is in force, and never guesses one when it is not reported', async () => {
+  prepare.mockResolvedValue({ ...p, feeBaseUnits: '0' });
+  await review();
+  expect(screen.getByTestId('send-review-fee').textContent).toBe('None');
+  cleanup();
+  prepare.mockResolvedValue(p);
+  await review();
+  expect(screen.getByTestId('send-review-fee').textContent).toBe('Not reported by the network');
+});
+
+it('network fee: refuses a send that leaves no room for the fee and says so; one that leaves room reviews', async () => {
+  prepare.mockResolvedValue({ ...p, amountBaseUnits: '250000000', feeBaseUnits: '5000' });
+  render(<VaultSend address={p.from} availableUnits="250000000" />);
+  fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
+  fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: p.to } });
+  fireEvent.change(screen.getByLabelText('Amount in WRF'), { target: { value: '2.5' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
+  await screen.findByText(/Amount plus the network fee \(0\.00005000 WRF, burned\) exceeds the available balance/);
+  expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
+  prepare.mockResolvedValue({ ...p, amountBaseUnits: '249995000', feeBaseUnits: '5000' });
+  fireEvent.change(screen.getByLabelText('Amount in WRF'), { target: { value: '2.49995' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
+  await screen.findByRole('button', { name: 'Confirm & Send' });
+  expect(submit).not.toHaveBeenCalled();
 });

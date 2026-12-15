@@ -49,6 +49,14 @@ const mask = (address: string) => (address.length <= 20 ? address : `${address.s
 export const ZERO_BALANCE_MESSAGE =
   'Nothing to send yet: this wallet has 0 WRF available. Testnet WRF arrives as weather rewards or as a transfer to this address.';
 export const EXCEEDS_AVAILABLE_MESSAGE = 'Amount exceeds the available balance.';
+/** The amount fits, but not with the burned network fee on top. */
+export const exceedsWithFeeMessage = (fee: string) =>
+  `Amount plus the network fee (${fee} WRF, burned) exceeds the available balance. Send a little less.`;
+/** Review row for the network fee: what the node reported, never a guess. */
+export function networkFeeLabel(feeBaseUnits: string | undefined, decimal: (units: string) => string): string {
+  if (feeBaseUnits === undefined) return 'Not reported by the network';
+  return feeBaseUnits === '0' ? 'None' : `${decimal(feeBaseUnits)} WRF (burned)`;
+}
 /** Base units the amount field represents, or null when it is empty or not a valid WRF amount. */
 function amountUnits(amount: string): bigint | null {
   if (!amount.trim()) return null;
@@ -152,6 +160,12 @@ export default function VaultSend({ address, availableUnits }: { address: string
     inFlight.current = true; setBusy(true); setError('');
     try {
       const next = await previewVaultTransfer(address.toLowerCase(), recipient, amount);
+      // The chain takes amount + fee from the sender; a send that leaves no room for the fee is refused in the block.
+      if (availableBase !== null && next.feeBaseUnits !== undefined
+        && BigInt(next.amountBaseUnits) + BigInt(next.feeBaseUnits) > availableBase) {
+        setError(exceedsWithFeeMessage(decimal(next.feeBaseUnits)));
+        return;
+      }
       setDevice(await checkThisDeviceCanSend(next).catch(() => null));
       setPreview(next);
     }
@@ -288,6 +302,8 @@ export default function VaultSend({ address, availableUnits }: { address: string
               <Typography component="dd" sx={{ ...ddSx, fontFamily: mono }}>{preview.from}</Typography>
               <Typography component="dt" sx={dtSx}>Recipient status</Typography>
               <Typography component="dd" sx={ddSx}>{UNKNOWN_RECIPIENT_MESSAGE}</Typography>
+              <Typography component="dt" sx={dtSx}>Network fee</Typography>
+              <Typography component="dd" sx={ddSx} data-testid="send-review-fee">{networkFeeLabel(preview.feeBaseUnits, decimal)}</Typography>
               <Typography component="dt" sx={dtSx}>Base units</Typography>
               <Typography component="dd" sx={{ ...ddSx, fontFamily: mono }}>{preview.amountBaseUnits}</Typography>
               <Typography component="dt" sx={dtSx}>Nonce</Typography>
