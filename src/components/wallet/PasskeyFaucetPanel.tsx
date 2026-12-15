@@ -7,6 +7,7 @@ import { WrfAlert } from '../DesignSystem/WrfAlert';
 import { palette } from '../DesignSystem/tokens';
 import { FAUCET_DISCLAIMER, faucetErrorCode, stationRegistrationService, type FaucetClaimResult } from '../../services/apiClient';
 import { ApiError } from '../../utils/apiError';
+import { WRFCOIN_NETWORK_ID, faucetOpenFrom } from '../../config/network';
 
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
@@ -15,7 +16,8 @@ const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
  * until an operator funds it, so only the exact build value `true` offers a claim.
  */
 function isFaucetOpen(): boolean {
-  return import.meta.env?.VITE_FAUCET_OPEN === 'true';
+  // Never on mainnet: zero balances at genesis, coins come from rewards only.
+  return faucetOpenFrom(WRFCOIN_NETWORK_ID, import.meta.env?.VITE_FAUCET_OPEN);
 }
 
 export const FAUCET_MESSAGES = {

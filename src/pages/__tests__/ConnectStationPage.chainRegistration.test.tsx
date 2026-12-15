@@ -19,7 +19,7 @@ const getStationRewardProgress = jest.fn<(...args: unknown[]) => Promise<unknown
 const submitStationOwnershipProof = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 
 await jest.unstable_mockModule('../../config/features', () => ({ FEATURES: features, default: features }));
-await jest.unstable_mockModule('../../config/network', () => ({ WRFCOIN_CHAIN_ID: '888' }));
+await jest.unstable_mockModule('../../config/network', () => ({ networkIdFrom: (r: unknown) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, WRFCOIN_NETWORK_ID: 'testnet', IS_MAINNET: false, NETWORK_LABEL: 'Testnet', faucetOpenFrom: (n: string, raw: unknown) => n === 'testnet' && raw === 'true', assertSigningNetwork: () => {}, WRFCOIN_CHAIN_ID: '888' }));
 await jest.unstable_mockModule('../../hooks/useOwnedFirstPartyAddress', () => ({ useOwnedFirstPartyAddress: () => null }));
 await jest.unstable_mockModule('react-router', () => ({ useNavigate: () => jest.fn() }));
 await jest.unstable_mockModule('../../services/walletVault', () => ({ readVault: () => null }));

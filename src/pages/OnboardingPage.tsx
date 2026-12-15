@@ -8,7 +8,7 @@ import { FAUCET_DISCLAIMER } from '../services/apiClient';
 // @ts-ignore - SocialLoginButton is a .jsx file
 import { SocialLoginButton } from '../components/auth/SocialLoginButton';
 import FEATURES from '../config/features';
-import { WRFCOIN_CHAIN_ID } from '../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, faucetOpenFrom } from '../config/network';
 import WebWalletSetup from '../components/wallet/WebWalletSetup';
 import { unlockReturnPath } from './unlockReturn';
 
@@ -57,7 +57,8 @@ function isPublicBuild(): boolean {
  * offering a claim that cannot succeed. Only the exact string `true` opens it.
  */
 function isFaucetOpen(): boolean {
-  return import.meta.env?.VITE_FAUCET_OPEN === 'true';
+  // Never on mainnet: zero balances at genesis, coins come from rewards only.
+  return faucetOpenFrom(WRFCOIN_NETWORK_ID, import.meta.env?.VITE_FAUCET_OPEN);
 }
 
 /**

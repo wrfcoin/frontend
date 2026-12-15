@@ -12,6 +12,7 @@ import { deriveAccount, bytesToHex } from '../walletCrypto/firstPartyKeys.ts';
 import { buildSignedTransfer, wrfToBaseUnits } from '../walletCrypto/transferPayload.ts';
 import { genericMessageSigningBytes } from '../walletCrypto/genericMessage.ts';
 import { assertOrdinarySendRecipient } from '../walletCrypto/recipientStatus.ts';
+import { assertSigningNetwork, networkIdFrom } from '../../config/network.ts';
 import {
   assertEd25519LoginChallenge,
   resolveEd25519LoginExpectations,
@@ -190,14 +191,17 @@ export class CustomWalletProvider extends BaseWalletProvider {
       const chainId = String(
         this.config?.chainId ?? import.meta.env?.VITE_WRFCOIN_CHAIN_ID ?? '',
       ).trim();
+      // The build's network (unset = testnet), the rule every signer uses (config/network.ts).
       const networkId = String(
-        this.config?.networkId ?? import.meta.env?.VITE_WRFCOIN_NETWORK_ID ?? '',
+        this.config?.networkId ?? networkIdFrom(import.meta.env?.VITE_WRFCOIN_NETWORK_ID) ?? '',
       ).trim();
       if (!chainId || !networkId) {
         throw new Error(
           'WRFCoin signing identity is not configured; refusing to sign',
         );
       }
+      // The pair must be this build's own, and the build's settings must agree (config/network.ts).
+      assertSigningNetwork(chainId, networkId);
       const payload = buildSignedTransfer({
         from: this.account,
         to: transaction.to,

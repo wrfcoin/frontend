@@ -19,6 +19,8 @@ const walletService = {
 await jest.unstable_mockModule('../../../utils/walletUtils.ts', () => ({ walletManager }));
 await jest.unstable_mockModule('../../secureWalletStorage.ts', () => ({ getSecureWallet: jest.fn() }));
 await jest.unstable_mockModule('../../apiClient/index.ts', () => ({ walletService }));
+// The testnet build these fixtures sign for (chain 777): the provider signs only for its own build's network.
+Reflect.set(globalThis, '__VITE_ENV__', { VITE_WRFCOIN_CHAIN_ID: '777' });
 
 const { CustomWalletProvider } = await import('../CustomWalletProvider.js');
 const { transparentTransferMessage } = await import('../../walletCrypto/transferPayload.ts');
@@ -70,7 +72,7 @@ describe('CustomWalletProvider signing boundary', () => {
 
   it('marks a legacy address receive-only and refuses to send', async () => {
     const provider = new CustomWalletProvider({
-      chainId: 'wrfcoin-testnet',
+      chainId: '777',
       networkId: 'testnet',
     });
     const connected = await provider.connect({ address: 'WrfLegacyAddress', mnemonic });
@@ -173,7 +175,7 @@ describe('CustomWalletProvider signing boundary', () => {
 
   it('submits only the client-signed transfer body', async () => {
     const provider = new CustomWalletProvider({
-      chainId: 'wrfcoin-testnet',
+      chainId: '777',
       networkId: 'testnet',
     });
     await provider.connect({ address, mnemonic });
@@ -194,14 +196,33 @@ describe('CustomWalletProvider signing boundary', () => {
   });
 
   it('refuses to sign when chain or network identity is unset', async () => {
-    const provider = new CustomWalletProvider();
-    await provider.connect({ address, mnemonic });
-    walletService.getNonce.mockResolvedValueOnce('3');
+    const build = Reflect.get(globalThis, '__VITE_ENV__');
+    Reflect.set(globalThis, '__VITE_ENV__', {});
+    try {
+      const provider = new CustomWalletProvider();
+      await provider.connect({ address, mnemonic });
+      walletService.getNonce.mockResolvedValueOnce('3');
 
-    await expect(provider.sendTransaction({
-      to: '0x1111111111111111111111111111111111111111',
-      amount: '1.25',
-    })).rejects.toThrow('signing identity is not configured');
+      await expect(provider.sendTransaction({
+        to: '0x1111111111111111111111111111111111111111',
+        amount: '1.25',
+      })).rejects.toThrow('signing identity is not configured');
+      expect(walletService.sendSignedTransaction).not.toHaveBeenCalled();
+    } finally {
+      Reflect.set(globalThis, '__VITE_ENV__', build);
+    }
+  });
+
+  it('refuses to sign for a pair that is not this build\'s network (Codex #152)', async () => {
+    for (const config of [{ chainId: '888', networkId: 'testnet' }, { chainId: '777', networkId: 'mainnet' }, { chainId: '111', networkId: 'mainnet' }]) {
+      const provider = new CustomWalletProvider(config);
+      await provider.connect({ address, mnemonic });
+      walletService.getNonce.mockResolvedValueOnce('3');
+      await expect(provider.sendTransaction({
+        to: '0x1111111111111111111111111111111111111111',
+        amount: '1.25',
+      })).rejects.toThrow('Wrong signing network');
+    }
     expect(walletService.sendSignedTransaction).not.toHaveBeenCalled();
   });
 
@@ -280,12 +301,12 @@ describe('CustomWalletProvider signing boundary', () => {
       expect(sign).not.toHaveBeenCalled();
     });
 
-    it('fails closed when the network is unset even though chain and origin are set', async () => {
-      const provider = new CustomWalletProvider({ walletAuthOrigin: ORIGIN, walletAuthChainId: '777' });
+    it('fails closed when a network override contradicts the build (unset = the testnet build)', async () => {
+      const provider = new CustomWalletProvider({ walletAuthOrigin: ORIGIN, walletAuthChainId: '777', walletAuthNetwork: 'mainnet' });
       await provider.connect({ address, mnemonic });
       const sign = jest.spyOn(provider.signingAccount, 'sign');
 
-      await expect(provider.signLoginChallenge(loginChallenge())).rejects.toThrow('network is not configured');
+      await expect(provider.signLoginChallenge(loginChallenge())).rejects.toThrow('contradicts');
       expect(sign).not.toHaveBeenCalled();
     });
 

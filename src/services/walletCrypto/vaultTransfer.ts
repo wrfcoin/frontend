@@ -1,4 +1,4 @@
-import { WRFCOIN_CHAIN_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork, type NetworkId } from '../../config/network';
 import { deriveAccount } from './firstPartyKeys';
 import {
   buildHybridSignedTransfer,
@@ -75,7 +75,7 @@ export interface TransferPreview {
   readonly amountBaseUnits: string;
   readonly nonce: string;
   readonly chainId: string;
-  readonly networkId: 'testnet';
+  readonly networkId: NetworkId;
   /** The burned network fee the node will charge, in base units, when the network reported it ("0": none). */
   readonly feeBaseUnits?: string;
 }
@@ -90,7 +90,7 @@ export function nativeAddress(value: string): string {
 export function validatePreview(p: TransferPreview): void {
   nativeAddress(p.from); nativeAddress(p.to);
   assertOrdinarySendRecipient(p.to);
-  if (!WRFCOIN_CHAIN_ID || p.chainId !== WRFCOIN_CHAIN_ID || p.networkId !== 'testnet') throw new Error('Wrong signing network');
+  assertSigningNetwork(p.chainId, p.networkId);
   // Match backend parseSignedTransfer's JSON-safe amount and u64 nonce bounds.
   if (!/^[1-9][0-9]*$/.test(p.amountBaseUnits) || BigInt(p.amountBaseUnits) > 9007199254740991n) {
     throw new Error('Amount must be positive and at most 9007199254740991 base units');
@@ -107,9 +107,10 @@ export async function previewVaultTransfer(fromInput: string, to: string, amount
   assertOrdinarySendRecipient(to);
   const amountBaseUnits = wrfToBaseUnits(amount).toString();
   if (!WRFCOIN_CHAIN_ID) throw new Error('Signing chain is not configured');
+  assertSigningNetwork(WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID);
   const { nonce, feeBaseUnits } = await getNonceAndFee(from);
   const p = Object.freeze({
-    from, to, amountBaseUnits, nonce, chainId: WRFCOIN_CHAIN_ID, networkId: 'testnet',
+    from, to, amountBaseUnits, nonce, chainId: WRFCOIN_CHAIN_ID, networkId: WRFCOIN_NETWORK_ID,
     ...(feeBaseUnits === undefined ? {} : { feeBaseUnits }),
   } as const);
   validatePreview(p);

@@ -19,7 +19,7 @@ const withOwnerKey = jest.fn(async (_owner: string, password: string, run: (a: u
   return run({ publicKey: ed25519.getPublicKey(seed), address: vectors.account, sign: (m: Uint8Array) => ed25519.sign(m, seed) });
 });
 await jest.unstable_mockModule('../deviceSession', () => ({ withOwnerKey }));
-await jest.unstable_mockModule('../../../config/network', () => ({ WRFCOIN_CHAIN_ID: '888' }));
+await jest.unstable_mockModule('../../../config/network', () => ({ networkIdFrom: (r: unknown) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, WRFCOIN_NETWORK_ID: 'testnet', IS_MAINNET: false, NETWORK_LABEL: 'Testnet', faucetOpenFrom: (n: string, raw: unknown) => n === 'testnet' && raw === 'true', assertSigningNetwork: () => {}, WRFCOIN_CHAIN_ID: '888' }));
 
 const {
   allowlistDecision, assertSecurityKey, fetchSendAllowlist, hoursToDelayBlocks,

@@ -482,20 +482,27 @@ describe('WalletAuthService', () => {
       expect(Buffer.from(utf8TransferPreimage).includes(Buffer.from('7f7f7f7f7f000000', 'hex'))).toBe(true);
     });
 
-    it('resolves expectations only from build config: unset network or origin fails closed', () => {
+    it('resolves expectations only from build config: unset origin fails closed; unset network is the testnet build', () => {
       const full = {
         VITE_WALLET_AUTH_ORIGIN: ORIGIN,
         VITE_WRFCOIN_CHAIN_ID: '777',
         VITE_WRFCOIN_NETWORK_ID: 'testnet',
       };
       expect(resolveEd25519LoginExpectations(VECTOR_SUB, {}, full)).toEqual(EXPECT);
-      // network must never default (e.g. to 'testnet')
+      // An unset network is the testnet build, exactly as config/network.ts and every signer read it (Codex #152).
+      expect(resolveEd25519LoginExpectations(VECTOR_SUB, {}, { ...full, VITE_WRFCOIN_NETWORK_ID: undefined })).toEqual(EXPECT);
+      expect(resolveEd25519LoginExpectations(VECTOR_SUB, {}, { ...full, VITE_WRFCOIN_NETWORK_ID: '' })).toEqual(EXPECT);
+      // A value that names neither network, or overrides that contradict the build, fail closed.
       expect(() =>
-        resolveEd25519LoginExpectations(VECTOR_SUB, {}, { ...full, VITE_WRFCOIN_NETWORK_ID: undefined }),
+        resolveEd25519LoginExpectations(VECTOR_SUB, {}, { ...full, VITE_WRFCOIN_NETWORK_ID: 'devnet' }),
       ).toThrow('network is not configured');
+      expect(() => resolveEd25519LoginExpectations(VECTOR_SUB, { networkId: 'mainnet' }, full)).toThrow('contradicts');
       expect(() =>
-        resolveEd25519LoginExpectations(VECTOR_SUB, {}, { ...full, VITE_WRFCOIN_NETWORK_ID: '' }),
-      ).toThrow('network is not configured');
+        resolveEd25519LoginExpectations(VECTOR_SUB, {}, { ...full, VITE_WALLET_AUTH_CHAIN_ID: '111' }),
+      ).toThrow('contradicts');
+      expect(() =>
+        resolveEd25519LoginExpectations(VECTOR_SUB, {}, { ...full, VITE_WRFCOIN_CHAIN_ID: '111' }),
+      ).toThrow('does not belong');
       // origin must come from config, never window.location.origin
       expect(window.location.origin).toBeTruthy();
       expect(() =>

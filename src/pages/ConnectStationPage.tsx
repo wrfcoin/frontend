@@ -62,6 +62,7 @@ import { passkeyRecordAddress } from '../services/walletCrypto/passkey';
 import { readVault } from '../services/walletVault';
 import { UNLOCK_RETURN_STATE } from './unlockReturn';
 import { darkDisabledButton, lightDisabledButton } from '../theme';
+import { WRFCOIN_NETWORK_ID, faucetOpenFrom } from '../config/network';
 
 /**
  * The public build (W28, owner ruling 2026-10-02 #14): a station joins with the visitor's ONE wallet, the one
@@ -533,7 +534,8 @@ interface FundStepProps {
  * switch as /onboarding: only the exact build value `true` opens the claim (infra#1176 passes it through).
  */
 function isFaucetOpen(): boolean {
-  return import.meta.env?.VITE_FAUCET_OPEN === 'true';
+  // Never on mainnet: zero balances at genesis, coins come from rewards only.
+  return faucetOpenFrom(WRFCOIN_NETWORK_ID, import.meta.env?.VITE_FAUCET_OPEN);
 }
 
 export function FundStep({ address, onContinue }: FundStepProps) {

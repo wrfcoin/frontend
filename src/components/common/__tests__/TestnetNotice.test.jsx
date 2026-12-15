@@ -56,9 +56,11 @@ test('works when storage is unavailable: the banner shows, dismissal still hides
 test('the global app shell mounts the notice outside page content and the taskbar carries the chip', () => {
   const app = readFileSync('src/App.jsx', 'utf8');
   expect(app).toContain('import TestnetNotice from \'./components/common/TestnetNotice\';');
-  expect(app).toMatch(/<TestnetNotice \/>\s*<AppContent \/>/);
+  // Mainnet launch: the testnet notice and chip belong to the testnet build only; the network switch is always there.
+  expect(app).toMatch(/\{!IS_MAINNET && <TestnetNotice \/>\}\s*<AppContent \/>/);
   const taskbar = readFileSync('src/components/Navigation/StartMenu.jsx', 'utf8');
-  expect(taskbar).toContain('<TestnetChip />');
+  expect(taskbar).toContain('{!IS_MAINNET && <TestnetChip />}');
+  expect(taskbar).toContain('<NetworkSwitch />');
 });
 
 test('the canonical public document is bundled for invitees', () => {

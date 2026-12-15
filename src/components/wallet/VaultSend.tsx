@@ -40,14 +40,16 @@ import {
   type AllowlistDecision,
 } from '../../services/walletCrypto/protections';
 import { formatCountdown } from '../../services/walletCrypto/chainProtections';
+import { IS_MAINNET } from '../../config/network';
 
 const decimal = (units: string) => `${BigInt(units) / 100000000n}.${(BigInt(units) % 100000000n).toString().padStart(8, '0')}`;
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 const mask = (address: string) => (address.length <= 20 ? address : `${address.slice(0, 10)}…${address.slice(-8)}`);
 
 /** The form knows the available balance; a transfer it cannot cover is refused before any preview. */
-export const ZERO_BALANCE_MESSAGE =
-  'Nothing to send yet: this wallet has 0 WRF available. Testnet WRF arrives as weather rewards or as a transfer to this address.';
+export const ZERO_BALANCE_MESSAGE = IS_MAINNET
+  ? 'Nothing to send yet: this wallet has 0 WRF available. WRF arrives as weather-station rewards or as a transfer to this address.'
+  : 'Nothing to send yet: this wallet has 0 WRF available. Testnet WRF arrives as weather rewards or as a transfer to this address.';
 export const EXCEEDS_AVAILABLE_MESSAGE = 'Amount exceeds the available balance.';
 /** The amount fits, but not with the burned network fee on top. */
 export const exceedsWithFeeMessage = (fee: string) =>

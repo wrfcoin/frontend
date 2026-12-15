@@ -519,9 +519,8 @@ body.light-mode .current-location span { color: #475569; }
   }
 }
 
-/* Small mobile devices: Start, the page navigator, the testnet chip, the theme
-   toggle and the clock must all fit in 390 px without the clock wrapping or
-   being pushed past the edge. */
+/* Small mobile devices: Start, the page navigator, the network switch, the
+   testnet chip and the theme toggle must all fit in 390 px. */
 @media screen and (max-width: 480px) {
   .taskbar {
     padding: 0 8px;
@@ -567,11 +566,10 @@ body.light-mode .current-location span { color: #475569; }
     display: none;
   }
 
+  /* The Mainnet/Testnet switch takes the clock's place on phones: the phone shows the time itself, and
+     the page label keeps room to read (it shrank to one letter with both). */
   .time-display {
-    font-size: 11px;
-    padding: 2px;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
+    display: none;
   }
 
   .theme-toggle-btn {

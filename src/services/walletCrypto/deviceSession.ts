@@ -12,7 +12,7 @@
  * Every relay goes to the same-origin backend, like vaultTransfer.ts.
  */
 import { ApiClient } from '../apiClient/client';
-import { WRFCOIN_CHAIN_ID } from '../../config/network';
+import { WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../../config/network';
 import { readVault, unlockVault } from '../walletVault';
 import { deriveAccount, bytesToHex } from './firstPartyKeys';
 import { assertReviewedQuoteStillHolds, nativeAddress, validatePreview, type TransferPreview } from './vaultTransfer';
@@ -91,6 +91,8 @@ export async function registerThisDevice(input: {
   const owner = nativeAddress(input.owner.toLowerCase());
   const list = await fetchSessionKeys(owner);
   if (!list.feature_active) throw new Error(FEATURE_OFF_MESSAGE);
+  // The node's chain must be this build's own (session-key messages carry the chain id only).
+  assertSigningNetwork(String(list.chain_id), WRFCOIN_NETWORK_ID);
   const device = await getOrCreateDeviceKey(owner);
   const grant = defaultGrant({ publicKey: device.publicKeyHex, nextHeight: list.next_height, recipients: input.recipients });
   const base = { chainId: list.chain_id, owner, registrationNonce: list.next_registration_nonce, grant };
@@ -106,6 +108,8 @@ export async function revokeThisDevice(input: { owner: string; password: string;
   const owner = nativeAddress(input.owner.toLowerCase());
   const list = await fetchSessionKeys(owner);
   if (!list.feature_active) throw new Error(FEATURE_OFF_MESSAGE);
+  // The node's chain must be this build's own (session-key messages carry the chain id only).
+  assertSigningNetwork(String(list.chain_id), WRFCOIN_NETWORK_ID);
   const body = await withOwnerKey(owner, input.password, account => revokeActionBody({
     chainId: list.chain_id, owner, sessionKey: input.record.session_key.toLowerCase(),
     registrationNonce: input.record.registration_nonce,
@@ -167,7 +171,7 @@ export async function submitDeviceTransfer(
   const refusal = recipientRefusal(p.to);
   if (refusal) throw new DeviceSendRefusedError(refusal);
   validatePreview(p);
-  if (!WRFCOIN_CHAIN_ID || p.chainId !== WRFCOIN_CHAIN_ID) throw new Error('Wrong signing network');
+  assertSigningNetwork(p.chainId, p.networkId);
   const device = await loadDeviceKey(p.from);
   if (!device) throw new Error('This device has no key');
   // The nonce, the network fee and the balance must still be what was reviewed (fresh review otherwise).

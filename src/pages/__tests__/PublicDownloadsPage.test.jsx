@@ -229,7 +229,7 @@ it('shows the real testnet genesis hash on the command-line wallet card, never a
   expect(TESTNET_GENESIS_HASH).toBe('553a3758386d9631037d7469686acb4a121ced81dcf5cde256e2d05667c5f332');
   const cli = screen.getByTestId('download-cli-wallet');
   expect(cli).toHaveTextContent(TESTNET_GENESIS_HASH);
-  expect(within(cli).getByRole('button', { name: 'Copy the genesis hash' })).toBeInTheDocument();
+  expect(within(cli).getByRole('button', { name: 'Copy the testnet genesis hash' })).toBeInTheDocument();
   expect(screen.getByTestId('public-downloads').textContent).not.toMatch(/placeholder|genesis-hash>|<888/i);
 });
 

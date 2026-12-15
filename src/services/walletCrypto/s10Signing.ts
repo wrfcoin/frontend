@@ -1,10 +1,10 @@
-import { WRFCOIN_CHAIN_ID } from '../../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, NETWORK_CONFIG_ERROR, type NetworkId } from '../../config/network';
 import { ed25519 } from '@noble/curves/ed25519.js';
 import { sha3_256 } from '@noble/hashes/sha3.js';
 import { bytesToHex, type FirstPartyAccount } from './firstPartyKeys';
 
 export type OwnerAction = 'report_stolen' | 'unfreeze' | 'deactivate' | 'reactivate';
-interface StationFields { chainId: string; networkId: 'testnet'; stationId: string }
+interface StationFields { chainId: string; networkId: NetworkId; stationId: string }
 export interface VoteFields { proposalId: string; approve: boolean }
 export interface SecurityFields extends StationFields {
   ownerAddress: string; action: OwnerAction; actionNonce: bigint; expiresAtHeight: bigint;
@@ -62,7 +62,7 @@ function unhex(s: string, size: number): Uint8Array {
 }
 function addressOf(key: Uint8Array): string { return bytesToHex(sha3_256(key).slice(0, 20)); }
 function station(f: StationFields): Uint8Array {
-  if (!WRFCOIN_CHAIN_ID || f.chainId !== WRFCOIN_CHAIN_ID || f.networkId !== 'testnet' || typeof f.stationId !== 'string' || /\s/.test(f.stationId)) fail();
+  if (NETWORK_CONFIG_ERROR || !WRFCOIN_CHAIN_ID || f.chainId !== WRFCOIN_CHAIN_ID || f.networkId !== WRFCOIN_NETWORK_ID || typeof f.stationId !== 'string' || /\s/.test(f.stationId)) fail();
   return concat(frame(f.chainId), frame(f.networkId), frame(f.stationId));
 }
 export function governanceVoteMessage(f: VoteFields): Uint8Array {
