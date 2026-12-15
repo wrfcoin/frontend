@@ -307,6 +307,16 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(check));
   expect(steps[1]).toHaveTextContent('must match the SHA-256 above');
 
+  const join = screen.getByTestId('windows-node-join');
+  expect(join).toHaveTextContent('testnet chain 888');
+  expect(join).toHaveTextContent('seed.wrfcoin.com');
+  expect(join).toHaveTextContent('at least one peer');
+  expect(join).toHaveTextContent('block height');
+  expect(join).toHaveTextContent('P2P 9000');
+  expect(join).toHaveTextContent('P2P 9010');
+  expect(join).toHaveTextContent('http://127.0.0.1:8566/dashboard');
+  expect(within(join).getByRole('link', { name: /Windows testnet walkthrough/ })).toHaveAttribute('href',
+    'https://github.com/wrfcoin/frontend/blob/main/docs/windows-testnet-join.md');
   expect(screen.getByTestId('windows-node-use')).toHaveTextContent('WRFCoin Node starts the node in the background and opens its dashboard at http://127.0.0.1:8556/dashboard. Stop WRFCoin Node stops it.');
   expect(screen.getByTestId('windows-node-use')).toHaveTextContent('%LOCALAPPDATA%\\WRFCoin');
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('testnet preview and the installer is not code-signed yet');

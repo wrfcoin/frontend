@@ -59,6 +59,7 @@ export const LINKS = {
   quickstart: 'https://github.com/wrfcoin/docs/blob/main/testnet/quickstart.md',
   joinGuide: 'https://github.com/wrfcoin/infra/blob/main/testnet/JOIN_TESTNET.md',
   nodeSource: 'https://github.com/wrfcoin/core4',
+  windowsJoin: 'https://github.com/wrfcoin/frontend/blob/main/docs/windows-testnet-join.md',
   windowsGuide: 'https://github.com/wrfcoin/core4/blob/main/docs/operator/windows-node.md',
   statusPageWork: 'https://github.com/wrfcoin/docs/blob/main/testnet/node-status.md',
   androidReleases: 'https://github.com/wrfcoin/mobile/releases',
@@ -218,6 +219,19 @@ function WindowsNode({ state, artifact }) {
         </li>
       </ol>
       <p className="dl-req" data-testid="windows-node-use"><strong>Using it</strong> From the Start menu, <strong>WRFCoin Node</strong> starts the node in the background and opens its dashboard at <span className="dl-mono">{WINDOWS_DASHBOARD_URL}</span>. <strong>Stop WRFCoin Node</strong> stops it. Your node keeps its data in <span className="dl-mono">%LOCALAPPDATA%\WRFCoin</span>. It only syncs and needs no incoming connections, so choosing <em>Deny</em> if Windows Firewall asks is fine.</p>
+      <div data-testid="windows-node-join">
+        <h4 className="dl-sub">Join testnet chain 888</h4>
+        <p className="dl-req">
+          The app connects through <span className="dl-mono">seed.wrfcoin.com</span> automatically.
+          Look for at least one peer and a rising block height on the dashboard. Once caught up, the height follows new blocks.
+        </p>
+        <p className="dl-req">
+          Preview 11 defaults to API 8556 and P2P 9000. If another node uses those ports, configure API 8566
+          and P2P 9010 in <span className="dl-mono">reachable.conf</span>. Restart the app and open{' '}
+          <span className="dl-mono">http://127.0.0.1:8566/dashboard</span>.
+        </p>
+        <ExternalLink className="dl-link" href={LINKS.windowsJoin}>Windows testnet walkthrough</ExternalLink>
+      </div>
       <WrfAlert severity="info" role="note" className="dl-alert" data-testid="windows-node-unsigned">
         This is a testnet preview and the installer is not code-signed yet, so Windows may say it protected your PC and Microsoft Defender may flag it. A matching hash proves this is the file we published, not that it is harmless. If the hash matched, choose <strong>More info</strong>, then <strong>Run anyway</strong>.
         {' '}If Defender quarantines it, leave it there: <strong>do not add an antivirus exclusion or turn Defender off</strong>. Update Defender, download again and check the hash. If it is still flagged, wait for a newer build and <a href={LINKS.reportBug} target="_blank" rel="noopener noreferrer">tell us</a>.
