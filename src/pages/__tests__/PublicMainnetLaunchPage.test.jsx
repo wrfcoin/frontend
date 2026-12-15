@@ -41,6 +41,15 @@ describe('PublicMainnetLaunchPage', () => {
     expect(screen.getByTestId('mainnet-status')).toHaveTextContent(`${LAUNCH.status}.`);
   });
 
+  it('states the owner-approved supply line: a fixed 21,000,000 maximum, re-issuing only burned coins', () => {
+    renderPage();
+    expect(screen.getByTestId('mainnet-max-supply')).toHaveTextContent(
+      'Maximum supply: 21,000,000 WRF. Later rewards re-issue only burned coins.',
+    );
+    expect(screen.getByTestId('mainnet-status')).toHaveTextContent('18:00 UTC');
+    expect(screen.getByTestId('mainnet-status')).toHaveTextContent('001');
+  });
+
   it('shows every reward path as "To be confirmed" while none is confirmed', () => {
     expect(REWARD_PATHS.length).toBeGreaterThan(0);
     expect(REWARD_PATHS.every(p => p.status === 'tbc')).toBe(true);

@@ -22,6 +22,7 @@ export const LAUNCH = {
   statusNote: 'Mainnet has not started. This page changes when it does.',
   chainId: '001',
   networkId: 'mainnet',
+  maxSupply: 'Maximum supply: 21,000,000 WRF. Later rewards re-issue only burned coins.',
 };
 
 /** The ways to earn WRF on mainnet. status: 'tbc' until the path has passed end to end on mainnet. */
@@ -57,7 +58,7 @@ const STATUS_LABEL = { live: 'Live', tbc: 'To be confirmed', off: 'Not at launch
 /** Launch documents. url null = reserved, not published yet. */
 export const LAUNCH_DOCS = [
   { key: 'genesis', name: 'Genesis file and hashes', what: 'The exact starting state of the chain. All balances start at zero.', url: null },
-  { key: 'emission', name: 'Emission schedule', what: 'How many WRF each block creates, how that shrinks over time, and how it is split.', url: null },
+  { key: 'emission', name: 'Emission schedule', what: 'How many WRF each block creates, how that shrinks over time, how burned coins are re-issued, and how it is split.', url: null },
   { key: 'keys', name: 'Team-run keys and infrastructure', what: 'Every block producer, attester and governance key the project runs, and every service it operates.', url: null },
   { key: 'earned', name: 'How WRF is earned and verified', what: 'One reading and one forecast traced from submission to reward, and how to check it on your own node.', url: null },
   { key: 'join', name: 'Join guide', what: 'Wallet, station, phone and node steps for mainnet.', url: null },
@@ -103,6 +104,7 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
         <dl className="fc-kv ml-kv" data-testid="mainnet-status">
           <dt>Status</dt><dd><strong>{launch.status}</strong>. {launch.statusNote}</dd>
           <dt>Target</dt><dd>{launch.target}, {launch.targetTime}</dd>
+          <dt>Supply</dt><dd data-testid="mainnet-max-supply">{launch.maxSupply}</dd>
           <dt>Chain ID</dt><dd><span className="ml-mono">{launch.chainId}</span> (network id <span className="ml-mono">{launch.networkId}</span>)</dd>
           <dt>Testnet</dt><dd>Chain 888 keeps running as the test network.</dd>
         </dl>
