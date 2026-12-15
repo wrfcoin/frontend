@@ -20,6 +20,7 @@ const { default: PublicPolicyPage } = await import('../pages/PublicPolicyPage');
 const { default: PublicDownloadsPage } = await import('../pages/PublicDownloadsPage');
 const { default: PublicForecastersPage } = await import('../pages/PublicForecastersPage');
 const { default: PublicCompetitionsPage } = await import('../pages/PublicCompetitionsPage');
+const { default: PublicMainnetLaunchPage } = await import('../pages/PublicMainnetLaunchPage');
 
 const AXE_OPTIONS = {
   rules: {
@@ -75,6 +76,7 @@ const pages = [
   ['downloads', () => render(<MemoryRouter initialEntries={['/downloads']}><PublicDownloadsPage /></MemoryRouter>), () => screen.findAllByRole('heading')],
   ['forecasters', () => render(<MemoryRouter><PublicForecastersPage /></MemoryRouter>), () => screen.findAllByTestId('forecaster-row')],
   ['competitions', () => render(<MemoryRouter><PublicCompetitionsPage /></MemoryRouter>), () => screen.findAllByTestId('competition-row')],
+  ['mainnet', () => render(<MemoryRouter initialEntries={['/mainnet']}><PublicMainnetLaunchPage /></MemoryRouter>), () => screen.findByRole('heading', { level: 1 })],
 ];
 
 test.each(pages)('%s has no serious or critical axe finding', async (_name, mount, settled) => {
