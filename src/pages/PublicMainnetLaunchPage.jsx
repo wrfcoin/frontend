@@ -20,7 +20,7 @@ export const LAUNCH = {
   targetTime: '18:00 UTC (10:00 Pacific)',
   status: 'Preparing',
   statusNote: 'Mainnet has not started. This page changes when it does.',
-  chainId: '001',
+  chainId: '111',
   networkId: 'mainnet',
   maxSupply: 'Planned maximum in existence: 21,000,000 WRF. Tail rewards would only reissue previously burned WRF.',
   circulatingSupply:

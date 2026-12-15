@@ -44,12 +44,13 @@ describe('PublicMainnetLaunchPage', () => {
   });
 
   it('states the supply as planned policy: a 21,000,000 maximum in existence, the tail reissuing only burned WRF', () => {
-    renderPage();
+    const { container } = renderPage();
     expect(screen.getByTestId('mainnet-max-supply')).toHaveTextContent(
       'Planned maximum in existence: 21,000,000 WRF. Tail rewards would only reissue previously burned WRF.',
     );
     expect(screen.getByTestId('mainnet-status')).toHaveTextContent('18:00 UTC');
-    expect(screen.getByTestId('mainnet-status')).toHaveTextContent('001');
+    expect(screen.getByTestId('mainnet-status')).toHaveTextContent('111');
+    expect(container.textContent).not.toContain('001');
   });
 
   it('defines circulating supply from chain state and lists every excluded balance', () => {
