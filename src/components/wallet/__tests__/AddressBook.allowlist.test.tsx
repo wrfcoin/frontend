@@ -14,7 +14,7 @@ const MOM = '0x' + '2'.repeat(40);
 const STRANGER = '0x' + '3'.repeat(40);
 const prepare = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const submit = jest.fn<(...args: unknown[]) => Promise<{ txHash: string }>>();
-await jest.unstable_mockModule('../../../services/walletCrypto/vaultTransfer', () => ({ previewVaultTransfer: prepare, submitVaultTransfer: submit }));
+await jest.unstable_mockModule('../../../services/walletCrypto/vaultTransfer', () => ({ previewVaultTransfer: prepare, submitVaultTransfer: submit, QUOTE_CHANGED_MESSAGE: 'quote changed', BALANCE_CHANGED_MESSAGE: 'balance changed' }));
 // This browser's device key (session key): the same allowlist must stop it too.
 class DeviceSendRefusedError extends Error {}
 const deviceCheck = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -42,7 +42,7 @@ beforeEach(() => {
   now = T0;
   jest.spyOn(Date, 'now').mockImplementation(() => now);
   __resetAddressBookForTests({ ...memoryStore(), persistent: true });
-  prepare.mockReset().mockResolvedValue({ from, to: MOM, amountBaseUnits: '100000000', nonce: '1', chainId: '888', networkId: 'testnet' });
+  prepare.mockReset().mockResolvedValue({ from, to: MOM, amountBaseUnits: '100000000', nonce: '1', chainId: '888', networkId: 'testnet', feeBaseUnits: '0' });
   submit.mockReset().mockResolvedValue({ txHash: 'h' });
   deviceCheck.mockReset().mockResolvedValue({ ok: false, reason: 'no-key' });
   // Like the real submitDeviceTransfer: the allowlist check runs before anything is signed.
@@ -114,7 +114,7 @@ describe('Send with the allowlist', () => {
     cleanup();
   }
   const openSend = () => {
-    render(<VaultSend address={from} />);
+    render(<VaultSend address={from} availableUnits="100000000000" />);
     fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
   };
 
@@ -151,8 +151,8 @@ describe('Send with the allowlist', () => {
 
   it('device key: a send the device could sign alone is still refused once the allowlist is on', async () => {
     deviceCheck.mockResolvedValue({ ok: true });
-    prepare.mockResolvedValue({ from, to: STRANGER, amountBaseUnits: '100000000', nonce: '1', chainId: '888', networkId: 'testnet' });
-    render(<><VaultSend address={from} /><AddressBookButton /></>);
+    prepare.mockResolvedValue({ from, to: STRANGER, amountBaseUnits: '100000000', nonce: '1', chainId: '888', networkId: 'testnet', feeBaseUnits: '0' });
+    render(<><VaultSend address={from} availableUnits="100000000000" /><AddressBookButton /></>);
     fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
     fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: STRANGER } });
     fireEvent.change(screen.getByLabelText('Amount in WRF'), { target: { value: '1' } });

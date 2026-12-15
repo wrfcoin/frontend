@@ -7,7 +7,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import { previewVaultTransfer, submitVaultTransfer, type TransferPreview } from '../../services/walletCrypto/vaultTransfer';
+import { BALANCE_CHANGED_MESSAGE, QUOTE_CHANGED_MESSAGE, previewVaultTransfer, submitVaultTransfer, type TransferPreview } from '../../services/walletCrypto/vaultTransfer';
 import {
   fetchTaggedKeyStatus,
   suiteFromTaggedKeyStatus,
@@ -52,6 +52,12 @@ export const EXCEEDS_AVAILABLE_MESSAGE = 'Amount exceeds the available balance.'
 /** The amount fits, but not with the burned network fee on top. */
 export const exceedsWithFeeMessage = (fee: string) =>
   `Amount plus the network fee (${fee} WRF, burned) exceeds the available balance. Send a little less.`;
+/** No valid fee quote: nothing can be confirmed until the node's fee is known. */
+export const FEE_UNAVAILABLE_MESSAGE = 'The network fee could not be read, so this transfer cannot be checked against your balance. Try again in a moment.';
+/** No balance read: amount + fee cannot be checked, so nothing can be confirmed. */
+export const BALANCE_UNKNOWN_MESSAGE = 'Your available balance could not be read, so this transfer cannot be checked. Reload the wallet and try again.';
+/** Messages from the last check before submit that are safe to show as they are (they ask for a fresh review). */
+const REVIEW_AGAIN_MESSAGES = new Set([QUOTE_CHANGED_MESSAGE, BALANCE_CHANGED_MESSAGE]);
 /** Review row for the network fee: what the node reported, never a guess. */
 export function networkFeeLabel(feeBaseUnits: string | undefined, decimal: (units: string) => string): string {
   if (feeBaseUnits === undefined) return 'Not reported by the network';
@@ -160,9 +166,11 @@ export default function VaultSend({ address, availableUnits }: { address: string
     inFlight.current = true; setBusy(true); setError('');
     try {
       const next = await previewVaultTransfer(address.toLowerCase(), recipient, amount);
-      // The chain takes amount + fee from the sender; a send that leaves no room for the fee is refused in the block.
-      if (availableBase !== null && next.feeBaseUnits !== undefined
-        && BigInt(next.amountBaseUnits) + BigInt(next.feeBaseUnits) > availableBase) {
+      // The chain takes amount + fee from the sender: a review needs a valid fee quote and a known balance that
+      // covers both, or the block refuses the transfer after it was "submitted".
+      if (next.feeBaseUnits === undefined) { setError(FEE_UNAVAILABLE_MESSAGE); return; }
+      if (availableBase === null) { setError(BALANCE_UNKNOWN_MESSAGE); return; }
+      if (BigInt(next.amountBaseUnits) + BigInt(next.feeBaseUnits) > availableBase) {
         setError(exceedsWithFeeMessage(decimal(next.feeBaseUnits)));
         return;
       }
@@ -172,12 +180,16 @@ export default function VaultSend({ address, availableUnits }: { address: string
     catch { setError(PREPARE_FAILED_MESSAGE); }
     finally { inFlight.current = false; setBusy(false); }
   };
+  // Confirmation only for a review with a valid fee quote that the known balance covers (both paths).
+  const reviewAffordable = (p: TransferPreview) => p.feeBaseUnits !== undefined && availableBase !== null
+    && BigInt(p.amountBaseUnits) + BigInt(p.feeBaseUnits) <= availableBase;
   const confirmWithDevice = async () => {
-    if (!preview || inFlight.current) return;
+    if (!preview || inFlight.current || !reviewAffordable(preview)) return;
     inFlight.current = true; setBusy(true); setError('');
     try { setHash((await submitDeviceTransfer(preview, to => guard.refusal(to, Date.now()))).txHash); setPreview(null); }
     catch (e) {
       if (e instanceof DeviceSendRefusedError) { setPreview(null); setError(e.message); return; }
+      if (e instanceof Error && REVIEW_AGAIN_MESSAGES.has(e.message)) { setPreview(null); setError(e.message); return; }
       const code = errorCode(e);
       if (code === 'SESSION_KEY_LIMIT' || code === 'FEATURE_NOT_ACTIVE' || code === 'AUTHORIZATION_INVALID') {
         // The node said no to the device key: nothing was sent. Keep the review; ask for the password.
@@ -190,6 +202,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
   };
   const confirm = async () => {
     if (!preview || inFlight.current) return;
+    if (!reviewAffordable(preview)) { if (password.current) password.current.value = ''; setPreview(null); setError(FEE_UNAVAILABLE_MESSAGE); return; }
     // Checked again at the moment of signing (device key or password): the allowlist may have been turned on since the review.
     const refusal = guard.refusal(preview.to, Date.now()) ?? chainCheck(preview.to);
     if (refusal) { if (password.current) password.current.value = ''; setPreview(null); setError(refusal); return; }
@@ -207,7 +220,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
     try { setHash((await pending).txHash); setPreview(null); }
     catch (e) {
       const message = e instanceof Error ? e.message : '';
-      setError(message === KEY_CANCELLED_MESSAGE || message === KEY_WRONG_SITE_MESSAGE ? message : NOT_CONFIRMED_MESSAGE);
+      setError(message === KEY_CANCELLED_MESSAGE || message === KEY_WRONG_SITE_MESSAGE || REVIEW_AGAIN_MESSAGES.has(message) ? message : NOT_CONFIRMED_MESSAGE);
       setPreview(null);
     } finally { inFlight.current = false; setBusy(false); }
   };

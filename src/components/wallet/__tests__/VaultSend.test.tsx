@@ -2,12 +2,16 @@
 import React from 'react';
 import { jest, beforeEach, it, expect } from '@jest/globals';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-const p = { from: '0x' + '1'.repeat(40), to: '0x' + '2'.repeat(40), amountBaseUnits: '9007199254740991', nonce: '9007199254740993', chainId: '777', networkId: 'testnet' };
-const prepare = jest.fn<() => Promise<typeof p & { feeBaseUnits?: string }>>();
+// A reviewed transfer always carries the node's fee quote ('0': none in force).
+const p = { from: '0x' + '1'.repeat(40), to: '0x' + '2'.repeat(40), amountBaseUnits: '9007199254740991', nonce: '9007199254740993', chainId: '777', networkId: 'testnet', feeBaseUnits: '0' };
+const PLENTY = '18446744073709551615';
+const prepare = jest.fn<() => Promise<Omit<typeof p, 'feeBaseUnits'> & { feeBaseUnits?: string }>>();
 const submit = jest.fn<(...args: unknown[]) => Promise<{ txHash: string }>>();
 const deviceCheck = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const deviceSubmit = jest.fn<(...args: unknown[]) => Promise<{ txHash: string }>>();
-await jest.unstable_mockModule('../../../services/walletCrypto/vaultTransfer', () => ({ previewVaultTransfer: prepare, submitVaultTransfer: submit }));
+const QUOTE_CHANGED_MESSAGE = 'The network fee or nonce changed. Review the transfer again.';
+const BALANCE_CHANGED_MESSAGE = 'Your available balance no longer covers the amount plus the network fee. Review the transfer again.';
+await jest.unstable_mockModule('../../../services/walletCrypto/vaultTransfer', () => ({ previewVaultTransfer: prepare, submitVaultTransfer: submit, QUOTE_CHANGED_MESSAGE, BALANCE_CHANGED_MESSAGE }));
 const realDeviceSession = { errorCode: (e: any) => (typeof e?.details?.code === 'string' ? e.details.code : null) };
 await jest.unstable_mockModule('../../../services/walletCrypto/deviceSession', () => ({
   checkThisDeviceCanSend: deviceCheck,
@@ -22,7 +26,7 @@ beforeEach(() => {
   deviceCheck.mockReset().mockResolvedValue({ ok: false, reason: 'no-key' }); deviceSubmit.mockReset().mockResolvedValue({ txHash: 'device-id' });
 });
 const review = async () => {
-  render(<VaultSend address={p.from} />);
+  render(<VaultSend address={p.from} availableUnits={PLENTY} />);
   fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
   fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: p.to } });
   fireEvent.change(screen.getByLabelText('Amount in WRF'), { target: { value: '90071992.54740991' } });
@@ -102,10 +106,15 @@ it('refuses an amount above the available balance but reviews one within it', as
   await waitFor(() => expect(prepare.mock.calls).toEqual([[p.from, p.to, '2.5']]));
 });
 
-it('does not gate the amount when the balance is unknown', async () => {
-  await review();
-  expect(screen.queryByText('No WRF to send')).toBeNull();
-  expect(prepare).toHaveBeenCalledTimes(1);
+it('an unknown balance gives no confirmation: amount + fee cannot be checked', async () => {
+  render(<VaultSend address={p.from} />);
+  fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
+  fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: p.to } });
+  fireEvent.change(screen.getByLabelText('Amount in WRF'), { target: { value: '90071992.54740991' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
+  await screen.findByText(/available balance could not be read/);
+  expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
+  expect(submit).not.toHaveBeenCalled();
 });
 
 it('device key: a send inside this device\'s limits needs no password and is signed by the device', async () => {
@@ -155,14 +164,57 @@ it('network fee: shows the burned fee the network reported in the review', async
   expect(screen.getByTestId('send-review-fee').textContent).toBe('0.00005000 WRF (burned)');
 });
 
-it('network fee: says "None" when no fee is in force, and never guesses one when it is not reported', async () => {
+it('network fee: says "None" when the node reports no fee in force', async () => {
   prepare.mockResolvedValue({ ...p, feeBaseUnits: '0' });
   await review();
   expect(screen.getByTestId('send-review-fee').textContent).toBe('None');
-  cleanup();
-  prepare.mockResolvedValue(p);
+});
+
+/** The reviewed transfer as a node with no fee quote would leave it. */
+const withoutFeeQuote = () => { const copy: Partial<typeof p> = { ...p }; delete copy.feeBaseUnits; return copy as Omit<typeof p, 'feeBaseUnits'>; };
+
+const fillFullBalanceSend = () => {
+  render(<VaultSend address={p.from} availableUnits="250000000" />);
+  fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
+  fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: p.to } });
+  fireEvent.change(screen.getByLabelText('Amount in WRF'), { target: { value: '2.5' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
+};
+
+it('Codex repro 1 (password): a full-balance send with no fee quote never reaches confirmation', async () => {
+  const noQuote = withoutFeeQuote();
+  prepare.mockResolvedValue({ ...noQuote, amountBaseUnits: '250000000' });
+  fillFullBalanceSend();
+  await screen.findByText(/network fee could not be read/);
+  expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
+  expect(screen.queryByLabelText('Wallet password for this send')).toBeNull();
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it('Codex repro 1 (device key): no fee quote, no device confirmation either', async () => {
+  deviceCheck.mockResolvedValue({ ok: true });
+  const noQuote = withoutFeeQuote();
+  prepare.mockResolvedValue({ ...noQuote, amountBaseUnits: '250000000' });
+  fillFullBalanceSend();
+  await screen.findByText(/network fee could not be read/);
+  expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
+  expect(deviceSubmit).not.toHaveBeenCalled();
+});
+
+it('Codex repro 2: a fee that changed after review sends the user back to review (password and device)', async () => {
+  submit.mockRejectedValueOnce(new Error(QUOTE_CHANGED_MESSAGE));
   await review();
-  expect(screen.getByTestId('send-review-fee').textContent).toBe('Not reported by the network');
+  fireEvent.change(screen.getByLabelText('Wallet password for this send'), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm & Send' }));
+  await screen.findByText(QUOTE_CHANGED_MESSAGE);
+  expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
+  cleanup();
+  deviceCheck.mockResolvedValue({ ok: true });
+  deviceSubmit.mockRejectedValueOnce(new Error(BALANCE_CHANGED_MESSAGE));
+  await review();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm & Send' }));
+  await screen.findByText(BALANCE_CHANGED_MESSAGE);
+  expect(screen.getByRole('button', { name: 'Review transfer' })).toBeTruthy();
 });
 
 it('network fee: refuses a send that leaves no room for the fee and says so; one that leaves room reviews', async () => {
