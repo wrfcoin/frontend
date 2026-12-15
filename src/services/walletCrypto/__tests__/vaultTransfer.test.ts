@@ -173,3 +173,18 @@ it('a review without a fee quote, an unreadable fee, or a balance that no longer
   await expect(submitVaultTransfer(p, 'public test password')).rejects.toThrow(BALANCE_CHANGED_MESSAGE);
   expect(fetch.mock.calls.map(([u]) => String(u))).not.toContain('/api/wallet/send');
 }, 30000);
+
+it('Codex repro 3: a fee that activates during the security-key prompt stops the send before POST', async () => {
+  let fee = '0';
+  const fetch = jest.fn<typeof globalThis.fetch>(async (url) => new Response(
+    String(url).endsWith('/nonce')
+      ? `{"nonce":"7","transfer_fee":{"active":${fee !== '0'},"scheduled":true,"base_units":"${fee}"}}`
+      : String(url).endsWith('/send') ? '{"hash":"h"}' : '{"balance":"150000000"}',
+    { status: 200 }));
+  globalThis.fetch = fetch;
+  const reviewed = { ...p, feeBaseUnits: '0' };
+  const coSign = jest.fn(async () => { fee = '5000'; return { assertion: 'x' }; });
+  await expect(submitVaultTransfer(reviewed, 'public test password', coSign)).rejects.toThrow(QUOTE_CHANGED_MESSAGE);
+  expect(coSign).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls.map(([u]) => String(u))).not.toContain('/api/wallet/send');
+}, 30000);

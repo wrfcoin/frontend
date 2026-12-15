@@ -204,6 +204,8 @@ export async function submitVaultTransfer(
     coSign && options?.hybridPqSuite === undefined
       ? await coSign(p.from, transparentTransferMessage({ ...p, amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce) }))
       : undefined;
+  // The key prompt can wait up to two minutes: check the quote and balance again after it, right before posting.
+  if (securityKeyAuth !== undefined) await assertReviewedQuoteStillHolds(p);
   const response = await client.post<{ hash?: string; status?: string }>(
     '/wallet/send',
     securityKeyAuth ? { ...body, security_key_auth: securityKeyAuth } : body,
