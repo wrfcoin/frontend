@@ -4,6 +4,7 @@ import { Link as RouterLink, Navigate, useSearchParams } from 'react-router';
 import { normalizeTxHash } from '../../services/publicTransaction';
 import { normalizeLookupAddress } from '../../services/publicAddressBalance';
 import { parseBlockHeight } from '../../services/publicBlock';
+import { IS_MAINNET } from '../../config/network';
 
 const BLOCK_HEIGHT = /^\d+$/;
 
@@ -26,7 +27,7 @@ export default function PublicReadOnlySearch() {
 
   return (
     <Box sx={{ p: 3 }} data-testid="public-readonly-search">
-      <Typography variant="h4" component="h1" fontWeight={700}>Search the testnet</Typography>
+      <Typography variant="h4" component="h1" fontWeight={700}>{IS_MAINNET ? 'Search mainnet' : 'Search the testnet'}</Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>
         Search by 64-character transaction hash, by address (0x or wrf followed by 40 hex characters) or by block number.
       </Typography>

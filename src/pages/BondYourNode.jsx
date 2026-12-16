@@ -4,6 +4,7 @@ import { WrfCard } from '../components/DesignSystem';
 import { BOND_ADMISSIONS_RECENT_PATH, publicGet } from '../services/publicReadonlyApi';
 import { BOND_STAGE, bondProgress, parseNodeQuery } from '../utils/bondProgress';
 import { splitBaseUnits } from './publicForecastersShared';
+import { IS_MAINNET } from '../config/network';
 
 /**
  * "Bond your node" on /nodes (FEATURES.bondGuide, default off): the steps from a running node to a bonded
@@ -22,7 +23,7 @@ const Out = ({ href, children }) => <a href={href} target="_blank" rel="noreferr
 
 // Every command and flag named here exists in the operator CLI (core4 tools/cli, `wrfcoin node bond …`).
 // The full command lines, with every argument, are in the two linked guides.
-const STEPS = [
+const ALL_STEPS = [
   { key: 'run', title: 'Run a node', body: <>Install it from <Link to="/downloads">Downloads</Link> and leave it running. It must stay connected for 24 hours before it can be admitted.</> },
   { key: 'port', title: 'Open your port', body: <>Other nodes must be able to reach yours. The <Out href={`${GUIDE}#open-your-port-optional`}>node guide</Out> shows the router and firewall steps, and how to switch on bonded mode.</> },
   {
@@ -39,6 +40,8 @@ const STEPS = [
   },
   { key: 'earn', title: 'Earn', body: 'A bonded node is paid for an epoch when another bonded node fetched a snapshot from it and the receipt was submitted in time. Payouts appear in the Bonded nodes table on this page.' },
 ];
+// Mainnet has no faucet, so nobody grants a bond there.
+const STEPS = ALL_STEPS.filter(step => !(IS_MAINNET && step.key === 'grant'));
 
 function Wrf({ units }) {
   const parts = splitBaseUnits(units);
