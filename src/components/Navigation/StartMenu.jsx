@@ -856,7 +856,7 @@ const StartMenu = ({ darkMode, toggleDarkMode, isFeatureEnabled = () => false })
                 <i className="bi bi-person-circle profile-icon"></i>
                 <div className="profile-info">
                   <div className="username">WRF User</div>
-                  <div className="network-status">Connected to testnet</div>
+                  <div className="network-status">{IS_MAINNET ? 'Mainnet site' : 'Connected to testnet'}</div>
                 </div>
               </div>
 

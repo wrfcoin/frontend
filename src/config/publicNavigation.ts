@@ -3,6 +3,7 @@ import {
   PUBLIC_READONLY_PATHS,
   isPublicTestnetPath,
 } from './contractSurfacePolicy';
+import { IS_MAINNET } from './network';
 
 /**
  * Menu entries for the public build (S0). The route policy in
@@ -87,8 +88,31 @@ export const PASSKEY_WALLET_NAV_ENTRY: PublicNavEntry = {
   description: 'A wallet unlocked with your fingerprint, face or a YubiKey; free test coins built in.',
 };
 
+/**
+ * Descriptions the mainnet build (chain 111) shows instead, for the entries whose text above is about the testnet
+ * or would promise pay there. No line may say that something earns WRF: /mainnet lists what does.
+ */
+export const MAINNET_NAV_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  '/': 'Mainnet overview, and what to know before you begin.',
+  '/onboarding': 'Create or open a wallet. A new mainnet wallet starts at zero.',
+  '/explore': 'Look through the latest blocks.',
+  '/forecasters': 'Who is forecasting, and how their track record is building.',
+  '/competitions': 'This week\'s forecast competition: points only, no prizes.',
+  '/governance/public': 'Read proposals (read-only).',
+  '/forecast/new': 'Practice: forecast the weather at a station from your 12-word wallet. Forecasts are not paid.',
+  '/coverage': 'Where weather stations are scarce, from the chain data-scarcity map.',
+  '/wallet': 'View your own mainnet address and balance.',
+  '/wallet/passkey': 'A wallet unlocked with your fingerprint, face or a YubiKey.',
+  '/connect-station': 'Link your weather station to your wallet. Testnet stations register again here.',
+  '/mainnet': 'Launch status, how WRF is earned, and launch documents. No sale.',
+};
+
 /** Menu entries for a build, with the passkey wallet inserted after 'Wallet' when its flag is on. */
-export function publicNavEntriesFor(passkeyWalletEnabled: boolean): PublicNavEntry[] {
+export function publicNavEntriesFor(passkeyWalletEnabled: boolean, mainnet = IS_MAINNET): PublicNavEntry[] {
+  if (mainnet) {
+    return publicNavEntriesFor(passkeyWalletEnabled, false)
+      .map(entry => ({ ...entry, description: MAINNET_NAV_DESCRIPTIONS[entry.path] ?? entry.description }));
+  }
   if (!passkeyWalletEnabled) return [...PUBLIC_NAV_ENTRIES];
   const at = PUBLIC_NAV_ENTRIES.findIndex(e => e.path === '/wallet') + 1;
   return [...PUBLIC_NAV_ENTRIES.slice(0, at), PASSKEY_WALLET_NAV_ENTRY, ...PUBLIC_NAV_ENTRIES.slice(at)];

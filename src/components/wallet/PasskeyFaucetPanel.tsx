@@ -131,6 +131,9 @@ export function PasskeyFaucetPanel({ address, onClaimed }: PasskeyFaucetPanelPro
     else setPhase({ kind: 'idle' });
   }, [phase, address, answer, onClaimed, loadQuestion]);
 
+  // Mainnet has no faucet, so there is nothing to offer or explain.
+  if (WRFCOIN_NETWORK_ID === 'mainnet') return null;
+
   if (!isFaucetOpen()) {
     return (
       <Box component="section" aria-label="Get test coins" data-testid="passkey-faucet">

@@ -11,7 +11,7 @@ import { palette } from '../components/DesignSystem/tokens';
 import { AddressQr } from '../components/wallet/WalletEarningsPanel';
 import { formatBaseUnitsToWrf } from '../services/apiClient/number';
 import usePublicTestnetStats from '../hooks/usePublicTestnetStats';
-import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork, explorerTxUrl } from '../config/network';
+import { IS_MAINNET, WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork, explorerTxUrl } from '../config/network';
 import FEATURES from '../config/features';
 import { registerPasskey, signPasskeyTransfer, passkeyRecordAddress, passkeyRpId, isWrfcoinPasskeyRpId, type PasskeyAuthenticatorChoice, type PasskeyCredentialRecord } from '../services/walletCrypto/passkey';
 import { wrfToBaseUnits } from '../services/walletCrypto/transferPayload';
@@ -269,7 +269,7 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
               Checks every 30 seconds while this page is visible. A transfer changes the balance after it is included in a block.
             </Typography>
             <Typography variant="caption" component="p" sx={{ color: palette.text.secondary, m: 0 }} data-testid="passkey-activation">
-              Passkey sending is live on this testnet.{' '}
+              {IS_MAINNET ? null : 'Passkey sending is live on this testnet. '}
               {chain.blockHeight !== null ? `Current block: ${chain.blockHeight.toLocaleString('en-US')}.` : 'Current block: unavailable.'}
             </Typography>
           </Box>
