@@ -102,7 +102,7 @@ export const MAINNET_NAV_DESCRIPTIONS: Readonly<Record<string, string>> = {
   '/forecast/new': 'Practice: forecast the weather at a station from your phrase wallet. Forecasts are not paid.',
   '/coverage': 'Where weather stations are scarce, from the chain data-scarcity map.',
   '/wallet': 'View your own mainnet address and balance.',
-  '/wallet/passkey': 'A wallet unlocked with your fingerprint, face or a YubiKey.',
+  '/wallet/passkey': 'Open an existing passkey wallet.',
   '/connect-station': 'Link your weather station to your wallet. Testnet stations register again here.',
   '/mainnet': 'Launch status, how WRF is earned, and launch documents. No sale.',
 };

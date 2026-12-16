@@ -119,7 +119,10 @@ function SecurityKeySection({ status, fetchedAt, now, ask }: { status: SecurityK
       <Box component="ul" sx={{ ...bodySx, m: 0, pl: 2.5, display: 'grid', gap: 0.5 }}>
         <li data-testid="security-key-max">Up to {SECURITY_KEY_MAX_KEYS} keys: register a spare so a lost key is replaced at once.</li>
         <li data-testid="security-key-escape">{ESCAPE_NOTE}</li>
-        <li>{NO_BOND_NOTE}</li>
+        <li>Use a physical security key with a PIN. A built-in or synced passkey cannot be added here.</li>
+        <li>Turning this on submits an on-chain action. Wait for inclusion before relying on it.</li>
+        <li>{NO_BOND_NOTE} You also cannot upgrade to hybrid signing while this rule is on.</li>
+        <li>The default delay is {SECURITY_KEY_ESCAPE_DEFAULT_BLOCKS.toLocaleString()} blocks. Actual time varies. This page can cancel a pending recovery but cannot start one.</li>
       </Box>
       {escape && !status.escape_matured && (
         <WrfAlert severity="error" title="Someone asked to turn off your YubiKey requirement" data-testid="security-key-escape-pending">

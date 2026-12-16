@@ -209,21 +209,27 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
 
       {!record && (
         <Box sx={{ display: 'grid', gap: 1.5, justifyItems: 'start' }}>
-          {previewHost && (
-            <Typography data-testid="passkey-preview-host" sx={{ color: palette.text.secondary }}>
-              {PREVIEW_HOST_NOTE} <a href={CANONICAL_PASSKEY_URL}>{CANONICAL_PASSKEY_URL}</a>.
-            </Typography>
+          {IS_MAINNET ? (
+            <Typography>Use an existing passkey here. For a new mainnet wallet, <a href="/onboarding">start with recovery words</a>.</Typography>
+          ) : (
+            <>
+              {previewHost && (
+                <Typography data-testid="passkey-preview-host" sx={{ color: palette.text.secondary }}>
+                  {PREVIEW_HOST_NOTE} <a href={CANONICAL_PASSKEY_URL}>{CANONICAL_PASSKEY_URL}</a>.
+                </Typography>
+              )}
+              <Typography data-testid="passkey-create-or-existing" sx={{ fontWeight: 600 }}>{CREATE_OR_EXISTING_NOTE}</Typography>
+              <WrfButton variant="primary" onClick={() => void create('any')} disabled={locked} data-testid="passkey-create">
+                {busy === 'any' ? 'Waiting for your device…' : 'Create passkey account'}
+              </WrfButton>
+              <WrfButton variant="outline" onClick={() => void create('security-key')} disabled={locked} data-testid="passkey-create-security-key">
+                {busy === 'security-key' ? 'Touch your security key…' : 'Create on a security key (YubiKey)'}
+              </WrfButton>
+              <Typography variant="body2" data-testid="passkey-security-key-note" sx={{ color: palette.text.secondary }}>
+                {SECURITY_KEY_NOTE}
+              </Typography>
+            </>
           )}
-          <Typography data-testid="passkey-create-or-existing" sx={{ fontWeight: 600 }}>{CREATE_OR_EXISTING_NOTE}</Typography>
-          <WrfButton variant="primary" onClick={() => void create('any')} disabled={locked} data-testid="passkey-create">
-            {busy === 'any' ? 'Waiting for your device…' : 'Create passkey account'}
-          </WrfButton>
-          <WrfButton variant="outline" onClick={() => void create('security-key')} disabled={locked} data-testid="passkey-create-security-key">
-            {busy === 'security-key' ? 'Touch your security key…' : 'Create on a security key (YubiKey)'}
-          </WrfButton>
-          <Typography variant="body2" data-testid="passkey-security-key-note" sx={{ color: palette.text.secondary }}>
-            {SECURITY_KEY_NOTE}
-          </Typography>
           <PasskeyUseExisting rpId={newRpId} current={null} disabled={busy !== false} onOpen={openExisting} onActiveChange={setRecovering} />
         </Box>
       )}

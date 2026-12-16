@@ -944,6 +944,13 @@ function CompleteStep({ completedSteps, completeStep }: CompleteStepProps) {
         What would you like to do next?
       </Typography>
 
+      {IS_MAINNET && FEATURES.chainProtections && (
+        <WrfAlert severity="info" title="Extra protection for sends">
+          Keep your recovery words. If the network offers Account protection, you can add a physical
+          security key to this wallet. Check the requirements and recovery delay before turning it on.
+          <WrfButton variant="outline" onClick={() => navigate('/wallet')}>Review security key options</WrfButton>
+        </WrfAlert>
+      )}
       {isPublicBuild() ? (
         <Box
           data-testid="onboarding-public-next-steps"
@@ -1154,14 +1161,14 @@ export default function OnboardingPage() {
 
       {walletStep && (
         <>
-          {forForecast ? null : <PasskeyWalletPrimary />}
+          {forForecast || IS_MAINNET ? null : <PasskeyWalletPrimary />}
           {IS_MAINNET ? <MainnetFactsNotice /> : <FaucetTermsNotice />}
         </>
       )}
 
       {/* Step content. With the passkey wallet on, the phrase wallet is the Advanced path; it starts open
           only when this browser already holds one (so its owner can unlock it without hunting). */}
-      {walletStep && FEATURES.passkeyWallet ? (
+      {walletStep && FEATURES.passkeyWallet && !IS_MAINNET ? (
         <Box sx={{ mt: 2 }} data-testid="onboarding-phrase-advanced">
           <WrfButton
             variant="ghost"
