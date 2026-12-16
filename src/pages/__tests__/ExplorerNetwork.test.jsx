@@ -56,3 +56,15 @@ test('a testnet snapshot cannot supply a mainnet verdict', async () => {
   await screen.findByText(/network identity could not be verified/i);
   expect(screen.queryByTestId('status-verdict')).toBeNull();
 });
+
+test.each([
+  { status: 'unverified', chainId: null, networkId: null },
+  { status: 'ok', chainId: null, networkId: null },
+  { status: 'unavailable' },
+])('mainnet withholds all status for an unconfirmed identity ($status)', async network => {
+  answer({ network, blocks: { status: 'ok', tipHeight: 9876543, targetBlockSeconds: 77, lastBlockAgeSeconds: 4, lastHour: {}, lastDay: {}, longestGapSeconds: {} } });
+  render(<MemoryRouter><Status /></MemoryRouter>);
+  await screen.findByText(/network identity could not be verified/i);
+  expect(screen.queryByTestId('status-verdict')).toBeNull();
+  expect(document.body.textContent).not.toMatch(/9,?876,?543/);
+});
