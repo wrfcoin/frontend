@@ -182,7 +182,7 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
   OBSERVATIONS[0] = { ...OBSERVATIONS[0], commitId: PROOF_COMMIT, height: 44809 };
   // Network status (owner decision 2026-11-01) in the exact shape public-network-status-routes.ts serves.
   const NETWORK_STATUS = {
-    network: { status: 'ok', chainId: '888', networkId: 'testnet', syncStatus: 'synced', peerCount: 2 },
+    network: { status: 'ok', chainId: LOGIN_CHAIN, networkId: LOGIN_NETWORK, syncStatus: 'synced', peerCount: 2 },
     blocks: {
       status: 'ok', targetBlockSeconds: 77, tipHeight: 44830, lastBlockAt: new Date(now - 40_000).toISOString(), lastBlockAgeSeconds: 40,
       lastHour: { produced: 47, expected: 46 }, lastDay: { produced: 1109, expected: 1122, atLeast: false },

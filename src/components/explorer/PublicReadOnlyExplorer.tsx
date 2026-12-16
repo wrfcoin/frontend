@@ -15,6 +15,7 @@ import { WrfEmptyState } from '../DesignSystem/WrfEmptyState';
 import { WrfSkeleton } from '../DesignSystem/WrfSkeleton';
 import { palette, spacingScale, borderRadiusScale } from '../DesignSystem/tokens';
 import { publicReadonlyApi } from '../../config/publicReadonlyApi';
+import { NETWORK_NAME, WRFCOIN_CHAIN_ID } from '../../config/network';
 import AddressLookup from './AddressLookup';
 
 /**
@@ -291,7 +292,7 @@ export default function PublicReadOnlyExplorer() {
         <Box>
           <Typography variant="h4" component="h1" fontWeight={700} sx={{ m: 0 }}>Block Explorer</Typography>
           <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            The most recent blocks reported by the testnet's public read-only API. Per-transaction detail is not published on the public site.
+            {NETWORK_NAME}{WRFCOIN_CHAIN_ID && ` · Chain ${WRFCOIN_CHAIN_ID}`} · Latest blocks from the public API
           </Typography>
         </Box>
         <WrfButton variant="outline" size="sm" onClick={refresh} startIcon={<RefreshIcon fontSize="small" />} disabled={state === 'loading'}>
@@ -316,7 +317,7 @@ export default function PublicReadOnlyExplorer() {
         <WrfEmptyState
           variant="error"
           title="Live block data is unavailable"
-          description="The testnet's public API did not answer. Nothing is shown rather than a stale or made-up list."
+          description={`The ${NETWORK_NAME} API did not answer. Try again in a moment.`}
           actionLabel="Try again"
           onAction={refresh}
         />
@@ -326,7 +327,7 @@ export default function PublicReadOnlyExplorer() {
         <WrfEmptyState
           variant="no-data"
           title="No blocks were returned"
-          description="The testnet API answered with an empty list."
+          description={`The ${NETWORK_NAME} API returned an empty list.`}
           actionLabel="Refresh"
           onAction={refresh}
         />
