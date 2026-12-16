@@ -19,7 +19,7 @@ import {
 import { stationBound } from '../../services/stationBoundWallets';
 
 export const PQ_UPGRADE_WARNING =
-  'Upgrading derives a FIPS 204 ML-DSA-65 post-quantum key from your existing 12-word recovery phrase — your address and backup phrase stay the same. Once active on-chain, classical Ed25519-only signatures are permanently disabled for this address and any existing device session keys are revoked. The upgrade is optional and cannot be undone.';
+  'Upgrading derives a FIPS 204 ML-DSA-65 post-quantum key from your existing recovery phrase — your address and backup phrase stay the same. Once active on-chain, classical Ed25519-only signatures are permanently disabled for this address and any existing device session keys are revoked.';
 
 /** Always shown before upgrading: station management with an upgraded account comes in a later release. */
 export const PQ_STATION_NOTICE =
@@ -37,12 +37,12 @@ export const PQ_STATION_UNKNOWN_NOTICE =
   'We could not check whether this account owns a weather station. An upgraded account cannot manage a station yet, and the upgrade cannot be undone, so it is not offered until that check works. Support for stations is coming in a later release.';
 export const PQ_STATION_CHECKING_NOTICE = 'Checking whether this account owns a weather station…';
 export const PQ_STATION_NOTHING_TO_DO =
-  'You do not need to do anything. Your wallet, your station and your 12 words keep working as they do now.';
+  'You do not need to do anything. Your wallet, your station and your recovery words keep working as they do now.';
 export const PQ_HELP_URL = 'https://github.com/wrfcoin/testnet-support/issues';
 
 /** Both signing keys come from one recovery phrase, so the upgrade adds no second way to recover the wallet. */
 export const PQ_ONE_PHRASE_NOTICE =
-  'Both signatures come from the same 12-word recovery phrase. This is not a second factor and not a second backup: anyone who has the words can sign with both keys, and if you lose the words you lose both.';
+  'Both signatures come from the same recovery phrase. This is not a second factor and not a second backup: anyone who has the words can sign with both keys, and if you lose the words you lose both.';
 
 /**
  * Shown to every account before upgrading (this card does not read the allowlist): an upgraded account cannot
@@ -232,13 +232,13 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
               <Typography sx={{ fontSize: '0.875rem', m: 0, mt: 1 }}>{PQ_STATION_NOTHING_TO_DO}</Typography>
               <Typography sx={{ fontSize: '0.875rem', m: 0, mt: 1 }}>
                 Questions? <a href={PQ_HELP_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>Ask for help</a>.
-                That page is public: never post your 12 words, a password or a station&apos;s location there.
+                That page is public: never post your recovery words, a password or a station&apos;s location there.
               </Typography>
             </WrfAlert>
           )
         ) : (
           <>
-            <Typography sx={bodySx}>{PQ_UPGRADE_WARNING}</Typography>
+            <Typography sx={bodySx}>The upgrade is optional and cannot be undone. {PQ_UPGRADE_WARNING}</Typography>
             <Typography sx={bodySx} data-testid="pq-one-phrase">{PQ_ONE_PHRASE_NOTICE}</Typography>
             <WrfAlert severity="info" data-testid="pq-station-notice">{PQ_STATION_NOTICE}</WrfAlert>
             <WrfAlert severity="warning" title={PQ_ALLOWLIST_TITLE} data-testid="pq-allowlist-notice">

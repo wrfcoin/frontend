@@ -22,7 +22,7 @@ await jest.unstable_mockModule('../../../services/walletCrypto/pqWalletClient', 
 
 const {
   default: PostQuantumCard, PQ_STATION_NOTICE, PQ_STATION_OWNER_TITLE, PQ_STATION_OWNER_NOTICE, PQ_STATION_UNKNOWN_NOTICE,
-  PQ_STATION_NOTHING_TO_DO, PQ_HELP_URL, PQ_ONE_PHRASE_NOTICE, PQ_UPGRADE_WARNING,
+  PQ_STATION_NOTHING_TO_DO, PQ_HELP_URL, PQ_ONE_PHRASE_NOTICE,
   PQ_STATION_CHECKING_NOTICE, PQ_ALLOWLIST_TITLE, PQ_ALLOWLIST_NOTICE, PQ_ALLOWLIST_CONFIRM_LABEL,
   PQ_NODE_BOND_TITLE, PQ_NODE_BOND_NOTICE, PQ_NODE_BOND_CONFIRM_LABEL,
 } = await import('../PostQuantumCard');
@@ -215,7 +215,7 @@ describe('PostQuantumCard claims', () => {
   it('says both signatures come from one recovery phrase, before and after the upgrade', async () => {
     await mount();
     expect(screen.getByTestId('pq-one-phrase')).toHaveTextContent(PQ_ONE_PHRASE_NOTICE);
-    expect(PQ_ONE_PHRASE_NOTICE).toMatch(/same 12-word recovery phrase.*not a second factor and not a second backup/);
+    expect(PQ_ONE_PHRASE_NOTICE).toMatch(/same recovery phrase.*not a second factor and not a second backup/);
     cleanup();
     fetchTaggedKeyStatus.mockResolvedValueOnce({ ...STATUS, upgraded: true });
     await mount();
@@ -224,7 +224,8 @@ describe('PostQuantumCard claims', () => {
 
   it('says the upgrade is optional and cannot be undone, and never calls the wallet quantum-proof', async () => {
     await mount();
-    expect(PQ_UPGRADE_WARNING).toMatch(/optional and cannot be undone/);
+    expect(document.body.textContent).toMatch(/optional and cannot be undone/);
+    expect(document.body.textContent).not.toMatch(/12[- ]word/);
     expect(document.body.textContent).not.toMatch(/quantum-(proof|safe|resistant)|unbreakable|fully secure/i);
   });
 });

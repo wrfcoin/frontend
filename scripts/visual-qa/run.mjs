@@ -154,8 +154,8 @@ async function dismissBanner(page) {
 }
 async function createWallet(page, errors) {
   await loadRoute(page, '/onboarding', errors);
-  // With the passkey wallet on, the 12-word wallet sits behind the Advanced toggle (owner 2026-11-01).
-  const advanced = page.getByRole('button', { name: /^Advanced: a wallet with a 12-word recovery phrase/ });
+  // Some builds place the recovery phrase form behind the Advanced toggle.
+  const advanced = page.getByTestId('onboarding-phrase-toggle');
   const createNew = page.getByRole('button', { name: 'Create New Wallet' });
   await advanced.or(createNew).first().waitFor({ timeout: 30_000 });
   if (await advanced.count() && !(await createNew.count())) await advanced.click();
@@ -498,7 +498,7 @@ async function runViewport(browser, vp, tall, theme) {
     if (want('onboarding-advanced')) {
       try {
         await loadRoute(page, '/onboarding', errors);
-        const advanced = page.getByRole('button', { name: /^Advanced: a wallet with a 12-word recovery phrase/ });
+        const advanced = page.getByTestId('onboarding-phrase-toggle');
         await advanced.waitFor({ timeout: 30_000 }).catch(() => undefined);
         if (await advanced.count()) await advanced.click();
         await page.waitForTimeout(800);
@@ -657,7 +657,7 @@ async function runViewport(browser, vp, tall, theme) {
         await loadRoute(page, '/connect-station', errors);
         await page.evaluate((r) => { try { window.localStorage.setItem('wrfcoin.passkey.credential.v1', r); } catch { /* storage blocked */ } }, rec);
         await loadRoute(page, '/connect-station', errors);
-        await page.getByText('Stations need a 12-word wallet').waitFor({ timeout: 15_000 });
+        await page.getByText(/Stations need a (?:12-word|phrase) wallet/).waitFor({ timeout: 15_000 });
         await capture(page, errors, 'connect-station-passkey', '/connect-station (passkey wallet only)', suffix);
         await page.evaluate(() => { try { window.localStorage.removeItem('wrfcoin.passkey.credential.v1'); } catch { /* storage blocked */ } });
       } catch (e) { console.log('FAIL connect-station-passkey', suffix, String(e).slice(0, 160)); report.push({ name: 'connect-station-passkey', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
