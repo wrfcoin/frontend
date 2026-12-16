@@ -9,9 +9,13 @@ import {
 } from '../components/DesignSystem/tokens';
 import { governanceService } from '../services/governanceService';
 import { ADVISORY_PROPOSAL_ID_RE, GOVERNANCE_PAGE_SIZE } from '../services/publicReadonlyApi';
+import { IS_MAINNET } from '../config/network';
 import './PublicGovernancePage.css';
 import { AdvisoryActionsProvider, AdvisoryProposeForm, AdvisoryVoteButtons } from '../components/governance/AdvisoryActions';
 import { advisoryVotingBuildEnabled } from '../services/walletCrypto/advisoryGovernance';
+
+/** The network this build serves, as the page's sentences name it. */
+const NETWORK = IS_MAINNET ? 'mainnet' : 'testnet';
 
 /**
  * Public read-only governance (S4, rebuilt for launch in #558): proposals list and one proposal.
@@ -242,7 +246,7 @@ function AdvisorySection({ onActive, credentials }) {
       header={<div className="pg-section-head"><h2>Advisory proposals</h2>{total !== null ? <span className="pg-count">{total} total</span> : null}</div>}
     >
       <p className="pg-adv-note">
-        Text proposals signed by testnet wallets. A passed proposal is only recorded: nothing it says is carried
+        Text proposals signed by {NETWORK} wallets. A passed proposal is only recorded: nothing it says is carried
         out. Each wallet that held at least 1 WRF when it was proposed gets one vote, so results count wallets,
         not people.
       </p>
@@ -290,10 +294,10 @@ export function PublicGovernanceListPage({ credentials } = {}) {
           <h1>Governance</h1>
           <p className="pg-lede">
             {advisoryActive && advisoryVotingBuildEnabled()
-              ? 'Testnet proposals. Your wallet can propose an advisory text and vote on one here; parameter proposals stay off.'
+              ? `${IS_MAINNET ? 'Mainnet' : 'Testnet'} proposals. Your wallet can propose an advisory text and vote on one here; parameter proposals stay off.`
               : advisoryActive
-              ? 'Read-only view of testnet proposals. Wallets can sign advisory text proposals and vote on them; parameter proposals stay off.'
-              : 'Read-only view of testnet proposals. Submitting proposals and voting aren\'t available on testnet yet.'}
+              ? `Read-only view of ${NETWORK} proposals. Wallets can sign advisory text proposals and vote on them; parameter proposals stay off.`
+              : `Read-only view of ${NETWORK} proposals. Submitting proposals and voting aren't available on ${NETWORK} yet.`}
           </p>
         </div>
       </header>
@@ -317,8 +321,8 @@ export function PublicGovernanceListPage({ credentials } = {}) {
               <WrfEmptyState
                 title="No proposals yet"
                 description={advisoryActive
-                  ? 'Parameter proposals aren\'t available on testnet. Advisory proposals are listed above.'
-                  : 'Submitting proposals isn\'t available on testnet yet.'}
+                  ? `Parameter proposals aren't available on ${NETWORK}. Advisory proposals are listed above.`
+                  : `Submitting proposals isn't available on ${NETWORK} yet.`}
                 sx={{ background: 'transparent' }}
               />
             ) : (
@@ -380,7 +384,7 @@ function AdvisoryProposalDetail({ p, credentials }) {
     <WrfCard component="section" aria-label="Advisory proposal" data-testid="advisory-proposal-detail">
       <h1>{text(p.title)}</h1>
       <p className="pg-adv-note">
-        An advisory text proposal signed by a testnet wallet. A passed proposal is only recorded: nothing it says
+        An advisory text proposal signed by a {NETWORK} wallet. A passed proposal is only recorded: nothing it says
         is carried out. Each wallet that held at least 1 WRF when it was proposed gets one vote.
       </p>
       <dl className="pg-kv">
@@ -435,7 +439,7 @@ export function PublicGovernanceProposalPage({ credentials } = {}) {
     <div className="public-read-page pg-page pg-detail" data-testid="public-governance-proposal" style={themeVars}>
       <Link className="pg-back" to="/governance/public">← All proposals</Link>
       {loading ? <p className="pg-count" role="status">Loading proposal…</p> : notFound ? (
-        <WrfEmptyState variant="search" title="Proposal not found." description="There is no proposal with this id on the testnet." />
+        <WrfEmptyState variant="search" title="Proposal not found." description={`There is no proposal with this id on ${IS_MAINNET ? 'mainnet' : 'the testnet'}.`} />
       ) : result?.kind !== 'ok' ? (
         <Unavailable result={result} what="Proposal" onRetry={load} />
       ) : advisory ? (

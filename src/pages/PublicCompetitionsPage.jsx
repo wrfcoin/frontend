@@ -6,6 +6,7 @@ import {
   COMPETITIONS_PATH, COMPETITION_CURRENT_PATH, competitionWeekPath, publicGet,
 } from '../services/publicReadonlyApi';
 import { CopyButton, FORECASTING_GUIDE_HREF, GuideLink, Unavailable, When, count, useForecasterThemeVars } from './publicForecastersShared';
+import { IS_MAINNET } from '../config/network';
 import './PublicForecastersPage.css';
 import './PublicCompetitionsPage.css';
 
@@ -199,7 +200,7 @@ export default function PublicCompetitionsPage() {
           <h1>Weekly forecast competition</h1>
           <p className="fc-lede">
             Every forecast the chain scores this week earns a point. No entry form and nothing to stake: if you
-            forecast on the testnet, you are in. Points only, no prizes.
+            forecast on {IS_MAINNET ? 'mainnet' : 'the testnet'}, you are in. Points only, no prizes.
           </p>
         </div>
         <div className="fc-head-side">
