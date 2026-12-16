@@ -1,0 +1,55 @@
+# built-networks.yml: builds the public site for testnet (888) and mainnet (111) and opens the built pages in Chromium,
+# to check that each build names its own network everywhere. See scripts/visual-qa/README.md.
+# Stub APIs only: the pages cannot reach any other address. Read-only token, no secrets.
+
+name: Built site per network
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "vite.config.js"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/lib/**"
+      - "scripts/visual-qa/**"
+      - ".github/workflows/built-networks.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: built-networks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  built-networks:
+    name: Built site names its own network
+    # Same pin as explorer-health-probe.yml: the Playwright release in use does not support Ubuntu 26.04 yet.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Check both builds
+        run: npm run test:built-networks
