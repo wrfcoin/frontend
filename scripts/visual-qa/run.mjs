@@ -722,7 +722,7 @@ async function runViewport(browser, vp, tall, theme) {
           await page.waitForTimeout(400);
           await capture(page, errors, 'wallet-my-stations', '/wallet (Your stations)', suffix);
         }
-        // Post-quantum upgrade card: the station-owner notice and its extra confirmation, then no station (no phone
+        // Post-quantum upgrade card: the station-owner notice (no upgrade offered), then no station (no phone
         // station, empty "my stations" list). With "my stations" off the card cannot rule a station out, so the
         // second capture shows the "could not check" notice instead of the general one.
         for (const [name, noStation] of [['wallet-pq-upgrade-station', false], ['wallet-pq-upgrade', true]]) {
@@ -734,8 +734,9 @@ async function runViewport(browser, vp, tall, theme) {
           await goClientSide(page, '/wallet');
           const notice = page.getByTestId(noStation ? (myStationsOn ? 'pq-station-notice' : 'pq-station-unknown-notice') : 'pq-station-owner-notice');
           await notice.first().waitFor({ timeout: 20_000 });
-          await page.getByRole('button', { name: /Upgrade to Post-Quantum/ }).click();
-          await page.evaluate(() => { const el = document.querySelector('.page-content'); const c = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,span,div')).find(e => e.childElementCount === 0 && e.textContent === 'Post-Quantum Security'); if (el && c) el.scrollTop += c.getBoundingClientRect().top - el.getBoundingClientRect().top - 24; });
+          // Only an account known to have no station is offered the upgrade.
+          if (noStation && myStationsOn) await page.getByRole('button', { name: /Upgrade to Post-Quantum/ }).click();
+          await page.evaluate(() => { const el = document.querySelector('.page-content'); const c = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,span,div')).find(e => e.childElementCount === 0 && e.textContent === 'Post-quantum hybrid signatures'); if (el && c) el.scrollTop += c.getBoundingClientRect().top - el.getBoundingClientRect().top - 24; });
           await page.waitForTimeout(400);
           await capture(page, errors, name, noStation ? '/wallet (post-quantum upgrade, no station)' : '/wallet (post-quantum upgrade, owns a station)', suffix);
           if (noStation) { await page.unroute(() => true); await installRoutes(page, fx); }

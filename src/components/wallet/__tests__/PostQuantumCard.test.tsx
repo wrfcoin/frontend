@@ -1,8 +1,9 @@
 /**
  * @jest-environment jsdom
  */
-// Post-quantum upgrade card: station owners are asked to wait (station management with an upgraded account
-// comes in a later release), and an account that owns a station, or could not be checked, needs an extra tick.
+// Post-quantum upgrade card: the upgrade cannot be undone and an upgraded account cannot manage a station yet, so it
+// is offered only to an account known to have no station. Owners, and accounts that could not be checked, get an
+// explanation and a way to ask for help instead.
 import { jest } from '@jest/globals';
 import React from 'react';
 import '@testing-library/jest-dom';
@@ -21,6 +22,7 @@ await jest.unstable_mockModule('../../../services/walletCrypto/pqWalletClient', 
 
 const {
   default: PostQuantumCard, PQ_STATION_NOTICE, PQ_STATION_OWNER_TITLE, PQ_STATION_OWNER_NOTICE, PQ_STATION_UNKNOWN_NOTICE,
+  PQ_STATION_NOTHING_TO_DO, PQ_HELP_URL, PQ_ONE_PHRASE_NOTICE, PQ_UPGRADE_WARNING,
   PQ_STATION_CHECKING_NOTICE, PQ_ALLOWLIST_TITLE, PQ_ALLOWLIST_NOTICE, PQ_ALLOWLIST_CONFIRM_LABEL,
   PQ_NODE_BOND_TITLE, PQ_NODE_BOND_NOTICE, PQ_NODE_BOND_CONFIRM_LABEL,
 } = await import('../PostQuantumCard');
@@ -43,6 +45,17 @@ const tick = async (testId: string) => { await act(async () => { fireEvent.click
 /** Ticks the allowlist and node-bond notices that every account must acknowledge. */
 const tickAccountNotices = async () => { await tick('pq-allowlist-ack'); await tick('pq-node-bond-ack'); };
 
+/** Nothing on the card promotes, starts or submits the upgrade; it says nothing is needed and where to ask. */
+const expectDeferred = () => {
+  expect(screen.queryByRole('button', { name: /upgrade/i })).toBeNull();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(screen.queryByTestId('pq-upgrade-confirm')).toBeNull();
+  expect(document.body.textContent).not.toMatch(/Upgrade available/);
+  expect(screen.getByText(PQ_STATION_NOTHING_TO_DO)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Ask for help' })).toHaveAttribute('href', PQ_HELP_URL);
+  expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
+};
+
 beforeEach(() => { localStorage.clear(); fetchTaggedKeyStatus.mockClear(); submitTaggedKeyUpgrade.mockClear(); });
 afterEach(cleanup);
 
@@ -61,71 +74,70 @@ describe('PostQuantumCard station notice', () => {
     expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
   });
 
-  it('shows "You own a station" and requires the extra confirmation when the server lists a station', async () => {
+  it('does not offer the upgrade when the server lists a station, and says why', async () => {
     await mount({ hasPhoneStation: async () => false, hasServerStation: async () => true });
     const notice = screen.getByTestId('pq-station-owner-notice');
     expect(notice).toHaveTextContent(PQ_STATION_OWNER_TITLE);
     expect(notice).toHaveTextContent(PQ_STATION_OWNER_NOTICE);
-    await openConfirm();
-    typePassword();
-    await tickAccountNotices();
-    expect(submit()).toBeDisabled();
-    await act(async () => { fireEvent.click(submit()); });
-    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
-    await act(async () => { fireEvent.click(screen.getByTestId('pq-station-ack')); });
-    expect(submit()).toBeEnabled();
-    await act(async () => { fireEvent.click(submit()); });
-    expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
+    expectDeferred();
   });
 
   it('treats a phone station and a station recorded in this browser as owning a station', async () => {
     await mount({ hasPhoneStation: async () => true });
     expect(screen.getByTestId('pq-station-owner-notice')).toBeInTheDocument();
+    expectDeferred();
     cleanup();
     markStationBound(ADDRESS, 'station_1');
     await mount({ hasPhoneStation: async () => false });
     expect(screen.getByTestId('pq-station-owner-notice')).toBeInTheDocument();
+    expectDeferred();
   });
 
-  it('asks for the extra confirmation when the station check fails', async () => {
-    await mount({ hasPhoneStation: async () => false, hasServerStation: async () => { throw new Error('offline'); } });
+  it('does not offer the upgrade when the station check fails; Refresh checks again', async () => {
+    const hasServerStation = jest.fn(async () => false);
+    hasServerStation.mockRejectedValueOnce(new Error('offline'));
+    await mount({ hasPhoneStation: async () => false, hasServerStation });
     expect(screen.getByTestId('pq-station-unknown-notice')).toHaveTextContent(PQ_STATION_UNKNOWN_NOTICE);
-    await openConfirm();
-    typePassword();
-    expect(screen.getByTestId('pq-station-ack')).toBeInTheDocument();
-    expect(submit()).toBeDisabled();
+    expectDeferred();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Refresh' })); });
+    expect(screen.queryByTestId('pq-station-unknown-notice')).toBeNull();
+    expect(screen.getByRole('button', { name: /Upgrade to Post-Quantum/ })).toBeInTheDocument();
   });
 
-  it('treats "my stations" switched off as unknown: stronger notice and the extra confirmation', async () => {
+  it('treats "my stations" switched off, and an unreadable station record, as unknown', async () => {
     await mount({ hasPhoneStation: async () => false });
     expect(screen.getByTestId('pq-station-unknown-notice')).toHaveTextContent(PQ_STATION_UNKNOWN_NOTICE);
-    expect(screen.queryByTestId('pq-station-notice')).toBeNull();
-    await openConfirm();
-    typePassword();
-    await tickAccountNotices();
-    expect(submit()).toBeDisabled();
-    await act(async () => { fireEvent.click(screen.getByTestId('pq-station-ack')); });
-    expect(submit()).toBeEnabled();
+    expectDeferred();
+    cleanup();
+    localStorage.setItem('wrfcoin.wallet.station_bound.v1', '{broken');
+    await mount();
+    expect(screen.getByTestId('pq-station-unknown-notice')).toBeInTheDocument();
+    expectDeferred();
   });
 
-  it('while the station check is still loading, shows the stronger notice and needs the extra confirmation', async () => {
+  it('while the station check is still loading, offers nothing', async () => {
     const never = () => new Promise<boolean>(() => {});
     await mount({ hasPhoneStation: never, hasServerStation: never });
     expect(screen.getByTestId('pq-station-checking-notice')).toHaveTextContent(PQ_STATION_CHECKING_NOTICE);
-    expect(screen.queryByTestId('pq-station-notice')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Upgrade to Post-Quantum/ })).toBeNull();
+  });
+
+  it('checks again right before signing: a station registered meanwhile stops the upgrade', async () => {
+    await mount();
     await openConfirm();
     typePassword();
-    expect(screen.getByTestId('pq-station-ack')).toBeInTheDocument();
-    expect(submit()).toBeDisabled();
+    await tickAccountNotices();
+    markStationBound(ADDRESS, 'station_2');
     await act(async () => { fireEvent.click(submit()); });
-    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
+    expect(screen.getByTestId('pq-station-owner-notice')).toBeInTheDocument();
+    expectDeferred();
   });
 
   it('uses neutral product wording only', () => {
     for (const text of [PQ_ALLOWLIST_NOTICE, PQ_NODE_BOND_NOTICE]) {
       expect(text).not.toMatch(/attack|vulnerab|exploit|steal|hijack|weakness|insecure|old key|review|audit/i);
     }
-    for (const text of [PQ_STATION_NOTICE, PQ_STATION_OWNER_NOTICE, PQ_STATION_UNKNOWN_NOTICE, PQ_STATION_CHECKING_NOTICE]) {
+    for (const text of [PQ_STATION_NOTICE, PQ_STATION_OWNER_NOTICE, PQ_STATION_UNKNOWN_NOTICE]) {
       expect(text).toMatch(/later release/);
       expect(text).not.toMatch(/attack|vulnerab|exploit|steal|hijack|weakness|insecure|old key/i);
     }
@@ -197,16 +209,22 @@ describe('PostQuantumCard allowlist and node-bond notices', () => {
     await submitForm();
     expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
   });
+});
 
-  it('the upgrade itself refuses without the station tick when one is needed, even when the button is bypassed', async () => {
-    await mount({ hasPhoneStation: async () => true });
-    await openConfirm();
-    typePassword();
-    await tickAccountNotices();
-    await submitForm();
-    expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
-    await tick('pq-station-ack');
-    await submitForm();
-    expect(submitTaggedKeyUpgrade).toHaveBeenCalledTimes(1);
+describe('PostQuantumCard claims', () => {
+  it('says both signatures come from one recovery phrase, before and after the upgrade', async () => {
+    await mount();
+    expect(screen.getByTestId('pq-one-phrase')).toHaveTextContent(PQ_ONE_PHRASE_NOTICE);
+    expect(PQ_ONE_PHRASE_NOTICE).toMatch(/same 12-word recovery phrase.*not a second factor and not a second backup/);
+    cleanup();
+    fetchTaggedKeyStatus.mockResolvedValueOnce({ ...STATUS, upgraded: true });
+    await mount();
+    expect(screen.getByTestId('pq-one-phrase')).toHaveTextContent(PQ_ONE_PHRASE_NOTICE);
+  });
+
+  it('says the upgrade is optional and cannot be undone, and never calls the wallet quantum-proof', async () => {
+    await mount();
+    expect(PQ_UPGRADE_WARNING).toMatch(/optional and cannot be undone/);
+    expect(document.body.textContent).not.toMatch(/quantum-(proof|safe|resistant)|unbreakable|fully secure/i);
   });
 });
