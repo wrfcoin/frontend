@@ -117,12 +117,15 @@ describe('PublicTestnetLandingPage', () => {
     const hrefs = screen
       .getAllByRole('link')
       .map(link => link.getAttribute('href'));
-    // The first link is the forecast call to action in the hero, then the "Get test coins" line (the faucet
+    // The first link is the mainnet launch line, then the forecast call to action in the hero, then the "Get test coins" line (the faucet
     // lives in /onboarding).
     expect(screen.getByTestId('landing-forecast-cta')).toHaveTextContent('Try it in two minutes');
     expect(screen.getByRole('link', { name: 'Get test coins' })).toHaveAttribute('href', '/onboarding');
     expect(screen.getByTestId('landing-faucet')).toHaveTextContent('one claim per address every 24 hours');
+    expect(screen.getByTestId('landing-mainnet-link')).toHaveTextContent('Mainnet target January 1, 2027. No sale: WRF will only be earned.');
+    expect(screen.getByRole('link', { name: 'Launch status and documents' })).toHaveAttribute('href', '/mainnet');
     expect(hrefs).toEqual([
+      '/mainnet',
       '/forecast/new',
       '/onboarding',
       '/onboarding',
@@ -163,7 +166,7 @@ describe('PublicTestnetLandingPage', () => {
     const hrefs = screen
       .getAllByRole('link')
       .map(link => link.getAttribute('href'));
-    expect(hrefs).toEqual(['/mainnet', '/downloads', '/terms', '/privacy', '/api-terms', '/security']);
+    expect(hrefs).toEqual(['/mainnet', '/mainnet', '/downloads', '/terms', '/privacy', '/api-terms', '/security']);
     // No /onboarding route on this build, so no faucet link either, and no forecast call to action.
     expect(screen.queryByTestId('landing-faucet')).toBeNull();
     expect(screen.queryByTestId('landing-forecast-cta')).toBeNull();

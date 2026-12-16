@@ -73,6 +73,16 @@
   font-weight: 600;
 }
 
+.public-testnet__mainnet {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--wrf-accent);
+  border-radius: 0.4rem;
+  background: var(--wrf-surface-2);
+  color: var(--wrf-text-primary);
+  line-height: 1.5;
+}
+
 /* ---- Try it: the forecast call to action -------------------------------- */
 .public-testnet__try {
   margin-top: 1.25rem;
@@ -287,6 +297,7 @@ body.light-mode .public-testnet__try-button {
   border-top: 1px solid var(--wrf-border);
 }
 
+.public-testnet__mainnet a,
 .public-testnet__links a {
   color: var(--wrf-accent);
 }
