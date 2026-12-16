@@ -64,7 +64,7 @@ describe('wallet page: remove the 12-word wallet from this browser', () => {
 
   it('locked wallet: removal empties the 12-word slot, keeps the passkey wallet, and the page shows no saved wallet', async () => {
     mount();
-    expect(screen.getByRole('button', { name: 'Unlock 12-word wallet' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Unlock phrase wallet' })).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByTestId('remove-wallet-open')); });
     fireEvent.click(screen.getByTestId('remove-wallet-written'));
     fireEvent.change(screen.getByTestId('remove-wallet-tail'), { target: { value: '12ef' } });
@@ -72,7 +72,7 @@ describe('wallet page: remove the 12-word wallet from this browser', () => {
     await waitFor(() => expect(localStorage.getItem(VAULT_KEY)).toBeNull());
     expect(localStorage.getItem(PASSKEY_KEY)).toBe(PASSKEY_RECORD);
     expect(forgetDeviceKey).toHaveBeenCalledWith(ADDRESS);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Unlock 12-word wallet' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Unlock phrase wallet' })).toBeNull());
     expect(screen.queryByTestId('remove-wallet-open')).toBeNull();
     // The passkey wallet is still offered.
     expect(screen.getByRole('button', { name: 'Open my passkey wallet' })).toBeTruthy();

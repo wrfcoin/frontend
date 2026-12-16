@@ -101,7 +101,7 @@ describe('ConnectStationPage joins with the visitor\'s one wallet (W28)', () => 
   it('public build, not signed in: sends the visitor to wallet setup; never creates a wallet here', () => {
     render(<ConnectStationPage />);
     expect(screen.getByText('Set up or unlock your wallet first')).toBeInTheDocument();
-    expect(screen.queryByText('Stations need a 12-word wallet')).toBeNull();
+    expect(screen.queryByText('Stations need a phrase wallet')).toBeNull();
     expect(screen.queryByText('Create a new wallet')).toBeNull();
     expect(screen.queryByText(/recovery phrase/)).toBeNull();
     fireEvent.click(screen.getByText('Open wallet setup'));
@@ -113,13 +113,13 @@ describe('ConnectStationPage joins with the visitor\'s one wallet (W28)', () => 
     savePasskey();
     render(<ConnectStationPage />);
     expect(screen.getByText('Use this wallet')).toBeInTheDocument();
-    expect(screen.queryByText('Stations need a 12-word wallet')).toBeNull();
+    expect(screen.queryByText('Stations need a phrase wallet')).toBeNull();
   });
 
   it('public build, passkey wallet only: says stations need a 12-word wallet and links to wallet setup', () => {
     savePasskey();
     render(<ConnectStationPage />);
-    expect(screen.getByText('Stations need a 12-word wallet')).toBeInTheDocument();
+    expect(screen.getByText('Stations need a phrase wallet')).toBeInTheDocument();
     expect(screen.getByText(/Your passkey wallet can't own a weather station yet/)).toBeInTheDocument();
     expect(screen.queryByText('Set up or unlock your wallet first')).toBeNull();
     expect(screen.queryByText('Use this wallet')).toBeNull();
@@ -131,19 +131,19 @@ describe('ConnectStationPage joins with the visitor\'s one wallet (W28)', () => 
     savePasskey();
     saveLockedVault();
     render(<ConnectStationPage />);
-    expect(screen.getByText('Unlock your 12-word wallet')).toBeInTheDocument();
+    expect(screen.getByText('Unlock your phrase wallet')).toBeInTheDocument();
     expect(screen.getByText(VAULT_ADDRESS)).toBeInTheDocument();
     expect(screen.getByText(/not your passkey wallet/)).toBeInTheDocument();
-    expect(screen.queryByText('Stations need a 12-word wallet')).toBeNull();
+    expect(screen.queryByText('Stations need a phrase wallet')).toBeNull();
     expect(screen.queryByText('Use this wallet')).toBeNull();
-    fireEvent.click(screen.getByText('Unlock 12-word wallet'));
+    fireEvent.click(screen.getByText('Unlock phrase wallet'));
     expect(navigateMock).toHaveBeenCalledWith('/onboarding', { state: { returnTo: '/connect-station' } });
   });
 
   it('only a locked 12-word wallet saved: offers to unlock it', () => {
     saveLockedVault();
     render(<ConnectStationPage />);
-    expect(screen.getByText('Unlock your 12-word wallet')).toBeInTheDocument();
+    expect(screen.getByText('Unlock your phrase wallet')).toBeInTheDocument();
     expect(screen.queryByText(/not your passkey wallet/)).toBeNull();
     expect(screen.queryByText('Set up or unlock your wallet first')).toBeNull();
   });
@@ -165,7 +165,7 @@ describe('ConnectStationPage joins with the visitor\'s one wallet (W28)', () => 
     localStorage.setItem(PASSKEY_KEY, '{"publicKeyXY":"zz"}');
     render(<ConnectStationPage />);
     expect(screen.getByText('Set up or unlock your wallet first')).toBeInTheDocument();
-    expect(screen.queryByText('Stations need a 12-word wallet')).toBeNull();
+    expect(screen.queryByText('Stations need a phrase wallet')).toBeNull();
   });
 
   it('internal build, not signed in: keeps the in-page create flow', () => {

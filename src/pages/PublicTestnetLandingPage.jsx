@@ -79,7 +79,7 @@ const PublicTestnetLandingPage = () => {
               <p className="public-testnet__try-text">
                 <strong>Try it in two minutes:</strong> forecast the temperature or pressure at a real
                 weather station. Your forecast goes on chain and is scored against what the station measures.
-                Free, no email, just a 12-word wallet.
+                Free, no email, just a phrase wallet.
               </p>
               <Link to={forecastPath} className="public-testnet__try-button">Make a forecast</Link>
             </div>

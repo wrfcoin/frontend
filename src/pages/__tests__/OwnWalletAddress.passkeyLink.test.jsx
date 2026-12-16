@@ -41,9 +41,9 @@ describe('wallet page and the passkey wallet', () => {
     expect(PASSKEY_LOCKED_DESCRIPTION).toContain('no recovery phrase to write down');
     const buttons = Array.from(panel.querySelectorAll('button')).map(b => b.textContent);
     expect(buttons[0]).toContain('Create with Face ID or fingerprint');
-    expect(buttons).toContain('Advanced: 12-word wallet');
+    expect(buttons).toContain('Advanced: phrase wallet');
     // No vault in this browser: no unlock button, and nothing offers to import a phrase.
-    expect(buttons).not.toContain('Unlock 12-word wallet');
+    expect(buttons).not.toContain('Unlock phrase wallet');
     expect(screen.queryByText('Import recovery phrase')).toBeNull();
     // The "Prefer no 12 words?" row is for an unlocked phrase wallet; locked, the panel already leads with passkeys.
     expect(screen.queryByTestId('wallet-passkey-link')).toBeNull();
@@ -56,7 +56,7 @@ describe('wallet page and the passkey wallet', () => {
     expect(screen.queryByTestId('wallet-passkey-link')).toBeNull();
     expect(screen.queryByRole('link', { name: PASSKEY_LINK_LABEL })).toBeNull();
     expect(screen.getByText('Create, import or unlock your wallet')).toBeTruthy();
-    expect(PASSKEY_PROMPT).toBe('Prefer no 12 words?');
+    expect(PASSKEY_PROMPT).toBe('Prefer no recovery words?');
     expect(PASSKEY_WALLET_PATH).toBe('/wallet/passkey');
   });
 });

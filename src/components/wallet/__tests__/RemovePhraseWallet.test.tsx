@@ -120,7 +120,7 @@ describe('RemovePhraseWallet', () => {
     mount({ signedIn: true });
     await openDialog();
     expect(await screen.findByTestId('remove-wallet-check-caveat')).toHaveTextContent(REMOVE_CHECK_CAVEAT);
-    expect(REMOVE_CHECK_CAVEAT).toContain('A station connected elsewhere keeps paying this address: keep your 12 words.');
+    expect(REMOVE_CHECK_CAVEAT).toContain('A station connected elsewhere keeps paying this address: keep your recovery words.');
   });
 
   it('an unreadable or forged station record does not lock the person out: it says so and removal stays possible', async () => {

@@ -49,21 +49,21 @@ const renderPage = () => render(<MemoryRouter initialEntries={['/forecast/new']}
 it('signed in with the 12-word wallet: says which wallet signs the forecast', async () => {
   setAuthToken(tokenFor(A));
   renderPage();
-  expect(await screen.findByTestId('forecast-wallet-line')).toHaveTextContent(`Forecasting as your 12-word wallet ${shortAddress(A)}.`);
+  expect(await screen.findByTestId('forecast-wallet-line')).toHaveTextContent(`Forecasting as your phrase wallet ${shortAddress(A)}.`);
   expect(screen.queryByTestId('forecast-wallet-switch')).toBeNull();
 });
 
 it('saved but locked: offers to unlock that wallet instead of the generic sign-in card', async () => {
   renderPage();
   expect(await screen.findByTestId('forecast-wallet-unlock')).toHaveTextContent(shortAddress(A));
-  expect(screen.queryByText(/Sign in with a 12-word wallet/)).toBeNull();
+  expect(screen.queryByText(/Sign in with a phrase wallet/)).toBeNull();
 });
 
 it('signed in with the passkey wallet: offers the switch, and the form cannot sign', async () => {
   setAuthToken(tokenFor(PASSKEY_ADDRESS));
   renderPage();
-  expect(await screen.findByTestId('forecast-wallet-switch')).toHaveTextContent('Switch to 12-word wallet');
-  expect(screen.queryByText(/This browser has no 12-word wallet/)).toBeNull();
+  expect(await screen.findByTestId('forecast-wallet-switch')).toHaveTextContent('Switch to phrase wallet');
+  expect(screen.queryByText(/This browser has no phrase wallet/)).toBeNull();
   expect(screen.getByRole('button', { name: 'Sign and submit' })).toBeDisabled();
 });
 

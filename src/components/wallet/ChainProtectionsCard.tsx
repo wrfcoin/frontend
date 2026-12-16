@@ -40,13 +40,13 @@ import {
  */
 
 export const SECURITY_KEY_SUMMARY =
-  'Every send then needs your wallet password and a touch plus PIN on your YubiKey. Someone who learns your 12 words alone cannot move your WRF.';
+  'Every send then needs your wallet password and a touch plus PIN on your YubiKey. Someone who learns your recovery words alone cannot move your WRF.';
 const ESCAPE_DAYS = Math.round((SECURITY_KEY_ESCAPE_DEFAULT_BLOCKS * 77) / 86400);
 export const ESCAPE_NOTE =
-  `Lost your key? Your 12 words alone can turn this off, but only after a ${ESCAPE_DAYS}-day wait. Your key can cancel that wait.`;
+  `Lost your key? Your recovery words alone can turn this off, but only after a ${ESCAPE_DAYS}-day wait. Your key can cancel that wait.`;
 export const NO_BOND_NOTE = 'While it is on, this wallet cannot bond a node yet.';
 export const ALLOWLIST_SUMMARY =
-  'The chain refuses every send from this wallet to an address that is not on your list, even one signed with your 12 words elsewhere. Receiving is never limited.';
+  'The chain refuses every send from this wallet to an address that is not on your list, even one signed with your recovery words elsewhere. Receiving is never limited.';
 export const ALLOWLIST_LIMITS_NOTE =
   'While it is on, governance deposits and sponsoring other wallets are refused. To hand a weather station to someone, put their address on the list first.';
 export const SENT_MESSAGE = 'Sent to the network. It shows here once the next block includes it (about a minute).';
@@ -123,7 +123,7 @@ function SecurityKeySection({ status, fetchedAt, now, ask }: { status: SecurityK
       </Box>
       {escape && !status.escape_matured && (
         <WrfAlert severity="error" title="Someone asked to turn off your YubiKey requirement" data-testid="security-key-escape-pending">
-          With your 12 words alone, it turns off in {formatCountdown(heightEtaMs(status.next_height, escape.executable_at_height, fetchedAt) - now)} (block {escape.executable_at_height.toLocaleString()}).
+          With your recovery words alone, it turns off in {formatCountdown(heightEtaMs(status.next_height, escape.executable_at_height, fetchedAt) - now)} (block {escape.executable_at_height.toLocaleString()}).
           If this was not you, cancel it with your key now, then move your WRF to a new wallet.
           <Box sx={{ mt: 1 }}>
             <WrfButton variant="primary" size="sm" onClick={() => ask({
@@ -252,7 +252,7 @@ function AllowlistSection({ owner, read, fetchedAt, now, ask }: { owner: string;
             <Box data-testid="chain-allowlist-pending">
               <Typography sx={{ ...bodySx, fontWeight: 600 }}>Waiting to be added</Typography>
               <WrfAlert severity="warning" sx={{ my: 1 }}>
-                If you did not add one of these, cancel it now and move your WRF to a new wallet: someone may have your 12 words.
+                If you did not add one of these, cancel it now and move your WRF to a new wallet: someone may have your recovery words.
               </WrfAlert>
               <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
                 {v.pending_additions.map(p => (

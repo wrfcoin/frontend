@@ -19,7 +19,7 @@ import {
 import { stationBound } from '../../services/stationBoundWallets';
 
 export const PQ_UPGRADE_WARNING =
-  'Upgrading derives a FIPS 204 ML-DSA-65 post-quantum key from your existing 12-word recovery phrase — your address and backup phrase stay the same. Once active on-chain, classical Ed25519-only signatures are permanently disabled for this address and any existing device session keys are revoked.';
+  'Upgrading derives a FIPS 204 ML-DSA-65 post-quantum key from your existing recovery phrase — your address and backup phrase stay the same. Once active on-chain, classical Ed25519-only signatures are permanently disabled for this address and any existing device session keys are revoked.';
 
 /** Always shown before upgrading: station management with an upgraded account comes in a later release. */
 export const PQ_STATION_NOTICE =

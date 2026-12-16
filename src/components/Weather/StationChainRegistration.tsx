@@ -53,7 +53,7 @@ export function describeProofRejection(error: unknown, chainId: string): { messa
   if (code === 'OWNER_KEY_NOT_THIS_WALLET' || status === 409) {
     return {
       retry: false,
-      message: 'The wallet that signed is not the wallet signed in on this site. Sign in with the 12-word '
+      message: 'The wallet that signed is not the wallet signed in on this site. Sign in with the phrase '
         + 'wallet that owns this station, then sign again.',
     };
   }
@@ -77,8 +77,8 @@ export function describeProofRejection(error: unknown, chainId: string): { messa
   if (status === 401) {
     return {
       retry: false,
-      message: 'Your wallet session ended, so nothing was saved. Sign in with the 12-word wallet that owns this '
-        + 'station (if it is not saved in this browser, restore it on the Wallet page with your 12 words), then '
+      message: 'Your wallet session ended, so nothing was saved. Sign in with the phrase wallet that owns this '
+        + 'station (if it is not saved in this browser, restore it on the Wallet page with your recovery words), then '
         + 'sign from this station\'s page.',
     };
   }
@@ -175,7 +175,7 @@ export function StationChainRegistrationNotice({
         proof = await withOwnerKey(owner, password, (account) =>
           signStationOwnership(account, registration.stationId, chain));
       } catch {
-        setFailure({ retry: true, message: 'That password did not unlock your 12-word wallet. Nothing was signed.' });
+        setFailure({ retry: true, message: 'That password did not unlock your phrase wallet. Nothing was signed.' });
         return;
       } finally {
         setPassword('');
@@ -290,7 +290,7 @@ export function StationChainRegistrationNotice({
           </>
         ) : (
           <span data-testid="station-chain-no-wallet-here">
-            This browser has no saved 12-word wallet for this station&apos;s owner. Open this station&apos;s
+            This browser has no saved phrase wallet for this station&apos;s owner. Open this station&apos;s
             page in the browser where that wallet is saved, or restore it on the Wallet page with your 12
             words; the same sign button is shown there.
           </span>

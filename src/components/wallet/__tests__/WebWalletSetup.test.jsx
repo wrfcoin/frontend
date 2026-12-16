@@ -391,3 +391,53 @@ it.each(['lock', 'changed-public-address'])('a %s cannot resume an earlier in-me
   expect(walletProviderManager.getLoginIdentity()).toBeNull(); expect(login).not.toHaveBeenCalled();
   expect(screen.queryByLabelText('Your WRFCoin address')).toBeNull();
 });
+
+const vector24 = JSON.parse(readFileSync('contract-fixtures/wallet-key-scheme-vector-24.json', 'utf8'));
+
+it.each([['default', 256, vector24], ['short', 128, vector]])('requests the %s phrase length and verifies the full backup', async (choice, bits, fixture) => {
+  walletManager.generateNewMnemonic.mockResolvedValueOnce(fixture.mnemonic);
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Create New Wallet' }));
+  if (bits === 128) fireEvent.click(screen.getByLabelText('Use 12 words instead'));
+  fillPassword();
+  fireEvent.click(screen.getByRole('button', { name: 'Generate Recovery Words' }));
+  await screen.findByRole('list', { name: 'Recovery words' });
+  expect(walletManager.generateNewMnemonic).toHaveBeenCalledWith(bits);
+  expect(screen.getAllByRole('listitem')).toHaveLength(bits * 3 / 32);
+  fireEvent.click(screen.getByRole('button', { name: 'I have written down my words' }));
+  const verifyInput = screen.getByLabelText('Verify your backup');
+  fireEvent.change(verifyInput, { target: { value: fixture.mnemonic.split(' ').slice(0,-1).join(' ') } });
+  fireEvent.click(screen.getByRole('checkbox'));
+  const save = screen.getByRole('button', { name: 'Save and Connect Wallet' });
+  expect(save.disabled).toBe(true);
+  expect(readVault()).toBeNull();
+  fireEvent.change(verifyInput, { target: { value: fixture.mnemonic } });
+  fireEvent.click(save);
+  await waitFor(() => expect(done).toHaveBeenCalledWith(fixture.address));
+  expect((await unlockVault(password)).mnemonic).toBe(fixture.mnemonic);
+  expect(getSecureWallet().publicKey).toBe(fixture.ed25519_public_key_hex);
+});
+
+it('imports the shared 24-word wallet and reopens it with the same address', async () => {
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Import Recovery Phrase' }));
+  fillPassword();
+  fireEvent.change(screen.getByLabelText('Recovery phrase'), { target: { value: vector24.mnemonic } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review Backup' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'I have written down my words' }));
+  fireEvent.change(screen.getByLabelText('Verify your backup'), { target: { value: vector24.mnemonic } });
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save and Connect Wallet' }));
+  await waitFor(() => expect(done).toHaveBeenCalledWith(vector24.address));
+  expect(walletManager.generateNewMnemonic).not.toHaveBeenCalled();
+  expect(JSON.stringify({ ...localStorage })).not.toContain(vector24.mnemonic);
+  cleanup();
+  await walletProviderManager.disconnect();
+  walletManager.lockWallet();
+  login.mockClear();
+  done.mockClear();
+  mount();
+  fireEvent.change(screen.getByLabelText('Browser password'), { target: { value: password } });
+  fireEvent.click(screen.getByRole('button', { name: 'Unlock Wallet' }));
+  await waitFor(() => expect(done).toHaveBeenCalledWith(vector24.address));
+});

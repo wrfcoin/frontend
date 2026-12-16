@@ -49,14 +49,14 @@ export const RECEIVE_CARD_ID = 'wallet-receive';
 export const LOCKED_TITLE = 'Create, import or unlock your wallet';
 /** Where the main wallet points people who would rather not keep a 12-word recovery phrase. */
 export const PASSKEY_WALLET_PATH = '/wallet/passkey';
-export const PASSKEY_PROMPT = 'Prefer no 12 words?';
+export const PASSKEY_PROMPT = 'Prefer no recovery words?';
 export const PASSKEY_LINK_LABEL = 'Use a passkey wallet';
 export const LOCKED_DESCRIPTION =
   'Your wallet lives in this browser. Unlock it with your password, or create or import one to see your address and activity.';
 /** With the passkey wallet served, it is the first choice and the 12-word wallet is Advanced (owner 2026-11-01). */
 export const PASSKEY_LOCKED_TITLE = 'Open or create your wallet';
 export const PASSKEY_LOCKED_DESCRIPTION =
-  'Create one with Face ID, fingerprint or a security key: no recovery phrase to write down, no email, no password. A 12-word wallet saved in this browser opens with its browser password, never with the words.';
+  'Create one with Face ID, fingerprint or a security key: no recovery phrase to write down, no email, no password. A phrase wallet saved in this browser opens with its browser password, never with the words.';
 
 export const DEVICE_SIGNED_IN_LABEL = 'Signed in with this device';
 
@@ -209,8 +209,8 @@ export default function OwnWalletAddress() {
               <WrfButton variant="primary" startIcon={<FingerprintIcon fontSize="small" />} onClick={() => navigate(PASSKEY_WALLET_PATH)}>
                 {hasPasskey ? 'Open my passkey wallet' : 'Create with Face ID or fingerprint'}
               </WrfButton>
-              {hasVault && <WrfButton variant="outline" onClick={openSetup}>Unlock 12-word wallet</WrfButton>}
-              <WrfButton variant="ghost" onClick={openSetup}>Advanced: 12-word wallet</WrfButton>
+              {hasVault && <WrfButton variant="outline" onClick={openSetup}>Unlock phrase wallet</WrfButton>}
+              <WrfButton variant="ghost" onClick={openSetup}>Advanced: phrase wallet</WrfButton>
               {hasVault && removeWallet}
             </Box>
           ) : (

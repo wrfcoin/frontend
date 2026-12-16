@@ -1,3 +1,4 @@
+import RecoveryLength, { type PhraseStrength } from './RecoveryLength';
 import React, { useState } from 'react';
 import { Mnemonic } from 'ethers';
 import { walletManager } from '../../utils/walletUtils';
@@ -13,6 +14,7 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
   const { connectWallet, disconnectWallet } = useWallet();
   const [legacyNotice] = useState(() => vaultSupported() && isPasswordSaltedLegacyRecord(getSecureWallet()) ? LEGACY_PASSWORD_WALLET_NOTICE : null);
   const [mode, setMode] = useState<'select' | 'create' | 'import' | 'unlock'>(readVault() ? 'unlock' : 'select');
+  const [strength, setStrength] = useState<PhraseStrength>(256);
   const [phrase, setPhrase] = useState('');
   const [pending, setPending] = useState('');
   const [verification, setVerification] = useState('');
@@ -24,7 +26,7 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
   const [error, setError] = useState('');
 
   const resetSecrets = () => {
-    setPhrase(''); setPending(''); setVerification(''); setVerifying(false); setAcknowledged(false);
+    setStrength(256); setPhrase(''); setPending(''); setVerification(''); setVerifying(false); setAcknowledged(false);
     setPassword(''); setConfirmation('');
   };
   const cancel = () => {
@@ -43,7 +45,7 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     }
     setBusy(true);
     try {
-      const words = normalize(mode === 'create' ? await walletManager.generateNewMnemonic(128) : phrase);
+      const words = normalize(mode === 'create' ? await walletManager.generateNewMnemonic(strength) : phrase);
       if (!Mnemonic.isValidMnemonic(words)) throw new Error('Enter a valid BIP-39 recovery phrase, including its checksum.');
       setPending(words); setPhrase(''); setVerification(''); setVerifying(false); setAcknowledged(false);
     } catch (err) {
@@ -122,6 +124,7 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
       <button type="button" disabled={busy} onClick={() => { resetSecrets(); setError(''); setMode('import'); }}>Recover this wallet from words</button>
     </>}
     {(mode === 'create' || mode === 'import') && !pending && <>
+      {mode === 'create' && <RecoveryLength strength={strength} onChange={setStrength} disabled={busy} />}
       {mode === 'import' && <label>Recovery phrase<textarea autoComplete="off" spellCheck={false} value={phrase} disabled={busy} onChange={e => setPhrase(e.target.value)} /></label>}
       <label>Browser password<input type="password" autoComplete="new-password" value={password} disabled={busy} onChange={e => setPassword(e.target.value)} /></label>
       <label>Confirm browser password<input type="password" autoComplete="new-password" value={confirmation} disabled={busy} onChange={e => setConfirmation(e.target.value)} /></label>
@@ -130,7 +133,7 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     </>}
     {pending && <>
       <h3>Back up your recovery words</h3>
-      <p>Write these words in order somewhere safe. This browser is not your backup.</p>
+      <p>Write all {pending.split(' ').length} words in order somewhere safe. This browser is not your backup.</p>
       {!verifying && <>
         <ol aria-label="Recovery words">{pending.split(' ').map((word, i) => <li key={i}>{word}</li>)}</ol>
         <button type="button" onClick={() => setVerifying(true)}>I have written down my words</button>

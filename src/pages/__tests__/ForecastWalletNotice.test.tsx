@@ -51,7 +51,7 @@ describe('ForecastWalletNotice', () => {
   it('signed in with the 12-word wallet: names the wallet that signs', () => {
     saveVaultRecord(); savePasskey();
     mount(VAULT_ADDRESS, true);
-    expect(screen.getByTestId('forecast-wallet-line')).toHaveTextContent(`Forecasting as your 12-word wallet ${shortAddress(VAULT_ADDRESS)}.`);
+    expect(screen.getByTestId('forecast-wallet-line')).toHaveTextContent(`Forecasting as your phrase wallet ${shortAddress(VAULT_ADDRESS)}.`);
     expect(forecastWalletNoticeReplaces(VAULT_ADDRESS, true, readSavedWallets())).toBe(false);
   });
 
@@ -60,7 +60,7 @@ describe('ForecastWalletNotice', () => {
     mount(null, false);
     expect(screen.getByTestId('forecast-wallet-unlock')).toHaveTextContent(shortAddress(VAULT_ADDRESS));
     expect(forecastWalletNoticeReplaces(null, false, readSavedWallets())).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Unlock 12-word wallet' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock phrase wallet' }));
     expect(screen.getByText('setup page, returns to /forecast/new')).toBeInTheDocument();
   });
 
@@ -69,8 +69,8 @@ describe('ForecastWalletNotice', () => {
     mount(PASSKEY_ADDRESS, false);
     const notice = screen.getByTestId('forecast-wallet-switch');
     expect(notice).toHaveTextContent(`You are signed in with your passkey wallet ${shortAddress(PASSKEY_ADDRESS)}.`);
-    expect(notice).toHaveTextContent(`unlocks your 12-word wallet ${shortAddress(VAULT_ADDRESS)}`);
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to 12-word wallet' }));
+    expect(notice).toHaveTextContent(`unlocks your phrase wallet ${shortAddress(VAULT_ADDRESS)}`);
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to phrase wallet' }));
     expect(getAuthToken()).toBe('');
     expect(screen.getByText('setup page, returns to /forecast/new')).toBeInTheDocument();
   });
@@ -80,7 +80,7 @@ describe('ForecastWalletNotice', () => {
     const before = localStorage.getItem('wrfcoin.passkey.credential.v1');
     mount(PASSKEY_ADDRESS, false);
     expect(screen.getByTestId('forecast-wallet-switch')).toHaveTextContent('the passkey wallet stays as it is');
-    fireEvent.click(screen.getByRole('button', { name: 'Add a 12-word wallet' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a phrase wallet' }));
     expect(screen.getByText('setup page, returns to /forecast/new')).toBeInTheDocument();
     expect(localStorage.getItem('wrfcoin.passkey.credential.v1')).toBe(before);
   });

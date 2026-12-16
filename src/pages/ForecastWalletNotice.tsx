@@ -31,7 +31,7 @@ export default function ForecastWalletNotice({ you, canSign, saved }: Props) {
   if (you && canSign) {
     return (
       <p className="fc-note" data-testid="forecast-wallet-line">
-        Forecasting as your 12-word wallet <span style={mono} title={you}>{shortAddress(you)}</span>.
+        Forecasting as your phrase wallet <span style={mono} title={you}>{shortAddress(you)}</span>.
       </p>
     );
   }
@@ -40,10 +40,10 @@ export default function ForecastWalletNotice({ you, canSign, saved }: Props) {
     return (
       <WrfAlert severity="info" role="status" className="ch-notice" data-testid="forecast-wallet-unlock">
         <p>
-          Forecasts are signed by your 12-word wallet <span style={mono} title={saved.phrase}>{shortAddress(saved.phrase)}</span>.
+          Forecasts are signed by your phrase wallet <span style={mono} title={saved.phrase}>{shortAddress(saved.phrase)}</span>.
           Unlock it with the password you set in this browser, then you come back here.
         </p>
-        <WrfButton variant="primary" onClick={openSetup}>Unlock 12-word wallet</WrfButton>
+        <WrfButton variant="primary" onClick={openSetup}>Unlock phrase wallet</WrfButton>
       </WrfAlert>
     );
   }
@@ -58,13 +58,13 @@ export default function ForecastWalletNotice({ you, canSign, saved }: Props) {
       <WrfAlert severity="info" role="status" className="ch-notice" data-testid="forecast-wallet-switch">
         <p>
           You are signed in with your passkey wallet <span style={mono} title={you}>{shortAddress(you)}</span>.
-          Passkeys can't sign a forecast yet, so forecasts use a 12-word wallet.{' '}
+          Passkeys can't sign a forecast yet, so forecasts use a phrase wallet.{' '}
           {saved.phrase
-            ? <>Switching signs the passkey wallet out and unlocks your 12-word wallet <span style={mono} title={saved.phrase}>{shortAddress(saved.phrase)}</span>.</>
+            ? <>Switching signs the passkey wallet out and unlocks your phrase wallet <span style={mono} title={saved.phrase}>{shortAddress(saved.phrase)}</span>.</>
             : 'You can add one next to your passkey wallet; the passkey wallet stays as it is.'}
         </p>
         <WrfButton variant="primary" onClick={switchWallet}>
-          {saved.phrase ? 'Switch to 12-word wallet' : 'Add a 12-word wallet'}
+          {saved.phrase ? 'Switch to phrase wallet' : 'Add a phrase wallet'}
         </WrfButton>
       </WrfAlert>
     );

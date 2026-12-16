@@ -61,7 +61,7 @@ interface TabProps {
 }
 
 function WalletTab({ kind, selected, address, status, href, onSelect }: TabProps) {
-  const label = kind === 'passkey' ? 'Passkey wallet' : '12-word wallet';
+  const label = kind === 'passkey' ? 'Passkey wallet' : 'phrase wallet';
   const Icon = kind === 'passkey' ? FingerprintIcon : KeyOutlinedIcon;
   const detail = address ? shortAddress(address) : 'Add';
   return (
@@ -171,7 +171,7 @@ function WalletSwitcherView({ current, unlockedAddress = null, navigate }: Switc
       </Box>
       {saved.passkey && saved.phrase && (
         <Typography data-testid="wallet-switcher-note" sx={{ mt: 0.75, fontSize: '0.75rem', color: palette.text.secondary }}>
-          Two separate wallets with different addresses. Weather stations join with the 12-word wallet.
+          Two separate wallets with different addresses. Weather stations join with the phrase wallet.
         </Typography>
       )}
     </Box>
