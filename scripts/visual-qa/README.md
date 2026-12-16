@@ -114,7 +114,7 @@ npm run test:built-networks
 `built-networks.mjs` builds the public site for testnet (888) and for mainnet (111) and opens the built files at 390 and
 1366 px, with populated stub APIs and with every API down. For each page it checks the heading, the network label, the
 link to the other network, page errors and sideways overflow. It also checks the page title, link preview and web
-manifest, then makes a 12-word wallet, signs in for that build's chain and walks to the station step. On mainnet any
+manifest, then makes a phrase wallet, signs in for that build's chain and walks to the station step. On mainnet any
 test-coin invitation, Fund step or testnet wording fails; on testnet a missing faucet link or Fund step fails.
 
 A page that has something to say about the testnet on the mainnet site (for example a testnet-only download) marks that

@@ -82,16 +82,24 @@ const collect = page => page.evaluate(() => {
 });
 const steps = page => page.locator('.MuiStepLabel-label').evaluateAll(els => els.map(e => e.childNodes[0].textContent.trim()));
 
-/** Makes a 12-word wallet, signs in to the stub API with this build's chain id, then walks to the station step. */
+/** Makes a phrase wallet, signs in to the stub API with this build's chain id, then walks to the station step. */
 async function joinJourney(page, profile, base, problems) {
   await open(page, `${base}/onboarding`);
   problems.push(...stepProblems(profile, 'onboarding', await steps(page)));
-  await page.getByRole('button', { name: /^Advanced: a wallet with a 12-word recovery phrase/ }).click();
+  // The testnet setup can put recovery words behind a disclosure. On
+  // mainnet the words form can already be open.
+  const toggle = page.getByTestId('onboarding-phrase-toggle');
+  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') {
+    await toggle.click();
+  }
   await page.getByRole('button', { name: 'Create New Wallet' }).click();
   await page.getByLabel('Browser password', { exact: true }).fill('qa-password-123');
   await page.getByLabel('Confirm browser password', { exact: true }).fill('qa-password-123');
   await page.getByRole('button', { name: 'Generate Recovery Words' }).click();
-  const words = await page.locator('ol[aria-label="Recovery words"] li').allTextContents();
+  const list = page.getByRole('list', { name: 'Recovery words' });
+  await list.waitFor();
+  const words = await list.getByRole('listitem').allTextContents();
+  if (![12, 24].includes(words.length)) throw new Error('unexpected recovery word count');
   await page.getByRole('button', { name: 'I have written down my words' }).click();
   await page.getByLabel('Verify your backup').fill(words.join(' '));
   await page.getByLabel(/stored my recovery words/).check();
@@ -109,7 +117,7 @@ async function joinJourney(page, profile, base, problems) {
   problems.push(...stepProblems(profile, 'station', await steps(page)));
   const active = await page.locator('.MuiStepLabel-label.Mui-active').first().textContent();
   const wantActive = profile.networkId === 'mainnet' ? 'Station' : 'Fund';
-  if (!active.startsWith(wantActive)) problems.push(`/connect-station: a 12-word wallet goes to "${active}", not "${wantActive}"`);
+  if (!active.startsWith(wantActive)) problems.push(`/connect-station: a phrase wallet goes to "${active}", not "${wantActive}"`);
 }
 
 const pagesFor = api => (api === 'healthy' ? [...PAGES, ...HEALTHY_ONLY] : PAGES);
@@ -145,7 +153,7 @@ async function checkPages(name, size, api) {
         await page.setViewportSize({ width: size.width, height: size.height });
       }
     }
-    if (api === 'healthy') await joinJourney(page, profile, base, problems).catch(e => problems.push(`joining with a 12-word wallet: ${String(e).split('\n')[0]}`));
+    if (api === 'healthy') await joinJourney(page, profile, base, problems).catch(e => problems.push(`joining with a phrase wallet: ${String(e).split('\n')[0]}`));
   } finally { await context.close(); }
   return problems;
 }
