@@ -1,3 +1,6 @@
+// Jest tests absolute paths. Only ignore checkout directories below this project's root.
+const nestedCheckout = '<rootDir>/(?:.*/)?(?:[.]claude|worktrees)(?:/|$)';
+
 /** @type {import('jest').Config} */
 module.exports = {
   testEnvironment: 'jest-environment-jsdom',
@@ -11,15 +14,9 @@ module.exports = {
     '/backups/',
     '/__tests__/playwright/',
     '\\.mjs$',
-    '/\\.claude/worktrees/',
-    '/\\.claude/',
-    '/worktrees/',
+    nestedCheckout,
   ],
-  modulePathIgnorePatterns: [
-    '<rootDir>/.claude/worktrees',
-    '<rootDir>/.claude',
-    '<rootDir>/worktrees',
-  ],
+  modulePathIgnorePatterns: [nestedCheckout],
   transform: {
     '^.+\\.[tj]sx?$': [
       'ts-jest',
