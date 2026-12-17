@@ -51,3 +51,10 @@ it('/mainnet does not call this site\'s numbers testnet numbers', () => {
   expect(document.body.textContent).not.toContain('are testnet numbers');
   for (const id of ['mainnet-join-testnet', 'mainnet-testnet-label']) expect(screen.getByTestId(id)).toHaveAttribute('data-network-note', 'testnet');
 });
+
+it('does not promise a payment per settlement epoch for a mainnet bond', async () => {
+  await open(pages.Nodes, 200);
+  const ladder = screen.getByTestId('nodes-ladder');
+  expect(ladder).toHaveTextContent('Node service payments are not enabled at launch.');
+  expect(ladder).not.toHaveTextContent('paid each settlement epoch');
+});

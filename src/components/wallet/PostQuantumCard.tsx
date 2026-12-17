@@ -19,23 +19,30 @@ import {
 import { stationBound } from '../../services/stationBoundWallets';
 
 export const PQ_UPGRADE_WARNING =
-  'Upgrading derives a FIPS 204 ML-DSA-65 post-quantum key from your existing 12-word recovery phrase — your address and backup phrase stay the same. Once active on-chain, classical Ed25519-only signatures are permanently disabled for this address and any existing device session keys are revoked.';
+  'Upgrading derives a FIPS 204 ML-DSA-65 post-quantum key from your existing recovery phrase — your address and backup phrase stay the same. Once active on-chain, classical Ed25519-only signatures are permanently disabled for this address and any existing device session keys are revoked.';
 
 /** Always shown before upgrading: station management with an upgraded account comes in a later release. */
 export const PQ_STATION_NOTICE =
   'Station owners, please wait. Managing a weather station (transfer, relay key, recovery) with an upgraded account is coming in a later release. If this account owns a station, wait for that release before upgrading.';
-/** Shown when this account is known to own a station. */
-export const PQ_STATION_OWNER_TITLE = 'You own a station — please wait';
+/**
+ * The upgrade cannot be undone, and an upgraded account cannot manage a station yet (transfer, relay key, recovery).
+ * So it is offered only once every check has answered "no station". An account that owns one, or could not be
+ * checked, gets one of these explanations instead: no upgrade button, nothing to tick, nothing it has to do.
+ */
+export const PQ_STATION_OWNER_TITLE = 'Not available for station owners yet';
 export const PQ_STATION_OWNER_NOTICE =
-  'This account owns a weather station. Managing stations (transfer, relay key, recovery) with an upgraded account is coming in a later release, so we recommend waiting before you upgrade.';
-/** Shown while the station check runs. */
-export const PQ_STATION_CHECKING_NOTICE =
-  'Checking whether this account owns a weather station. Station owners, please wait: managing stations with an upgraded account is coming in a later release.';
-/** Shown when the station check could not finish or could not cover every station: the same extra confirmation applies. */
+  'This account owns a weather station. An upgraded account cannot manage a station yet (transfer, relay key, recovery), and the upgrade cannot be undone. Support for stations is coming in a later release.';
+export const PQ_STATION_UNKNOWN_TITLE = 'Not available right now';
 export const PQ_STATION_UNKNOWN_NOTICE =
-  'We could not check whether this account owns a weather station. If it does, please wait: managing stations with an upgraded account is coming in a later release.';
-export const PQ_STATION_CONFIRM_LABEL =
-  'I understand that managing my station with an upgraded account is coming in a later release, and I still want to upgrade now.';
+  'We could not check whether this account owns a weather station. An upgraded account cannot manage a station yet, and the upgrade cannot be undone, so it is not offered until that check works. Support for stations is coming in a later release.';
+export const PQ_STATION_CHECKING_NOTICE = 'Checking whether this account owns a weather station…';
+export const PQ_STATION_NOTHING_TO_DO =
+  'You do not need to do anything. Your wallet, your station and your recovery words keep working as they do now.';
+export const PQ_HELP_URL = 'https://github.com/wrfcoin/testnet-support/issues';
+
+/** Both signing keys come from one recovery phrase, so the upgrade adds no second way to recover the wallet. */
+export const PQ_ONE_PHRASE_NOTICE =
+  'Both signatures come from the same recovery phrase. This is not a second factor and not a second backup: anyone who has the words can sign with both keys, and if you lose the words you lose both.';
 
 /**
  * Shown to every account before upgrading (this card does not read the allowlist): an upgraded account cannot
@@ -57,7 +64,7 @@ export const PQ_NODE_BOND_CONFIRM_LABEL = 'This account has no node bond, or I h
 
 /**
  * 'none' only when every check ran and answered "no station" (this browser's record, the phone station and the
- * "my stations" list); anything else, including a check that is switched off, asks for the extra confirmation.
+ * "my stations" list); with anything else, including a check that is switched off, the upgrade is not offered.
  */
 export type PqStationCheck = 'checking' | 'none' | 'owns' | 'unknown';
 
@@ -99,7 +106,7 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
   const [txHash, setTxHash] = useState('');
   const [error, setError] = useState('');
   const [stationCheck, setStationCheck] = useState<PqStationCheck>('checking');
-  const [stationAck, setStationAck] = useState(false);
+  const [refreshes, setRefreshes] = useState(0);
   const [allowlistAck, setAllowlistAck] = useState(false);
   const [nodeBondAck, setNodeBondAck] = useState(false);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -121,40 +128,49 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
     void load();
   }, [load]);
 
-  // Station check, only while an upgrade is on offer: this browser's station record, the phone station and,
-  // with "my stations" on, every station the account owns. A read that fails counts as "could not check".
+  // Reads this browser's station record, the phone station and, with "my stations" on, every station the account
+  // owns. A read that fails, or is switched off, counts as "could not check".
+  const readStations = useCallback(async (): Promise<PqStationCheck> => {
+    const local = stationBound(ownerAddress);
+    if (local.bound) return 'owns';
+    try {
+      const found = await Promise.all([hasPhoneStation, hasServerStation].map(read => (read ? read() : false)));
+      if (found.some(Boolean)) return 'owns';
+    } catch {
+      return 'unknown';
+    }
+    return local.unreadable || !hasPhoneStation || !hasServerStation ? 'unknown' : 'none';
+  }, [ownerAddress, hasPhoneStation, hasServerStation]);
+
+  // Only while an upgrade could be offered, and again on Refresh.
   useEffect(() => {
     if (!upgradeOffered) return undefined;
     let live = true;
     setStationCheck('checking');
-    const local = stationBound(ownerAddress);
-    if (local.bound) {
-      setStationCheck('owns');
-      return undefined;
-    }
-    const reads = [hasPhoneStation, hasServerStation].map(read => (read ? read() : Promise.resolve(false)));
-    Promise.all(reads)
-      .then(found => {
-        if (!live) return;
-        if (found.some(Boolean)) setStationCheck('owns');
-        else setStationCheck(local.unreadable || !hasPhoneStation || !hasServerStation ? 'unknown' : 'none');
-      })
-      .catch(() => { if (live) setStationCheck('unknown'); });
+    void readStations().then(result => { if (live) setStationCheck(result); });
     return () => { live = false; };
-  }, [upgradeOffered, ownerAddress, hasPhoneStation, hasServerStation]);
+  }, [upgradeOffered, readStations, refreshes]);
 
   if (!ownerAddress || !status || (!status.feature_active_at_next_height && !status.upgraded)) {
     return null;
   }
 
-  const needsStationAck = stationCheck !== 'none';
-  const acksGiven = allowlistAck && nodeBondAck && (!needsStationAck || stationAck);
+  const canUpgrade = stationCheck === 'none';
+  const acksGiven = allowlistAck && nodeBondAck;
+  const refresh = () => { setRefreshes(n => n + 1); void load(); };
   const runUpgrade = async () => {
     const pw = passwordRef.current?.value ?? '';
-    if (!pw || busy || !acksGiven) return;
+    if (!pw || busy || !acksGiven || !canUpgrade) return;
     setBusy(true);
     setError('');
     try {
+      // Again right before signing: a station may have been registered since the card was opened.
+      const stations = await readStations();
+      if (stations !== 'none') {
+        setConfirming(false);
+        setStationCheck(stations);
+        return;
+      }
       const res = await submitTaggedKeyUpgrade(ownerAddress, pw);
       if (passwordRef.current) passwordRef.current.value = '';
       setTxHash(res.txHash);
@@ -170,9 +186,9 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
 
   return (
     <WrfCard
-      headerTitle="Post-Quantum Security"
+      headerTitle="Post-quantum hybrid signatures"
       headerAction={
-        <WrfButton variant="ghost" size="sm" onClick={() => void load()} startIcon={<RefreshIcon fontSize="small" />}>
+        <WrfButton variant="ghost" size="sm" onClick={refresh} disabled={busy} startIcon={<RefreshIcon fontSize="small" />}>
           Refresh
         </WrfButton>
       }
@@ -185,7 +201,7 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
             label={
               status.upgraded
                 ? `Active · ${status.suite_name ?? 'HybridEd25519MlDsa65'}`
-                : 'Classical Ed25519 (Upgrade available)'
+                : canUpgrade ? 'Classical Ed25519 (Upgrade available)' : 'Classical Ed25519'
             }
           />
         </Box>
@@ -196,26 +212,35 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
               This wallet signs transfers with both Ed25519 and ML-DSA. Standalone classical signatures are
               permanently disabled on-chain.
             </Typography>
+            <Typography sx={bodySx} data-testid="pq-one-phrase">{PQ_ONE_PHRASE_NOTICE}</Typography>
             {status.key_id && (
               <Typography sx={{ ...bodySx, fontFamily: mono, fontSize: '0.75rem', wordBreak: 'break-all' }}>
                 Key ID: {status.key_id.slice(0, 16)}…{status.key_id.slice(-12)}
               </Typography>
             )}
           </>
+        ) : !canUpgrade ? (
+          stationCheck === 'checking' ? (
+            <Typography role="status" sx={bodySx} data-testid="pq-station-checking-notice">{PQ_STATION_CHECKING_NOTICE}</Typography>
+          ) : (
+            <WrfAlert
+              severity="info"
+              title={stationCheck === 'owns' ? PQ_STATION_OWNER_TITLE : PQ_STATION_UNKNOWN_TITLE}
+              data-testid={stationCheck === 'owns' ? 'pq-station-owner-notice' : 'pq-station-unknown-notice'}
+            >
+              {stationCheck === 'owns' ? PQ_STATION_OWNER_NOTICE : PQ_STATION_UNKNOWN_NOTICE}
+              <Typography sx={{ fontSize: '0.875rem', m: 0, mt: 1 }}>{PQ_STATION_NOTHING_TO_DO}</Typography>
+              <Typography sx={{ fontSize: '0.875rem', m: 0, mt: 1 }}>
+                Questions? <a href={PQ_HELP_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>Ask for help</a>.
+                That page is public: never post your recovery words, a password or a station&apos;s location there.
+              </Typography>
+            </WrfAlert>
+          )
         ) : (
           <>
-            <Typography sx={bodySx}>{PQ_UPGRADE_WARNING}</Typography>
-            {stationCheck === 'owns' ? (
-              <WrfAlert severity="warning" title={PQ_STATION_OWNER_TITLE} data-testid="pq-station-owner-notice">
-                {PQ_STATION_OWNER_NOTICE}
-              </WrfAlert>
-            ) : stationCheck === 'unknown' ? (
-              <WrfAlert severity="warning" data-testid="pq-station-unknown-notice">{PQ_STATION_UNKNOWN_NOTICE}</WrfAlert>
-            ) : stationCheck === 'checking' ? (
-              <WrfAlert severity="warning" data-testid="pq-station-checking-notice">{PQ_STATION_CHECKING_NOTICE}</WrfAlert>
-            ) : (
-              <WrfAlert severity="info" data-testid="pq-station-notice">{PQ_STATION_NOTICE}</WrfAlert>
-            )}
+            <Typography sx={bodySx}>The upgrade is optional and cannot be undone. {PQ_UPGRADE_WARNING}</Typography>
+            <Typography sx={bodySx} data-testid="pq-one-phrase">{PQ_ONE_PHRASE_NOTICE}</Typography>
+            <WrfAlert severity="info" data-testid="pq-station-notice">{PQ_STATION_NOTICE}</WrfAlert>
             <WrfAlert severity="warning" title={PQ_ALLOWLIST_TITLE} data-testid="pq-allowlist-notice">
               {PQ_ALLOWLIST_NOTICE}
               <NoticeTick
@@ -261,17 +286,8 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
                   autoComplete="current-password"
                   disabled={busy}
                 />
-                {needsStationAck && (
-                  <NoticeTick
-                    checked={stationAck}
-                    disabled={busy}
-                    onChange={setStationAck}
-                    label={PQ_STATION_CONFIRM_LABEL}
-                    testId="pq-station-ack"
-                  />
-                )}
                 <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
-                  <WrfButton variant="ghost" size="sm" disabled={busy} onClick={() => { setConfirming(false); setStationAck(false); }}>
+                  <WrfButton variant="ghost" size="sm" disabled={busy} onClick={() => setConfirming(false)}>
                     Cancel
                   </WrfButton>
                   <WrfButton

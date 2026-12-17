@@ -37,7 +37,7 @@ function Ladder({ data }) {
   const producers = data.producers?.status === 'ok' ? data.producers.members.filter(m => (m.blocksInWindow ?? 0) > 0).length : null;
   const rungs = [
     { key: 'node', title: 'Node', body: 'Holds and checks the whole chain.', value: data.chain?.status === 'ok' ? `Height ${n(data.chain.height)}` : UNAVAILABLE },
-    { key: 'bonded', title: 'Bonded node', body: 'Locks a bond and is paid each settlement epoch.', value: data.bonded?.status === 'ok' ? `${data.bonded.nodes.length} bonded` : UNAVAILABLE },
+    { key: 'bonded', title: 'Bonded node', body: IS_MAINNET ? 'Locks a bond. Node service payments are not enabled at launch.' : 'Locks a bond and is paid each settlement epoch.', value: data.bonded?.status === 'ok' ? `${data.bonded.nodes.length} bonded` : UNAVAILABLE },
     { key: 'attester', title: 'Attester', body: 'Confirms weather readings before they are paid.', value: data.attesters?.status === 'ok' ? `${data.attesters.ids.length} seated` : UNAVAILABLE },
     { key: 'producer', title: 'Producer', body: 'Signs the blocks.', value: producers === null ? UNAVAILABLE : `${producers} of ${data.producers.members.length} producing` },
   ];
