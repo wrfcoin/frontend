@@ -272,11 +272,11 @@ export default function PublicNetworkStatusPage() {
   const d = good.data;
   // A node that disagrees with this build cannot speak for the selected network.
   const identity = d.network;
-  if (identity?.status === 'ok' && (
+  if (identity?.status !== 'ok' ||
     identity.networkId !== WRFCOIN_NETWORK_ID ||
     !identity.chainId ||
     (WRFCOIN_CHAIN_ID && identity.chainId !== WRFCOIN_CHAIN_ID)
-  )) {
+  ) {
     return shell(
       <WrfAlert severity="warning" role="alert" actionLabel="Retry" onAction={() => load()}>
         The network identity could not be verified. Check that you opened the right network and try again.
