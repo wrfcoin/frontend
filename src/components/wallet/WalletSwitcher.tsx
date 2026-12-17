@@ -62,7 +62,7 @@ interface TabProps {
 }
 
 function WalletTab({ kind, selected, address, status, href, onSelect }: TabProps) {
-  const label = kind === 'passkey' ? 'Passkey wallet' : 'phrase wallet';
+  const label = kind === 'passkey' ? 'Passkey wallet' : 'Phrase wallet';
   const Icon = kind === 'passkey' ? FingerprintIcon : KeyOutlinedIcon;
   const detail = address ? shortAddress(address) : IS_MAINNET && kind === 'passkey' ? 'Open existing' : 'Add';
   return (

@@ -4,6 +4,7 @@ import { WrfAlert, WrfCard, WrfEmptyState } from '../components/DesignSystem';
 import { FEATURES } from '../config/features';
 import { NETWORK_NODES_PATH, publicGet } from '../services/publicReadonlyApi';
 import { When, splitBaseUnits, useForecasterThemeVars } from './publicForecastersShared';
+import { IS_MAINNET } from '../config/network';
 import './PublicForecastersPage.css';
 import BondYourNode from './BondYourNode';
 import './PublicNetworkNodesPage.css';
@@ -36,7 +37,7 @@ function Ladder({ data }) {
   const producers = data.producers?.status === 'ok' ? data.producers.members.filter(m => (m.blocksInWindow ?? 0) > 0).length : null;
   const rungs = [
     { key: 'node', title: 'Node', body: 'Holds and checks the whole chain.', value: data.chain?.status === 'ok' ? `Height ${n(data.chain.height)}` : UNAVAILABLE },
-    { key: 'bonded', title: 'Bonded node', body: 'Locks a bond and is paid each settlement epoch.', value: data.bonded?.status === 'ok' ? `${data.bonded.nodes.length} bonded` : UNAVAILABLE },
+    { key: 'bonded', title: 'Bonded node', body: IS_MAINNET ? 'Locks a bond. Node service payments are not enabled at launch.' : 'Locks a bond and is paid each settlement epoch.', value: data.bonded?.status === 'ok' ? `${data.bonded.nodes.length} bonded` : UNAVAILABLE },
     { key: 'attester', title: 'Attester', body: 'Confirms weather readings before they are paid.', value: data.attesters?.status === 'ok' ? `${data.attesters.ids.length} seated` : UNAVAILABLE },
     { key: 'producer', title: 'Producer', body: 'Signs the blocks.', value: producers === null ? UNAVAILABLE : `${producers} of ${data.producers.members.length} producing` },
   ];
@@ -98,7 +99,7 @@ function Producers({ p }) {
       </table>
       <div className="fc-foot">
         <span>Blocks {n(w.fromHeight)}–{n(w.toHeight)}: {w.read} read{w.unreadable ? `, ${w.unreadable} could not be read` : ''}{w.unsigned ? `, ${w.unsigned} unsigned` : ''}.</span>
-        <span>Names come from the testnet genesis roster; activity comes from each block&apos;s producer key.</span>
+        <span>Names come from the {IS_MAINNET ? '' : 'testnet '}genesis roster; activity comes from each block&apos;s producer key.</span>
       </div>
     </>
   );
@@ -181,8 +182,10 @@ export default function PublicNetworkNodesPage() {
         <div>
           <h1>Producers and bonded nodes</h1>
           <p className="fc-lede">
-            Who signs the blocks, who has bonded a node, and who checks weather readings on the WRFCoin testnet, read from the chain itself.
-            Anyone can climb: run a node, bond it, then earn a seat as an attester and a producer.
+            Who signs the blocks, who has bonded a node, and who checks weather readings on {IS_MAINNET ? 'WRFCoin Mainnet' : 'the WRFCoin testnet'}, read from the chain itself.
+            {IS_MAINNET
+              ? ' At launch the producers and attesters are run by the project.'
+              : ' Anyone can climb: run a node, bond it, then earn a seat as an attester and a producer.'}
           </p>
         </div>
         <div className="fc-head-side"><Link className="fc-guide" to="/downloads">Run a node</Link></div>
