@@ -7,7 +7,7 @@
  *      backup + verification) and log in with its ed25519 key (frontend#373 /
  *      backend#1208). The JWT sub, and therefore the station owner, is the
  *      wallet's lowercase core4 chain address.
- *   2. Fund    — optionally claim faucet WRF so the wallet can transact.
+ *   2. Fund    — optionally claim faucet WRF so the wallet can transact (testnet only; mainnet has no faucet).
  *   3. Station — verify Ambient API/app keys and capture station metadata.
  *   4. Confirm — register the station (wallet JWT) and report only that fact.
  *
@@ -62,7 +62,7 @@ import { passkeyRecordAddress } from '../services/walletCrypto/passkey';
 import { readVault } from '../services/walletVault';
 import { UNLOCK_RETURN_STATE } from './unlockReturn';
 import { darkDisabledButton, lightDisabledButton } from '../theme';
-import { WRFCOIN_NETWORK_ID, faucetOpenFrom } from '../config/network';
+import { IS_MAINNET, WRFCOIN_NETWORK_ID, faucetOpenFrom } from '../config/network';
 
 /**
  * The public build (W28, owner ruling 2026-10-02 #14): a station joins with the visitor's ONE wallet, the one
@@ -83,6 +83,10 @@ function toRegistrationCoordinate(value: number): string {
 }
 
 const STEPS = ['Wallet', 'Fund', 'Station', 'Confirm'] as const;
+const FUND_STEP = 1;
+const STATION_STEP = 2;
+/** The steps of this build, as indexes into STEPS. Mainnet has no faucet, so it has no Fund step or label. */
+const VISIBLE_STEPS = STEPS.map((_, i) => i).filter(i => !(IS_MAINNET && i === FUND_STEP));
 
 // ---------------------------------------------------------------------------
 // Shared session wallet shape (never leaves memory)
@@ -144,7 +148,9 @@ interface WalletStepProps {
 }
 
 /** Under the 12-word card when a passkey card is offered too: why this is the one to pick for earning now. */
-export const PHRASE_OWNER_EARNS = 'Recommended: a station owned by your 12-word wallet earns rewards once it is registered on chain.';
+export const PHRASE_OWNER_EARNS = IS_MAINNET
+  ? 'Recommended: a station owned by your 12-word wallet can be registered on chain. The Mainnet page lists which activities currently earn WRF.'
+  : 'Recommended: a station owned by your 12-word wallet earns rewards once it is registered on chain.';
 
 /** Which wallet owns the station: the 12-word (ed25519) wallet, or a passkey wallet (Phase 1, not earning yet). */
 export type OwnerKind = 'phrase' | 'passkey';
@@ -154,8 +160,9 @@ export function PasskeyNotEarningYet() {
   return (
     <WrfAlert severity="info" title="Not earning yet" data-testid="connect-station-passkey-not-earning">
       <Typography variant="body2">
-        Your passkey wallet owns this station, and its weather data is collected. It doesn't earn rewards yet:
-        rewards start once the chain accepts passkey owners. You don't need to do anything when that happens.
+        {IS_MAINNET
+          ? 'Your passkey wallet owns this station, and its weather data is collected. It can\'t earn rewards: the chain doesn\'t accept passkey owners yet.'
+          : 'Your passkey wallet owns this station, and its weather data is collected. It doesn\'t earn rewards yet: rewards start once the chain accepts passkey owners. You don\'t need to do anything when that happens.'}
       </Typography>
     </WrfAlert>
   );
@@ -317,8 +324,9 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
         {passkeyOwnerAddress}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-        The station stays with this wallet for good. It is connected right away but is not earning yet: rewards
-        start once the chain accepts passkey owners.
+        The station stays with this wallet for good. {IS_MAINNET
+          ? 'It is connected right away but can\'t earn: the chain doesn\'t accept passkey owners yet.'
+          : 'It is connected right away but is not earning yet: rewards start once the chain accepts passkey owners.'}
       </Typography>
       {passkeyError && <WrfAlert severity="error" sx={{ mb: 1.5 }}>{passkeyError}</WrfAlert>}
       <WrfButton variant="primary" onClick={signInWithPasskey} loading={passkeyBusy} disabled={passkeyBusy}>
@@ -1572,8 +1580,9 @@ export default function ConnectStationPage() {
             setOwnerKind(kind);
             holdOwnershipSigner(signer);
             // The faucet step claims for the 12-word wallet; a passkey wallet has its own faucet button on
-            // /wallet/passkey and needs no WRF to register, so it goes straight to the station.
-            setActiveStep(kind === 'passkey' ? 2 : 1);
+            // /wallet/passkey and needs no WRF to register, so it goes straight to the station. On mainnet there
+            // is no faucet, so every wallet does.
+            setActiveStep(kind === 'passkey' || IS_MAINNET ? STATION_STEP : FUND_STEP);
           }}
         />
       );
@@ -1621,11 +1630,11 @@ export default function ConnectStationPage() {
         reported separately when authoritative evidence is available.
       </Typography>
 
-      <Stepper activeStep={activeStep} alternativeLabel sx={{ mb: 4 }}>
-        {STEPS.map((label, i) => (
-          <Step key={label} completed={activeStep > i}>
-            <StepLabel optional={i === 1 ? <Typography variant="caption">Optional</Typography> : undefined}>
-              {label}
+      <Stepper activeStep={VISIBLE_STEPS.indexOf(activeStep)} alternativeLabel sx={{ mb: 4 }}>
+        {VISIBLE_STEPS.map(i => (
+          <Step key={STEPS[i]} completed={activeStep > i}>
+            <StepLabel optional={i === FUND_STEP ? <Typography variant="caption">Optional</Typography> : undefined}>
+              {STEPS[i]}
             </StepLabel>
           </Step>
         ))}
