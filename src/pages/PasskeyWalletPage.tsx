@@ -210,7 +210,14 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
       {!record && (
         <Box sx={{ display: 'grid', gap: 1.5, justifyItems: 'start' }}>
           {IS_MAINNET ? (
-            <Typography>Use an existing passkey here. For a new mainnet wallet, <a href="/onboarding">start with recovery words</a>.</Typography>
+            <>
+              <Typography>Use an existing passkey here. For a new mainnet wallet, <a href="/onboarding">start with recovery words</a>.</Typography>
+              {previewHost && (
+                <Typography data-testid="passkey-preview-host" sx={{ color: palette.text.secondary }}>
+                  A passkey for wrfcoin.com cannot open your wallet on this preview address. Use the site where you registered it.
+                </Typography>
+              )}
+            </>
           ) : (
             <>
               {previewHost && (

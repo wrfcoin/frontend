@@ -15,4 +15,5 @@ test('mainnet opens existing passkeys without offering either standalone creatio
   expect(screen.getByRole('button', { name: 'Use an existing passkey' })).toBeTruthy();
   expect(screen.queryByTestId('passkey-create')).toBeNull();
   expect(screen.queryByTestId('passkey-create-security-key')).toBeNull();
+  expect(screen.getByTestId("passkey-preview-host").textContent).toMatch(/wrfcoin.com.*preview address/i);
 });
