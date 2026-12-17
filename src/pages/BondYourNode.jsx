@@ -23,6 +23,7 @@ const Out = ({ href, children }) => <a href={href} target="_blank" rel="noreferr
 
 // Every command and flag named here exists in the operator CLI (core4 tools/cli, `wrfcoin node bond …`).
 // The full command lines, with every argument, are in the two linked guides.
+const LAUNCH_NOTE = 'Node service payments are not enabled at launch.';
 const ALL_STEPS = [
   { key: 'run', title: 'Run a node', body: <>Install it from <Link to="/downloads">Downloads</Link> and leave it running. It must stay connected for 24 hours before it can be admitted.</> },
   { key: 'port', title: 'Open your port', body: <>Other nodes must be able to reach yours. The <Out href={`${GUIDE}#open-your-port-optional`}>node guide</Out> shows the router and firewall steps, and how to switch on bonded mode.</> },
@@ -36,8 +37,9 @@ const ALL_STEPS = [
   },
   {
     key: 'bond', title: 'Bond',
-    body: <>Add the approval of the wallet that will be paid: with a passkey wallet (once the network supports passkey payout wallets), <C>wrfcoin node bond payout-challenge</C> prints a challenge, the wallet signs it, and <C>wrfcoin node bond attach-payout-passkey</C> adds the signature; with a dedicated payout key, use <C>wrfcoin node bond sign --role payout</C>. Then submit with <C>wrfcoin node bond deposit --approvals-file</C> and your owner key (<C>--key-file</C>) before the current epoch closes. The bond is active from the next epoch.</>,
+    body: <>Add the approval of the {IS_MAINNET ? 'payout wallet' : 'wallet that will be paid'}: with a passkey wallet (once the network supports passkey payout wallets), <C>wrfcoin node bond payout-challenge</C> prints a challenge, the wallet signs it, and <C>wrfcoin node bond attach-payout-passkey</C> adds the signature; with a dedicated payout key, use <C>wrfcoin node bond sign --role payout</C>. Then submit with <C>wrfcoin node bond deposit --approvals-file</C> and your owner key (<C>--key-file</C>) before the current epoch closes. The bond is active from the next epoch.</>,
   },
+  IS_MAINNET ? { key: 'earn', title: 'Check status', body: LAUNCH_NOTE } :
   { key: 'earn', title: 'Earn', body: 'A bonded node is paid for an epoch when another bonded node fetched a snapshot from it and the receipt was submitted in time. Payouts appear in the Bonded nodes table on this page.' },
 ];
 // Mainnet has no faucet, so nobody grants a bond there.
@@ -53,7 +55,7 @@ function WalletTotal({ units }) {
   return splitBaseUnits(units) ? <span className="nn-bond-aside">This payout wallet’s total, from all sources: <Wrf units={units} />.</span> : null;
 }
 
-const PAID_WHEN = 'A node is paid for an epoch when another bonded node fetched a snapshot from it and the receipt was submitted in time.';
+const PAID_WHEN = IS_MAINNET ? LAUNCH_NOTE : 'A node is paid for an epoch when another bonded node fetched a snapshot from it and the receipt was submitted in time.';
 
 /** One statement per stage, and never a promise of a payout. `step` is the STEPS key the node is at. */
 function describe(progress, admissionsState) {

@@ -97,7 +97,7 @@ test('shows the verdict, block pace, producers online, peers, node pay and sched
 });
 
 test('a section the node did not answer reads unavailable, never zero', async () => {
-  mockFetch(200, snapshot({ producers: { status: 'unavailable' }, nodePay: { status: 'unavailable' }, upgrades: { status: 'unavailable' }, network: { status: 'unavailable' } }));
+  mockFetch(200, snapshot({ producers: { status: 'unavailable' }, nodePay: { status: 'unavailable' }, upgrades: { status: 'unavailable' }, network: { ...snapshot().network, peerCount: null, syncStatus: null } }));
   renderPage();
   await screen.findByTestId('status-verdict');
   expect(screen.getByTestId('status-producers')).toHaveTextContent('Unavailable');
@@ -259,4 +259,17 @@ test('legacy or incomplete schedule never claims nothing is scheduled or assumes
   expect(screen.getByText(/complete feature schedule could not/)).toBeInTheDocument();
   expect(screen.getByTestId('status-active-features')).toHaveTextContent('not available from this server version');
   expect(screen.queryByText(/Nothing scheduled/)).not.toBeInTheDocument();
+});
+
+test.each([
+  { status: 'unverified', chainId: null, networkId: null },
+  { status: 'ok', chainId: null, networkId: null },
+  { status: 'unavailable' },
+])('testnet withholds all status for an unconfirmed identity ($status)', async network => {
+  mockFetch(200, snapshot({ network }));
+  renderPage();
+  await screen.findByText(/network identity could not be verified/i);
+  expect(screen.queryByTestId('status-verdict')).toBeNull();
+  expect(screen.queryByTestId('status-producers')).toBeNull();
+  expect(document.body.textContent).not.toMatch(/25,?000|Producer A/);
 });

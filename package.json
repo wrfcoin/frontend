@@ -51,6 +51,7 @@
     "test:e2e": "playwright test",
     "test:e2e:explorer": "VITE_PUBLIC_READONLY_PATHS=true VITE_ENABLE_FULL_STUDIO=false playwright test src/__tests__/playwright/testnet-explorer-health.spec.js",
     "qa:visual": "node scripts/visual-qa/run.mjs",
+    "test:built-networks": "node scripts/visual-qa/built-networks.mjs",
     "type-check": "tsc --noEmit",
     "docs:version": "node scripts/create-version.js",
     "docs:version:major": "npm version major && npm run docs:version",
@@ -97,8 +98,8 @@
     "react-countup": "^6.5.3",
     "react-dom": "^19.2.4",
     "react-leaflet": "^5.0.0",
-    "react-router": "7.18.2",
-    "react-router-dom": "7.18.2",
+    "react-router": "7.18.5",
+    "react-router-dom": "7.18.5",
     "react-tooltip": "^5.30.0",
     "recharts": "^3.7.0",
     "uuid": "^13.0.0"
