@@ -324,6 +324,7 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('Microsoft Defender may flag it');
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('If Defender quarantines it, leave it there: do not add an antivirus exclusion or turn Defender off.');
   expect(within(screen.getByTestId('windows-node-unsigned')).getByRole('link', { name: 'tell us' })).toHaveAttribute('href', LINKS.reportBug);
+  expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent(/public Testnet tracker/);
   expect(within(win).getByRole('link', { name: /Windows node guide/ })).toHaveAttribute('href', LINKS.windowsGuide);
   expect(win.textContent).not.toMatch(/WSL2|Docker Desktop/);
 

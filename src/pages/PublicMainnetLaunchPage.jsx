@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { WrfCard } from '../components/DesignSystem';
 import { useForecasterThemeVars } from './publicForecastersShared';
-import { IS_MAINNET } from '../config/network';
+import { IS_MAINNET, NETWORK_LABEL } from '../config/network';
 import './PublicForecastersPage.css';
 import './PublicMainnetLaunchPage.css';
 
@@ -184,10 +184,24 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
         </p>
       </section>
 
-      <p className="ml-muted ml-contact">
-        Questions: <a className="fc-guide" href="https://github.com/wrfcoin/testnet-support/issues" target="_blank" rel="noreferrer">github.com/wrfcoin/testnet-support</a>.
-        Security reports: <Link className="fc-guide" to="/security">security policy</Link>. Source code: <a className="fc-guide" href="https://github.com/wrfcoin" target="_blank" rel="noreferrer">github.com/wrfcoin</a>.
-      </p>
+      <WrfCard component="section" aria-label="Before asking for help" className="fc-section"
+        header={<div className="fc-section-head"><h2>Before asking for help</h2></div>}>
+        <p className="ml-text">This site is set to <strong>{NETWORK_LABEL}</strong>. Check the network label on your wallet and receipt. If they differ or a label is missing, pause.</p>
+        <ul className="ml-list">
+          <li><strong>Missing receipt or pending transfer?</strong> Keep any confirmation and check activity on the original network. Do not send again while the outcome is unknown.</li>
+          <li><strong>Pending upload?</strong> Check the station’s last accepted reading. Registration, acceptance and payment are separate steps.</li>
+          <li><strong>Failed?</strong> Check which step failed and save the error code privately. Confirm the original action was rejected before retrying.</li>
+        </ul>
+        <p className="ml-text">
+          <a className="fc-guide" href="https://github.com/wrfcoin/testnet-support/issues" target="_blank" rel="noreferrer">Public Testnet issues</a>
+          {' '}are for general Testnet questions only. Mainnet support is unconfirmed. Share only the network, app version, screen, approximate time and a non-sensitive error code.
+          Keep wallet addresses, receipts, station IDs, locations, screenshots and secrets private.
+        </p>
+        <p className="ml-muted ml-contact">
+          Report security concerns privately through the <Link className="fc-guide" to="/security">security policy</Link>.
+          {' '}View the source at <a className="fc-guide" href="https://github.com/wrfcoin" target="_blank" rel="noreferrer">github.com/wrfcoin</a>.
+        </p>
+      </WrfCard>
     </div>
   );
 }

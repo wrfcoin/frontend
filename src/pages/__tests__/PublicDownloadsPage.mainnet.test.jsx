@@ -61,3 +61,10 @@ describe('with the manifest this site ships', () => {
     expect(screen.getByTestId('download-weather-stations')).toHaveTextContent('Phone as a stationNot yet available');
   });
 });
+
+it('identifies the public bug tracker as Testnet only on Mainnet', async () => {
+  global.fetch = jest.fn(async () => new Response(JSON.stringify({ schema: 1, artifacts: [] })));
+  render(<MemoryRouter><PublicDownloadsPage /></MemoryRouter>);
+  await screen.findByTestId('download-cli-wallet');
+  expect(screen.getByRole('link', { name: 'Report a Testnet bug (public)' })).toHaveAttribute('href', 'https://github.com/wrfcoin/testnet-support/issues');
+});
