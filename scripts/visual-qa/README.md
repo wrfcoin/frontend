@@ -104,3 +104,20 @@ needs to `fixtures.mjs`.
 Run `npm run qa:visual -- --axe --no-tall --out /tmp/public-a11y` to inject the lockfile-installed axe-core into all 19 fixture routes and interactive states at both widths. This mode requires a loopback server. Serious/critical violations make the command fail; moderate/minor and incomplete checks stay in report.json for manual review. The station-details form is also opened without entering provider credentials or registering a station. Wallet review records twelve Tab stops and rejects focus escaping its dialog. This does not submit a transfer.
 
 For a focused follow-up, `--axe-rules color-contrast,button-name` restricts the rules; such a run is partial coverage. Automated results do not establish WCAG conformance or replace keyboard/screen-reader review.
+
+## Does each build name its own network?
+
+```bash
+npm run test:built-networks
+```
+
+`built-networks.mjs` builds the public site for testnet (888) and for mainnet (111) and opens the built files at 390 and
+1366 px, with populated stub APIs and with every API down. For each page it checks the heading, the network label, the
+link to the other network, page errors and sideways overflow. It also checks the page title, link preview and web
+manifest, then makes a phrase wallet, signs in for that build's chain and walks to the station step. On mainnet any
+test-coin invitation, Fund step or testnet wording fails; on testnet a missing faucet link or Fund step fails.
+
+A page that has something to say about the testnet on the mainnet site (for example a testnet-only download) marks that
+block with `data-network-note="testnet"`. The rules are in `built-networks-rules.mjs`, with unit tests in
+`scripts/__tests__/`. Options: `--profile mainnet`, `--dist <dir>`, `--no-build`, `--shots <dir>`, `--theme light`.
+It runs on pull requests in `.github/workflows/built-networks.yml`.

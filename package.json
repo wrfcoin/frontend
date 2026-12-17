@@ -51,6 +51,7 @@
     "test:e2e": "playwright test",
     "test:e2e:explorer": "VITE_PUBLIC_READONLY_PATHS=true VITE_ENABLE_FULL_STUDIO=false playwright test src/__tests__/playwright/testnet-explorer-health.spec.js",
     "qa:visual": "node scripts/visual-qa/run.mjs",
+    "test:built-networks": "node scripts/visual-qa/built-networks.mjs",
     "type-check": "tsc --noEmit",
     "docs:version": "node scripts/create-version.js",
     "docs:version:major": "npm version major && npm run docs:version",

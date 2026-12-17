@@ -21,7 +21,9 @@ export function readFixture(name) {
 const LOGIN_CHAIN = process.env.VITE_WRFCOIN_CHAIN_ID || '777';
 const LOGIN_NETWORK = process.env.VITE_WRFCOIN_NETWORK_ID || 'testnet';
 
-export function buildFixtures({ origin, host, now = Date.now() }) {
+export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_CHAIN, networkId = LOGIN_NETWORK }) {
+  // The chain the public read answers name: the testnet, unless the site under test is the mainnet one.
+  const ANSWER_CHAIN = networkId === 'mainnet' ? { networkId, chainId } : { networkId: 'testnet', chainId: '888' };
   const iso = msAgo => new Date(now - msAgo).toISOString();
   const PEER = '0x680d3a9b2f41c7e8d05a6b3c9e1f2a4d7b8c40ed';
 
@@ -30,8 +32,8 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
   const challengeFor = (address, nonce) => {
     const issued = new Date();
     const expiry = new Date(issued.getTime() + 5 * 60_000);
-    return ['wrfcoin_wallet_login_ed25519_v1', `${host} wants you to sign in with your WRFCoin ed25519 account:`, address.toLowerCase(), '', LOGIN_NETWORK === 'mainnet' ? 'Sign in to WRFCoin Mainnet.' : 'Sign in to WRFCoin Testnet.', '',
-      `URI: ${origin}`, 'Version: 1', 'Scheme: ed25519', `Chain ID: ${LOGIN_CHAIN}`, `Network: ${LOGIN_NETWORK}`, `Nonce: ${nonce}`, `Issued At: ${issued.toISOString()}`, `Expiration Time: ${expiry.toISOString()}`].join('\n');
+    return ['wrfcoin_wallet_login_ed25519_v1', `${host} wants you to sign in with your WRFCoin ed25519 account:`, address.toLowerCase(), '', networkId === 'mainnet' ? 'Sign in to WRFCoin Mainnet.' : 'Sign in to WRFCoin Testnet.', '',
+      `URI: ${origin}`, 'Version: 1', 'Scheme: ed25519', `Chain ID: ${chainId}`, `Network: ${networkId}`, `Nonce: ${nonce}`, `Issued At: ${issued.toISOString()}`, `Expiration Time: ${expiry.toISOString()}`].join('\n');
   };
 
   const BLOCKS = Array.from({ length: 25 }, (_, i) => ({ height: 44812 - i, hash: `0x${hex(64)}`, previousHash: `0x${hex(64)}`, timestamp: iso(60_000 + i * 77_000), transactions: [3, 0, 1, 7, 2, 0, 4, 1, 0, 12][i % 10] }));
@@ -177,12 +179,12 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
     inclusion: { status: 'included', block: { height: 44809, hash: 'b7'.repeat(4) + hex(56), timestamp: iso(14 * 60_000), producerPubkey: '1e5180e7' + hex(56), finalized: true } },
     attestation: { approvals: 2, hasQuorum: true, quorum: 2 },
     reward: { status: 'paid', amountBaseUnits: '1250000000', finalized: true, rewarded: true, blocker: null, block: { height: 44812, hash: hex(64), finalized: true } },
-    chain: { networkId: 'testnet', chainId: '888', genesisHash: hex(64), height: 44830, finalizedHeight: 44826 },
+    chain: { ...ANSWER_CHAIN, genesisHash: hex(64), height: 44830, finalizedHeight: 44826 },
   };
   OBSERVATIONS[0] = { ...OBSERVATIONS[0], commitId: PROOF_COMMIT, height: 44809 };
   // Network status (owner decision 2026-11-01) in the exact shape public-network-status-routes.ts serves.
   const NETWORK_STATUS = {
-    network: { status: 'ok', chainId: LOGIN_CHAIN, networkId: LOGIN_NETWORK, syncStatus: 'synced', peerCount: 2 },
+    network: { status: 'ok', chainId, networkId, syncStatus: 'synced', peerCount: 2 },
     blocks: {
       status: 'ok', targetBlockSeconds: 77, tipHeight: 44830, lastBlockAt: new Date(now - 40_000).toISOString(), lastBlockAgeSeconds: 40,
       lastHour: { produced: 47, expected: 46 }, lastDay: { produced: 1109, expected: 1122, atLeast: false },
@@ -209,7 +211,7 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
   // Producers and bonded nodes (owner demo 2026-11-01) in the exact shape network-nodes-routes.ts serves.
   // Keys and addresses: the core4 genesis roster for producers; synthetic for the bonds.
   const NETWORK_NODES = {
-    chain: { networkId: 'testnet', chainId: '888', height: 44830, status: 'ok' },
+    chain: { ...ANSWER_CHAIN, height: 44830, status: 'ok' },
     producers: {
       status: 'ok', rosterSource: 'core4 genesis_producer_pins.rs (testnet genesis roster)',
       window: { fromHeight: 44767, toHeight: 44830, read: 64, unreadable: 0, unsigned: 0 },
@@ -495,7 +497,7 @@ export async function installRoutes(page, fx, options = {}) {
     const url = new URL(req.url());
     const p = url.pathname;
     let m;
-    if (p === '/downloads/manifest.json') return manifestMode === 'shipped' ? route.continue() : json(route, fx.downloadsManifest);
+    if (p === '/downloads/manifest.json') return manifestMode === 'shipped' ? route.fallback() : json(route, fx.downloadsManifest);
     if ((m = /^\/api\/auth\/nonce\/(0x[0-9a-fA-F]{40})$/.exec(p))) { const nonce = `qa-${hex(16)}`; return json(route, { nonce, message: fx.challengeFor(m[1], nonce), scheme: 'ed25519' }); }
     if (p === '/api/auth/wallet-login' && req.method() === 'POST') { const body = JSON.parse(req.postData() || '{}'); fx.lastLoginAddress = String(body.address || '').toLowerCase(); return json(route, { jwt: fx.jwtFor(body.address), refreshToken: `r-${hex(16)}`, expiresIn: 3600 }); }
     if (p === '/api/capabilities') return json(route, { features: { leaderboard: { status: 'configured', reasonCode: 'unverified' } }, readiness: {} });
