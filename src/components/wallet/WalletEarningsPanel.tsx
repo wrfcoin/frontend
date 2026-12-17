@@ -33,6 +33,7 @@ import { WrfTooltip } from '../DesignSystem/WrfTooltip';
 import { palette } from '../DesignSystem/tokens';
 import { categoryColors } from '../../theme/tokens';
 import { useViewportBelow } from '../../hooks/useViewportBelow';
+import { IS_MAINNET } from '../../config/network';
 
 /**
  * The signed-in wallet's own balance, reward totals, recent activity and Receive (S3, owner ruling
@@ -412,7 +413,7 @@ export default function WalletEarningsPanel({ ownerAddress, aside, onAvailableUn
       sx={{ backgroundColor: palette.background.secondary, borderRadius: '16px', scrollMarginTop: 96 }}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.5 }}>
-        <Typography sx={{ fontSize: '0.8125rem', color: palette.text.secondary, textAlign: 'center', m: 0 }}>Share this address to receive WRF on the testnet.</Typography>
+        <Typography sx={{ fontSize: '0.8125rem', color: palette.text.secondary, textAlign: 'center', m: 0 }}>Share this address to receive WRF on {IS_MAINNET ? 'WRFCoin Mainnet' : 'the testnet'}.</Typography>
         <AddressQr value={ownerAddress} />
         <Typography
           component="output"

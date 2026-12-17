@@ -17,6 +17,10 @@ export function readFixture(name) {
 }
 
 /** Everything the stubs serve, built once per run. */
+// The build's chain and network (run.mjs passes them to Vite): a mainnet capture needs a mainnet challenge.
+const LOGIN_CHAIN = process.env.VITE_WRFCOIN_CHAIN_ID || '777';
+const LOGIN_NETWORK = process.env.VITE_WRFCOIN_NETWORK_ID || 'testnet';
+
 export function buildFixtures({ origin, host, now = Date.now() }) {
   const iso = msAgo => new Date(now - msAgo).toISOString();
   const PEER = '0x680d3a9b2f41c7e8d05a6b3c9e1f2a4d7b8c40ed';
@@ -26,8 +30,8 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
   const challengeFor = (address, nonce) => {
     const issued = new Date();
     const expiry = new Date(issued.getTime() + 5 * 60_000);
-    return ['wrfcoin_wallet_login_ed25519_v1', `${host} wants you to sign in with your WRFCoin ed25519 account:`, address.toLowerCase(), '', 'Sign in to WRFCoin Testnet.', '',
-      `URI: ${origin}`, 'Version: 1', 'Scheme: ed25519', 'Chain ID: 777', 'Network: testnet', `Nonce: ${nonce}`, `Issued At: ${issued.toISOString()}`, `Expiration Time: ${expiry.toISOString()}`].join('\n');
+    return ['wrfcoin_wallet_login_ed25519_v1', `${host} wants you to sign in with your WRFCoin ed25519 account:`, address.toLowerCase(), '', LOGIN_NETWORK === 'mainnet' ? 'Sign in to WRFCoin Mainnet.' : 'Sign in to WRFCoin Testnet.', '',
+      `URI: ${origin}`, 'Version: 1', 'Scheme: ed25519', `Chain ID: ${LOGIN_CHAIN}`, `Network: ${LOGIN_NETWORK}`, `Nonce: ${nonce}`, `Issued At: ${issued.toISOString()}`, `Expiration Time: ${expiry.toISOString()}`].join('\n');
   };
 
   const BLOCKS = Array.from({ length: 25 }, (_, i) => ({ height: 44812 - i, hash: `0x${hex(64)}`, previousHash: `0x${hex(64)}`, timestamp: iso(60_000 + i * 77_000), transactions: [3, 0, 1, 7, 2, 0, 4, 1, 0, 12][i % 10] }));
@@ -38,7 +42,15 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
   ].map(([name, latitude, longitude, status], i) => ({ stationId: `st-${i}`, id: `st-${i}`, name, latitude, longitude, status }));
   // The proof card's station (PROOF_CARD.stationAlias) by its public alias, for the Wolfram check's location read.
   STATIONS[0].alias = 'st_7d29a4c1e0b8';
-  const ZONES = { zones: Array.from({ length: 7 }, (_, i) => ({ lat: 44.5 + i * 0.1, lng: -93.5 + i * 0.1 })) };
+  // The chain's data-scarcity view (backend /api/weather/coverage-zones over core4 /network/scarcity): synthetic
+  // ~2 degree cell centres and counts, no real station.
+  const ZONES = {
+    source: 'chain', observedAtHeight: 44812,
+    rule: { gridKm: 222, cellSizeDegrees: 2, minStationDensity: 3, desertBonusMultiplier: 1.5, baselineMultiplier: 1, activationHeight: 3400, active: true },
+    zones: [[45, -93, 4], [45, -91, 1], [43, -93, 2], [47, -95, 1], [41, -87, 5], [39, -105, 1], [37, -121, 3]].map(([lat, lng, n]) => ({
+      lat, lng, radius: 111, type: n < 3 ? 'sparse' : 'covered', rewardMultiplier: n < 3 ? 1.5 : 1, stationCount: n,
+    })),
+  };
   const LEADERBOARD = {
     metric: 'earnings', amountUnits: { available: true }, updatedAt: iso(3_600_000),
     entries: [
@@ -77,7 +89,8 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
       ],
       complete: false, totalInWindow: 10,
     },
-    nonce: { nonce: '17' },
+    // Burned transfer fee in force (core4 /network/info shape, passed on by the backend nonce answer).
+    nonce: { nonce: '17', transfer_fee: { active: true, scheduled: true, base_units: '5000', wrf: '0.00005', burned: true, sponsorable: false } },
     send: { hash: `0x${hex(64)}`, status: 'submitted' },
     mobileStation: { stationId: 'st_7d29a4c1e0b8', status: 'on_chain', updatedAt: iso(12 * 60_000) },
     ownership: { stationAlias: 'st_7d29a4c1e0b8', owner: own, ownerNonce: 1, ownerDeactivated: false, rewardsSuspended: false, frozen: null, pendingRecovery: null, observedAtHeight: 48912, settledHeight: 48900 },
@@ -169,7 +182,7 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
   OBSERVATIONS[0] = { ...OBSERVATIONS[0], commitId: PROOF_COMMIT, height: 44809 };
   // Network status (owner decision 2026-11-01) in the exact shape public-network-status-routes.ts serves.
   const NETWORK_STATUS = {
-    network: { status: 'ok', chainId: '888', networkId: 'testnet', syncStatus: 'synced', peerCount: 2 },
+    network: { status: 'ok', chainId: LOGIN_CHAIN, networkId: LOGIN_NETWORK, syncStatus: 'synced', peerCount: 2 },
     blocks: {
       status: 'ok', targetBlockSeconds: 77, tipHeight: 44830, lastBlockAt: new Date(now - 40_000).toISOString(), lastBlockAgeSeconds: 40,
       lastHour: { produced: 47, expected: 46 }, lastDay: { produced: 1109, expected: 1122, atLeast: false },
@@ -201,7 +214,7 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
       status: 'ok', rosterSource: 'core4 genesis_producer_pins.rs (testnet genesis roster)',
       window: { fromHeight: 44767, toHeight: 44830, read: 64, unreadable: 0, unsigned: 0 },
       members: [
-        { producerId: 'n5-node-a', publicKey: '1e5180e7add06bbe07cf2698ec9d4882ae1cfb54b13de67bae92a4e625ceec1a', payoutAddress: '0x680d51f7543ca70029866956376306d47ce60ed0', blocksInWindow: 64, lastBlock: { height: 44830, time: iso(60_000) }, earnedTotal: '4812500000000' },
+        { producerId: 'n5-node-a', publicKey: '1e5180e7add06bbe07cf2698ec9d4882ae1cfb54b13de67bae92a4e625ceec1a', payoutAddress: '0x19147ee4e2057669db0d9ff98559266ebbff8cf9', blocksInWindow: 64, lastBlock: { height: 44830, time: iso(60_000) }, earnedTotal: '4812500000000' },
         { producerId: 'producer-standby', publicKey: 'cd77a1f439ec6896727f585e81228795c8008c8f8db7763bb9c42afa8d119aaa', payoutAddress: '0x39ee2e595a55c71256282fe5c42a398594985b1a', blocksInWindow: 0, lastBlock: null, earnedTotal: '0' },
         { producerId: 'mango-mini', publicKey: '1f7a4ec7699e361390cb89297a2b4441e676b17c95b122063eda25b1f64e0f1e', payoutAddress: '0xc536d2026661522cb8631b3c723d4af43784a990', blocksInWindow: 0, lastBlock: null, earnedTotal: '0' },
       ],
@@ -375,7 +388,34 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
       producer_settlement: { amount: '50000000', height: 44807 },
     },
   };
-  return { EXPLORE_TX, EXPLORE_TX_ANSWER, EXPLORE_BLOCK_ANSWER, NETWORK_NODES, NETWORK_STATUS, PEER, jwtFor, challengeFor, BLOCKS, STATIONS, ZONES, LEADERBOARD, PROPOSALS, TREASURY, CURRENT, hourly, daily, wallet, OBSERVATIONS, SUBMISSIONS, PROFILE, FORECASTERS, FORECASTERS_EMPTY, FORECASTER, COMPETITIONS, COMPETITION, BOND_GRANTS, PROOF_COMMIT, PROOF_CARD, WOLFRAM_ANSWER, CALIBRATION, FORECAST_CHECK, FORECAST_CHECK_EMPTY, MY_FORECASTS, CHALLENGE_CODE, CHALLENGE: challengeFor_, TEAM_CHALLENGE, DUEL_ID, DUELS, DUEL_DECIDED, downloadsManifest: readFixture('downloads-manifest.json') };
+  // Daily high bucket forecasts (epic 14) in the shape bucket-forecast-routes.ts serves. Days are UTC dates around now.
+  const dayOf = offset => new Date(Math.floor(now / 86_400_000) * 86_400_000 + offset * 86_400_000).toISOString().slice(0, 10);
+  const BUCKET_LABELS = ['below 50.0 °F', '50.0 to 51.8 °F', '51.8 to 53.6 °F', '53.6 to 55.4 °F', '55.4 to 57.2 °F', '57.2 to 59.0 °F', '59.0 to 60.8 °F', '60.8 °F or above']
+    .map((labelF, index) => ({ index, labelF, labelC: ['below 10 °C', '10 to 11 °C', '11 to 12 °C', '12 to 13 °C', '13 to 14 °C', '14 to 15 °C', '15 to 16 °C', '16 °C or above'][index] }));
+  const bucketQ = (stationAlias, offset, tab, over = {}) => ({
+    stationAlias, day: dayOf(offset), tab, status: 'open', closesAt: new Date(Math.floor(now / 86_400_000) * 86_400_000 + offset * 86_400_000 + 6 * 3_600_000).toISOString(),
+    entries: 4, variable: 'daily_high_temperature', displayUnit: 'F', buckets: BUCKET_LABELS, result: null, ...over,
+  });
+  const BUCKET_STATUS = { enabled: true, variable: 'daily_high_temperature', bucketWidthC: 1, bucketCount: 8, displayUnit: 'F', walletSchemes: ['ed25519', 'passkey'], closes: 'local_day_start', stations: ['st_7d29a4c1e0b8', 'st_41c0de9a7b22', 'st_9e0f1a2b3c4d'], note: 'Points only. Nothing is paid or staked.' };
+  const BUCKET_QUESTIONS = { note: 'Points only. Nothing is paid or staked.', questions: [
+    bucketQ('st_7d29a4c1e0b8', 1, 'tomorrow', { entries: 7 }),
+    bucketQ('st_41c0de9a7b22', 1, 'tomorrow', { entries: 3 }),
+    bucketQ('st_9e0f1a2b3c4d', 1, 'tomorrow', { entries: 0 }),
+    bucketQ('st_7d29a4c1e0b8', 0, 'today', { entries: 6 }),
+    bucketQ('st_41c0de9a7b22', 0, 'today', { status: 'settled', entries: 5, result: { highC: '12.48', highF: '54.5', bucket: 3 } }),
+  ] };
+  const BUCKET_LEADERS = (window) => ({ window, minForecasts: 3, note: 'Points only. Nothing is paid or staked.', leaders: window === 7 ? [
+    { rank: 1, profileKey: 'c_0123456789abcdef01234567', forecasts: 6, meanPoints: 934120 },
+    { rank: 2, profileKey: 'c_89abcdef0123456789abcdef', forecasts: 7, meanPoints: 902500 },
+    { rank: 3, profileKey: 'c_fedcba9876543210fedcba98', forecasts: 3, meanPoints: 861333 },
+    { rank: 4, profileKey: 'c_00112233445566778899aabb', forecasts: 4, meanPoints: 790000 },
+  ] : [] });
+  const BUCKET_MINE = { note: 'Points only. Nothing is paid or staked.', forecasts: [
+    { stationAlias: 'st_7d29a4c1e0b8', day: dayOf(1), probs: [0, 500, 1500, 3000, 3000, 1500, 500, 0], submittedAt: iso(3_600_000), closesAt: bucketQ('st_7d29a4c1e0b8', 1, 'tomorrow').closesAt, status: 'open', buckets: BUCKET_LABELS, result: null },
+    { stationAlias: 'st_41c0de9a7b22', day: dayOf(0), probs: [0, 0, 1000, 6000, 3000, 0, 0, 0], submittedAt: iso(26 * 3_600_000), closesAt: bucketQ('st_41c0de9a7b22', 0, 'today').closesAt, status: 'settled', buckets: BUCKET_LABELS, result: { highC: '12.48', highF: '54.5', bucket: 3, points: 962500, chanceOnOutcome: 6000 } },
+    { stationAlias: 'st_7d29a4c1e0b8', day: dayOf(-1), probs: [0, 0, 0, 2000, 6000, 2000, 0, 0], submittedAt: iso(50 * 3_600_000), closesAt: iso(40 * 3_600_000), status: 'settled', buckets: BUCKET_LABELS, result: { highC: '13.9', highF: '57.0', bucket: 4, points: 940000, chanceOnOutcome: 6000 } },
+  ] };
+  return { BUCKET_STATUS, BUCKET_QUESTIONS, BUCKET_LEADERS, BUCKET_MINE, EXPLORE_TX, EXPLORE_TX_ANSWER, EXPLORE_BLOCK_ANSWER, NETWORK_NODES, NETWORK_STATUS, PEER, jwtFor, challengeFor, BLOCKS, STATIONS, ZONES, LEADERBOARD, PROPOSALS, TREASURY, CURRENT, hourly, daily, wallet, OBSERVATIONS, SUBMISSIONS, PROFILE, FORECASTERS, FORECASTERS_EMPTY, FORECASTER, COMPETITIONS, COMPETITION, BOND_GRANTS, PROOF_COMMIT, PROOF_CARD, WOLFRAM_ANSWER, CALIBRATION, FORECAST_CHECK, FORECAST_CHECK_EMPTY, MY_FORECASTS, CHALLENGE_CODE, CHALLENGE: challengeFor_, TEAM_CHALLENGE, DUEL_ID, DUELS, DUEL_DECIDED, downloadsManifest: readFixture('downloads-manifest.json') };
 }
 
 /**
@@ -400,7 +440,8 @@ export function buildFixtures({ origin, host, now = Date.now() }) {
  * `options.rewardTrail`: 'off' (default: the 404 before the backend and edge serve it, card hidden) or 'ok' (the
  * reading trail: one reading in the wallet, one settled with the wallet move unknown, one waiting for attesters,
  * one not eligible, one whose pay block is out of the node's search window).
- * `options.observations`: 'mild' (default: dew point only), 'hot' (heat index range) or 'cold' (wind chill range).
+ * `options.observations`: 'mild' (default: dew point only), 'hot' (heat index range), 'cold' (wind chill range) or
+ *   'gap' (the mild rows with an hour missing in the middle, for the station report's longest gap).
  * `options.siteCheck`: 'off' (default: the 404 while STATION_SITE_CHECK_ENABLED is not true) or 'flagged' (the owner's
  * "has this station moved?" hint). Answered only to a request that carries the wallet session token.
  * `options.forecastCheck`: 'populated' (default), 'empty' (nothing scored yet) or 'off' (the 404 while
@@ -447,6 +488,7 @@ export async function installRoutes(page, fx, options = {}) {
   const compareMode = options.compare || 'off';
   const rewardTrailMode = options.rewardTrail || 'off';
   const observationsMode = options.observations || 'mild';
+  const uptimeMode = options.uptime || 'off';
   const siteCheckMode = options.siteCheck || 'off';
   await page.route(url => url.pathname.startsWith('/api/') || url.pathname === '/downloads/manifest.json', async route => {
     const req = route.request();
@@ -505,10 +547,23 @@ export async function installRoutes(page, fx, options = {}) {
     if ((m = /\/wallet\/(0x[0-9a-fA-F]{40})\/transactions$/.exec(p))) return json(route, fx.wallet(m[1].toLowerCase()).history);
     if ((m = /\/(0x[0-9a-fA-F]{40})\/nonce$/.exec(p))) return json(route, fx.wallet(m[1].toLowerCase()).nonce);
     if (/\/send$/.test(p) && req.method() === 'POST') return json(route, fx.wallet('0x0').send);
+    // Post-quantum upgrade card (pq_hybrid_sig_v1 active at the next height, account not upgraded yet).
+    if ((m = /^\/api\/wallet\/(0x[0-9a-fA-F]{40})\/tagged-key$/.exec(p))) return json(route, {
+      address: m[1].toLowerCase(), next_height: 62_200, feature_active_at_next_height: true, next_nonce: 1, generation: 0,
+      upgraded: false, suite_tag: null, suite_name: null, key_id: null, classical_disabled: false,
+    });
+    // pqNoStation: the signed-in wallet has no phone station (the backend's 404 NOT_REGISTERED).
+    if (p === '/api/weather/stations/mobile' && options.pqNoStation) return json(route, { error: { code: 'NOT_REGISTERED', message: 'No mobile station is registered for this wallet' } }, 404);
     if (p === '/api/weather/stations/mobile') return json(route, fx.wallet('0x0').mobileStation);
+    if (p === '/api/weather/stations/verify-key' && req.method() === 'POST') {
+      return json(route, { valid: true, devices: [
+        { name: 'Fixture Garden', mac: '00:00:5E:00:53:01', latitude: 10.1, longitude: -20.1 },
+      ] });
+    }
     // "Your stations" (backend GET /stations/mine): synthetic aliases, no coordinates, as the backend answers.
     // Like the live edge (@station_mine): proxied only with an `Authorization: Bearer` header, else 404.
     if (p === '/api/weather/stations/mine' && !/^Bearer \S/.test(req.headers().authorization || '')) return json(route, { error: 'not found' }, 404);
+    if (p === '/api/weather/stations/mine' && options.pqNoStation) return json(route, { success: true, truncated: false, stations: [] });
     if (p === '/api/weather/stations/mine') return json(route, { success: true, truncated: false, stations: [
       { alias: 'st_0a1b2c3d4e5f', name: 'Back garden', status: 'live', lastReadingAt: new Date(Date.now() - 4 * 60_000).toISOString(), onChain: { state: 'earning' } },
       { alias: 'st_5f4e3d2c1b0a', name: 'Roof', status: 'registered', lastReadingAt: null, onChain: { state: 'waiting', waitingFor: 'batch' } },
@@ -548,14 +603,23 @@ export async function installRoutes(page, fx, options = {}) {
       const notReached = { state: 'not_reached' };
       const amt = (wrf, units) => ({ baseUnits: units, wrf });
       const row = (n, h, stage, unknown, eligible, settled, inWallet) => ({ commitId: H(n), readingHeight: h,
+        timeline: { observedAt: 1790000000 + n * 300, votes: { approvals: n === 5 ? 1 : 2, rejections: n === 5 ? 1 : 0, quorum: 2, reached: n !== 5 } },
         trail: { stage, unknown, submitted: done, accepted: { state: 'done', height: h }, eligible, settled, inWallet } });
-      return json(route, { readings: [
-        row(5, 27412, 'accepted', false, { state: 'pending', reason: 'no_reward_record' }, notReached, notReached),
-        row(4, 27405, 'in_wallet', false, { ...done, amount: amt('0.42', '42000000') }, { state: 'done', height: 27407, amount: amt('0.42', '42000000') }, done),
+      const pendingEnabled = rewardTrailMode === 'pending';
+      return json(route, { pendingEnabled, pendingAvailable: pendingEnabled,
+        pending: pendingEnabled ? { committedAt: 44813, expiresAt: 44816 } : null, readings: [
+        row(5, 44812, 'accepted', false, { state: 'pending', reason: 'no_reward_record' }, notReached, notReached),
+        row(4, 44805, 'in_wallet', false, { ...done, amount: amt('0.42', '42000000') }, { state: 'done', height: 44807, amount: amt('0.42', '42000000') }, done),
         row(3, 27398, 'settled', true, { ...done, amount: amt('0.42', '42000000') }, { state: 'done', height: 27400, amount: amt('0.42', '42000000') }, { state: 'unknown', reason: 'account_credit_short' }),
         row(2, 27391, 'accepted', false, { state: 'not_eligible', reason: 'provenance_not_reward_eligible' }, notReached, notReached),
         row(1, 21002, 'eligible', true, { ...done, amount: amt('0.5', '50000000') }, { state: 'unknown', reason: 'block_not_found_in_scan_window' }, notReached),
       ], window: { readings: 5, complete: true, scope: 'recent-observations' }, amountUnits: { denomination: 'WRF', baseUnitDecimals: 8 }, source: 'core4' });
+    }
+    if (/^\/api\/stations\/[^/]+\/uptime$/.test(p)) {
+      // Epic 21 hour counts (backend station-uptime.ts). 'off' is the 404 of a backend with the switch off.
+      if (uptimeMode === 'off') return json(route, { error: { code: 'NOT_FOUND', message: 'not found' } }, 404);
+      const win = (days, sampled, seen) => ({ days, hoursSampled: sampled, hoursWithReading: seen, hoursWithoutReading: sampled - seen, hoursNotSampled: days * 24 - sampled });
+      return json(route, { status: 'ok', windows: [win(7, 161, 152), win(30, 688, 641)], note: 'Checked about once an hour.', source: 'backend-sampler' });
     }
     if (/^\/api\/stations\/[^/]+\/compare$/.test(p)) {
       if (compareMode === 'off') return json(route, { error: { code: 'NOT_FOUND' } }, 404);
@@ -568,7 +632,7 @@ export async function installRoutes(page, fx, options = {}) {
         ],
         notCompared: [{ variable: 'pressure_hpa', reason: "Station pressure depends on each station's height above sea level, so it is not compared." }], source: 'core4+nws' });
     }
-    if ((m = /^\/api\/stations\/([^/]+)\/(observations|quality|submissions)$/.exec(p))) return json(route, m[2] === 'observations' ? { observations: observationsMode === 'hot' ? fx.OBSERVATIONS.map((o, i) => ({ ...o, temperatureC: 33.4 - i * 0.2, humidityPct: 64 + i })) : observationsMode === 'cold' ? fx.OBSERVATIONS.map((o, i) => ({ ...o, temperatureC: -8.5 - i * 0.2, humidityPct: 78, windSpeedMs: 6.2 })) : fx.OBSERVATIONS, source: 'backend-db', unavailable: [] } : m[2] === 'quality' ? { overall: 0.93, dimensions: [{ name: 'completeness', score: 0.97 }, { name: 'timeliness', score: 0.91 }, { name: 'plausibility', score: 0.9 }], advisory: false, unavailable: [] } : { submissions: fx.SUBMISSIONS, source: 'backend-db', limit: 25, offset: 0 });
+    if ((m = /^\/api\/stations\/([^/]+)\/(observations|quality|submissions)$/.exec(p))) return json(route, m[2] === 'observations' ? { observations: observationsMode === 'hot' ? fx.OBSERVATIONS.map((o, i) => ({ ...o, temperatureC: 33.4 - i * 0.2, humidityPct: 64 + i })) : observationsMode === 'cold' ? fx.OBSERVATIONS.map((o, i) => ({ ...o, temperatureC: -8.5 - i * 0.2, humidityPct: 78, windSpeedMs: 6.2 })) : observationsMode === 'gap' ? fx.OBSERVATIONS.filter((_, i) => i < 4 || i > 7) : fx.OBSERVATIONS, source: observationsMode === 'gap' ? 'core4' : 'backend-db', unavailable: [] } : m[2] === 'quality' ? { overall: 0.93, dimensions: [{ name: 'completeness', score: 0.97 }, { name: 'timeliness', score: 0.91 }, { name: 'plausibility', score: 0.9 }], advisory: false, unavailable: [] } : { submissions: fx.SUBMISSIONS, source: 'backend-db', limit: 25, offset: 0 });
     if ((m = /^\/api\/weather\/stations\/([^/]+)$/.exec(p))) { const st = fx.STATIONS.find(x => x.stationId === decodeURIComponent(m[1])); return st ? json(route, { station: st, ...st }) : json(route, { error: 'not found' }, 404); }
     if ((m = /^\/api\/operators\/(c_[0-9a-f]{24})\/profile$/.exec(p))) return json(route, { profile: fx.PROFILE });
     if (p === '/api/forecasters' || p.startsWith('/api/forecasters/')) {
@@ -614,6 +678,10 @@ export async function installRoutes(page, fx, options = {}) {
       if (forecastCheckMode === 'off') return json(route, { error: 'Not found' }, 404);
       return json(route, forecastCheckMode === 'empty' ? fx.FORECAST_CHECK_EMPTY : fx.FORECAST_CHECK);
     }
+    if (p === '/api/bucket-forecasts/status') return json(route, fx.BUCKET_STATUS);
+    if (p === '/api/bucket-forecasts/questions') return json(route, fx.BUCKET_QUESTIONS);
+    if (p === '/api/bucket-forecasts/leaderboard') return json(route, fx.BUCKET_LEADERS(Number(url.searchParams.get('window')) === 30 ? 30 : 7));
+    if (p === '/api/bucket-forecasts/mine') return json(route, fx.BUCKET_MINE);
     if (websiteForecastMode === 'scored' && p === '/api/forecasts/status') return json(route, { enabled: true, leads: [1, 6, 12, 24], variables: ['temperature_c', 'pressure_hpa'], stations: ['st_7d29a4c1e0b8'] });
     if (websiteForecastMode === 'scored' && p === '/api/forecasts/mine') return json(route, fx.MY_FORECASTS);
     if ((m = /^\/api\/challenges\/code\/([A-Z0-9]{4}-[A-Z0-9]{4})$/.exec(p))) {

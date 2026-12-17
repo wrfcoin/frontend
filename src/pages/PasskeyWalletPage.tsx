@@ -11,7 +11,7 @@ import { palette } from '../components/DesignSystem/tokens';
 import { AddressQr } from '../components/wallet/WalletEarningsPanel';
 import { formatBaseUnitsToWrf } from '../services/apiClient/number';
 import usePublicTestnetStats from '../hooks/usePublicTestnetStats';
-import { WRFCOIN_CHAIN_ID, explorerTxUrl } from '../config/network';
+import { IS_MAINNET, WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork, explorerTxUrl } from '../config/network';
 import FEATURES from '../config/features';
 import { registerPasskey, signPasskeyTransfer, passkeyRecordAddress, passkeyRpId, isWrfcoinPasskeyRpId, type PasskeyAuthenticatorChoice, type PasskeyCredentialRecord } from '../services/walletCrypto/passkey';
 import { wrfToBaseUnits } from '../services/walletCrypto/transferPayload';
@@ -173,11 +173,12 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
       const refusal = guard.refusal(to, Date.now());
       if (refusal) { setError(refusal); return; }
       if (!WRFCOIN_CHAIN_ID) throw new Error('Signing chain is not configured');
+      assertSigningNetwork(WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID);
       const amountBaseUnits = wrfToBaseUnits(amount);
       if (amountBaseUnits <= 0n) throw new Error('bad amount');
       const nonce = BigInt(await getPasskeyNonce(address));
       const body = await signPasskeyTransfer(record, {
-        chainId: WRFCOIN_CHAIN_ID, networkId: 'testnet', from: address, to: to.trim().toLowerCase(), amountBaseUnits, nonce,
+        chainId: WRFCOIN_CHAIN_ID, networkId: WRFCOIN_NETWORK_ID, from: address, to: to.trim().toLowerCase(), amountBaseUnits, nonce,
       });
       const result = await submitPasskeyTransfer(body);
       setSent(result.txHash);
@@ -268,7 +269,7 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
               Checks every 30 seconds while this page is visible. A transfer changes the balance after it is included in a block.
             </Typography>
             <Typography variant="caption" component="p" sx={{ color: palette.text.secondary, m: 0 }} data-testid="passkey-activation">
-              Passkey sending is live on this testnet.{' '}
+              {IS_MAINNET ? null : 'Passkey sending is live on this testnet. '}
               {chain.blockHeight !== null ? `Current block: ${chain.blockHeight.toLocaleString('en-US')}.` : 'Current block: unavailable.'}
             </Typography>
           </Box>

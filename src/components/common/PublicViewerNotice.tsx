@@ -7,6 +7,7 @@ import type { SxProps, Theme } from '@mui/material/styles';
 // existing test happens to exercise that path today; importing the barrel
 // here would make this the first one to trip it.
 import { WrfEmptyState } from '../DesignSystem/WrfEmptyState';
+import { IS_MAINNET } from '../../config/network';
 
 /**
  * Honest "not available to you right now" state for a public, anonymous
@@ -24,11 +25,11 @@ export type PublicViewerNoticeReason = 'wallet' | 'not-live';
 
 const COPY: Record<PublicViewerNoticeReason, { title: string; description: string }> = {
   wallet: {
-    title: 'This view is live on the testnet',
+    title: IS_MAINNET ? 'This view needs a wallet' : 'This view is live on the testnet',
     description: 'Sign in with a wallet to see it.',
   },
   'not-live': {
-    title: 'Not live on the testnet yet',
+    title: IS_MAINNET ? 'Not available on mainnet yet' : 'Not live on the testnet yet',
     description: 'This view will populate once its data source is connected.',
   },
 };

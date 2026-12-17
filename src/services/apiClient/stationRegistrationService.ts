@@ -529,7 +529,10 @@ const MY_STATION_CHAIN_STATES: readonly string[] = ['needs_owner_signature', 'wa
 /** Validate the list fail-closed: a row that is not exactly what the page expects is dropped, never guessed. */
 export function normalizeMyStations(body: unknown): MyStationsList {
   const b = (body ?? {}) as Record<string, unknown>;
-  if (!Array.isArray(b.stations)) throw new Error('Your stations could not be read.');
+  // Only an explicit false confirms that an empty list covers every station.
+  if (!Array.isArray(b.stations) || typeof b.truncated !== 'boolean') {
+    throw new Error('Your stations could not be read.');
+  }
   const stations: MyStation[] = [];
   let dropped = 0;
   for (const raw of b.stations) {
@@ -551,7 +554,7 @@ export function normalizeMyStations(body: unknown): MyStationsList {
     }
     stations.push(station);
   }
-  return { stations, truncated: b.truncated === true, passkeyLater: b.passkey === 'later', dropped };
+  return { stations, truncated: b.truncated, passkeyLater: b.passkey === 'later', dropped };
 }
 
 /**

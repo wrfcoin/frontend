@@ -23,7 +23,7 @@ await jest.unstable_mockModule('../../services/walletCrypto/passkey', () => ({
   registerPasskey: (...args: unknown[]) => registerPasskey(...args),
 }));
 await jest.unstable_mockModule('../../hooks/usePublicTestnetStats', () => ({ default: () => ({ blockHeight: 4210 }) }));
-await jest.unstable_mockModule('../../config/network', () => ({ WRFCOIN_CHAIN_ID: 777, explorerTxUrl: (h: string) => `/explore/tx/${h}` }));
+await jest.unstable_mockModule('../../config/network', () => ({ networkIdFrom: (r: unknown) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, WRFCOIN_NETWORK_ID: 'testnet', IS_MAINNET: false, NETWORK_LABEL: 'Testnet', faucetOpenFrom: (n: string, raw: unknown) => n === 'testnet' && raw === 'true', assertSigningNetwork: () => {}, WRFCOIN_CHAIN_ID: 777, explorerTxUrl: (h: string) => `/explore/tx/${h}` }));
 await jest.unstable_mockModule('../../services/walletCrypto/passkeySend', () => ({
   clearStoredPasskey: jest.fn(),
   getPasskeyNonce: async () => '0',

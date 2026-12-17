@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-23T17:50:48Z",
+  "generated": "2026-12-12T03:24:37Z",
   "release": null,
   "artifacts": [
     {
@@ -8,17 +8,17 @@
       "repo": "wrfcoin/core4",
       "url": "https://github.com/wrfcoin/core4",
       "tag": null,
-      "commit": "f9faf7006ad99ac3f63396e20f0c4e16db303ed5",
+      "commit": "7322babf6c127f4bfa01a71c3f8e1609af63d7dd",
       "published": true
     },
     {
       "id": "android-apk",
       "kind": "file",
       "repo": "wrfcoin/mobile",
-      "url": "https://wrfcoin.com/downloads/wrfcoin-0.1.4-7-c6de1e066f60.apk",
-      "size": 80445969,
-      "sha256": "8a54ec85f92ae9f8b58fb06a9fbc1dce1130fbebe72ce9207770bf79f482cc9b",
-      "commit": "c6de1e066f60de582e464a554576f825a958a621",
+      "url": "https://wrfcoin.com/downloads/wrfcoin-0.1.5-8-39f698cf2979.apk",
+      "size": 81052957,
+      "sha256": "cbbc54702c5e5abe9e6fe0df9e0ca9f557758d9033f88349b616c54dae529a9a",
+      "commit": "39f698cf2979e3a209548a7bda54640f47548d18",
       "signedBy": "WRFCoin release key (certificate SHA-256 dbd87b38345d8fe967e3e9db112cbfc354ae554de73e01b457799460e59f3578)",
       "published": true
     },
@@ -28,7 +28,7 @@
       "repo": "wrfcoin/core4",
       "url": "https://github.com/wrfcoin/core4",
       "tag": null,
-      "commit": "f9faf7006ad99ac3f63396e20f0c4e16db303ed5",
+      "commit": "7322babf6c127f4bfa01a71c3f8e1609af63d7dd",
       "published": true
     },
     {
@@ -44,11 +44,11 @@
       "id": "node-windows-x86_64",
       "kind": "file",
       "repo": "wrfcoin/core4",
-      "url": "https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-10/wrfcoin-node-0.10.0-gf9faf700-windows-x86_64-setup.exe",
-      "size": 13074557,
-      "sha256": "e96cf05ff87f238e414c7074568932f30c13206b1e394ea9bf1c12cbb24ef047",
-      "tag": "v888-windows-preview-10",
-      "commit": "f9faf7006ad99ac3f63396e20f0c4e16db303ed5",
+      "url": "https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-11/wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe",
+      "size": 13461279,
+      "sha256": "0910fc42c8b46751a90ef320e39ac6c19b89e7515c85bc122af547f37815c0ac",
+      "tag": "v888-windows-preview-11",
+      "commit": "7322babf6c127f4bfa01a71c3f8e1609af63d7dd",
       "signedBy": null,
       "published": true
     }

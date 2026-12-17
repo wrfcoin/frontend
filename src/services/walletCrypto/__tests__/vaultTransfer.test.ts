@@ -9,12 +9,18 @@ import { deriveAccount } from '../firstPartyKeys';
 (globalThis as any).__VITE_ENV__ = { VITE_WRFCOIN_CHAIN_ID: '777' };
 const features = { walletSend: true };
 await jest.unstable_mockModule('../../../config/features', () => ({ FEATURES: features }));
-const { signVaultTransfer, submitVaultTransfer, validatePreview, previewVaultTransfer } = await import('../vaultTransfer');
+const { signVaultTransfer, submitVaultTransfer, validatePreview, previewVaultTransfer, QUOTE_CHANGED_MESSAGE, BALANCE_CHANGED_MESSAGE } = await import('../vaultTransfer');
 Object.defineProperty(globalThis.crypto, 'subtle', { value: webcrypto.subtle, configurable: true });
 let restore: () => void;
 beforeAll(() => { restore = installWebLocks(createWebLocksStub()); });
 afterAll(() => restore());
-const p = { from: vector.case.from, to: vector.case.to, amountBaseUnits: '150000000', nonce: '7', chainId: '777', networkId: 'testnet' } as const;
+const pNoFee = { from: vector.case.from, to: vector.case.to, amountBaseUnits: '150000000', nonce: '7', chainId: '777', networkId: 'testnet' } as const;
+// What the backend's nonce answer and balance read return here: no fee in force, plenty of balance.
+const FEE0 = '"transfer_fee":{"active":false,"scheduled":false,"base_units":"0"}';
+const NONCE7 = `{"nonce":"7",${FEE0}}`;
+const BALANCE = '{"balance":"100000000000"}';
+const answer = (url: unknown) => String(url).endsWith('/send') ? '{"hash":"h"}' : String(url).endsWith('/nonce') ? NONCE7 : BALANCE;
+const p = { ...pNoFee, feeBaseUnits: '0' } as const;
 beforeEach(async () => {
   localStorage.clear(); sessionStorage.clear(); features.walletSend = true;
   await saveVault(vector.signer.mnemonic, p.from, 'public test password');
@@ -44,19 +50,20 @@ it('released signers cannot sign again', () => {
 it('reads only the exact same-origin nonce and submits only the signed body once', async () => {
   const fetch = jest.fn<typeof globalThis.fetch>();
   globalThis.fetch = fetch;
-  fetch.mockResolvedValueOnce(new Response('{"nonce":"7"}', { status: 200 }));
+  fetch.mockResolvedValueOnce(new Response(NONCE7, { status: 200 }));
   expect(await previewVaultTransfer(p.from, p.to, '1.50000000')).toEqual(p);
-  fetch.mockResolvedValueOnce(new Response('{"nonce":"7"}', { status: 200 }));
+  fetch.mockResolvedValueOnce(new Response(NONCE7, { status: 200 }));
+  fetch.mockResolvedValueOnce(new Response(BALANCE, { status: 200 }));
   fetch.mockResolvedValueOnce(new Response('{"hash":"test-submission","settled":false}', { status: 202 }));
   expect(await submitVaultTransfer(p, 'public test password')).toEqual({ txHash: 'test-submission', status: 'submitted' });
-  expect(fetch.mock.calls.map(([url]) => url)).toEqual([`/api/wallet/${p.from}/nonce`, `/api/wallet/${p.from}/nonce`, '/api/wallet/send']);
-  expect(JSON.parse(fetch.mock.calls[2][1]!.body as string)).toEqual({ from: p.from, to: p.to, amount: p.amountBaseUnits, nonce: p.nonce,
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([`/api/wallet/${p.from}/nonce`, `/api/wallet/${p.from}/nonce`, `/api/wallet/${p.from}`, '/api/wallet/send']);
+  expect(JSON.parse(fetch.mock.calls[3][1]!.body as string)).toEqual({ from: p.from, to: p.to, amount: p.amountBaseUnits, nonce: p.nonce,
     auth_pubkey: vector.signer.ed25519_public_key_hex, auth_signature: vector.case.signature_hex });
 }, 30000);
 it('changed nonce (rechecked after the KDF, before submit) and gate-off never post', async () => {
   const fetch = jest.fn<typeof globalThis.fetch>(); globalThis.fetch = fetch;
-  fetch.mockResolvedValueOnce(new Response('{"nonce":"8"}', { status: 200 }));
-  await expect(submitVaultTransfer(p, 'public test password')).rejects.toThrow('Nonce changed');
+  fetch.mockResolvedValueOnce(new Response(`{"nonce":"8",${FEE0}}`, { status: 200 }));
+  await expect(submitVaultTransfer(p, 'public test password')).rejects.toThrow('nonce changed');
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(fetch.mock.calls.map(([url]) => url)).not.toContain('/api/wallet/send');
   features.walletSend = false;
@@ -67,7 +74,7 @@ it('changed nonce (rechecked after the KDF, before submit) and gate-off never po
 it('reads the nonce AFTER the KDF unlock, not before it', async () => {
   const events: string[] = [];
   const fetch = jest.fn<typeof globalThis.fetch>(async (url) => {
-    events.push(String(url)); return new Response('{"nonce":"7","hash":"h"}', { status: 200 });
+    events.push(String(url)); return new Response(answer(url), { status: 200 });
   });
   globalThis.fetch = fetch;
   const realDerive = webcrypto.subtle.deriveKey.bind(webcrypto.subtle);
@@ -76,11 +83,11 @@ it('reads the nonce AFTER the KDF unlock, not before it', async () => {
   }) as any);
   await submitVaultTransfer(p, 'public test password');
   derive.mockRestore();
-  expect(events).toEqual(['kdf', `/api/wallet/${p.from}/nonce`, '/api/wallet/send']);
+  expect(events).toEqual(['kdf', `/api/wallet/${p.from}/nonce`, `/api/wallet/${p.from}`, '/api/wallet/send']);
 }, 30000);
 it('submits the immutable values the user confirmed even if the caller mutates its object mid-flight', async () => {
   const fetch = jest.fn<typeof globalThis.fetch>(async (url) =>
-    new Response(String(url).endsWith('/send') ? '{"hash":"h"}' : '{"nonce":"7"}', { status: 200 }));
+    new Response(answer(url), { status: 200 }));
   globalThis.fetch = fetch;
   const mutable = { ...p } as { -readonly [K in keyof typeof p]: string };
   const pending = submitVaultTransfer(mutable as any, 'public test password');
@@ -102,7 +109,7 @@ it('known legacy destination cannot preview, sign a forged preview, or submit; n
 
 it('POST /api/wallet/send carries exactly Content-Type: application/json (edge 404s anything else)', async () => {
   const fetch = jest.fn<typeof globalThis.fetch>(async (url) =>
-    new Response(String(url).endsWith('/send') ? '{"hash":"h"}' : '{"nonce":"7"}', { status: 200 }));
+    new Response(answer(url), { status: 200 }));
   globalThis.fetch = fetch;
   await submitVaultTransfer(p, 'public test password');
   const call = fetch.mock.calls.find(([u]) => String(u) === '/api/wallet/send')!;
@@ -112,7 +119,7 @@ it('POST /api/wallet/send carries exactly Content-Type: application/json (edge 4
   expect(headers.get('content-type')).not.toMatch(/charset/i);
 }, 30000);
 it('mixed-case own address is lowercased: nonce URL is canonical and signing matches lowercase', async () => {
-  const fetch = jest.fn<typeof globalThis.fetch>(async () => new Response('{"nonce":"7"}', { status: 200 }));
+  const fetch = jest.fn<typeof globalThis.fetch>(async () => new Response(NONCE7, { status: 200 }));
   globalThis.fetch = fetch;
   const mixed = '0x' + p.from.slice(2).split('').map((c, i) => (i % 2 ? c.toUpperCase() : c)).join('');
   expect(mixed).not.toBe(p.from);
@@ -121,4 +128,63 @@ it('mixed-case own address is lowercased: nonce URL is canonical and signing mat
   expect(String(fetch.mock.calls[0][0])).toMatch(/^\/api\/wallet\/0x[0-9a-f]{40}\/nonce$/);
   expect(await signVaultTransfer(preview, 'public test password'))
     .toEqual(await signVaultTransfer(p, 'public test password'));
+}, 30000);
+
+it('network fee: carries the burned fee from the nonce answer into the preview, display only', async () => {
+  const fetch = jest.fn<typeof globalThis.fetch>();
+  globalThis.fetch = fetch;
+  fetch.mockResolvedValueOnce(new Response(JSON.stringify({
+    nonce: '7', transfer_fee: { active: true, scheduled: true, base_units: '5000', wrf: '0.00005', burned: true },
+  }), { status: 200 }));
+  const preview = await previewVaultTransfer(p.from, p.to, '1.50000000');
+  expect(preview).toEqual({ ...p, feeBaseUnits: '5000' });
+  // The signed body is the same with or without a fee: the node declares and charges it.
+  expect(await signVaultTransfer(preview, 'public test password')).toEqual(await signVaultTransfer(p, 'public test password'));
+}, 30000);
+
+it.each([
+  ['active with zero', { active: true, scheduled: true, base_units: '0' }],
+  ['inactive with a figure', { active: false, scheduled: false, base_units: '5000' }],
+  ['a number', { active: true, scheduled: true, base_units: 5000 }],
+  ['no flags', { base_units: '5000' }],
+])('network fee: a malformed transfer_fee (%s) is left out, never read as zero', async (_label, fee) => {
+  const fetch = jest.fn<typeof globalThis.fetch>();
+  globalThis.fetch = fetch;
+  fetch.mockResolvedValueOnce(new Response(JSON.stringify({ nonce: '7', transfer_fee: fee }), { status: 200 }));
+  expect(await previewVaultTransfer(p.from, p.to, '1.50000000')).toEqual(pNoFee);
+});
+
+it('Codex repro 2: a fee that activated after review stops the send before anything is posted', async () => {
+  const fetch = jest.fn<typeof globalThis.fetch>(async (url) => new Response(
+    String(url).endsWith('/nonce') ? '{"nonce":"7","transfer_fee":{"active":true,"scheduled":true,"base_units":"5000"}}' : answer(url),
+    { status: 200 }));
+  globalThis.fetch = fetch;
+  await expect(submitVaultTransfer(p, 'public test password')).rejects.toThrow(QUOTE_CHANGED_MESSAGE);
+  expect(fetch.mock.calls.map(([u]) => String(u))).not.toContain('/api/wallet/send');
+}, 30000);
+
+it('a review without a fee quote, an unreadable fee, or a balance that no longer covers amount + fee never posts', async () => {
+  const fetch = jest.fn<typeof globalThis.fetch>(async (url) => new Response(answer(url), { status: 200 }));
+  globalThis.fetch = fetch;
+  await expect(submitVaultTransfer(pNoFee, 'public test password')).rejects.toThrow(QUOTE_CHANGED_MESSAGE);
+  fetch.mockImplementation(async (url) => new Response(String(url).endsWith('/nonce') ? '{"nonce":"7","transfer_fee":null}' : answer(url), { status: 200 }));
+  await expect(submitVaultTransfer(p, 'public test password')).rejects.toThrow(QUOTE_CHANGED_MESSAGE);
+  fetch.mockImplementation(async (url) => new Response(String(url).endsWith('/nonce') ? NONCE7 : String(url).endsWith('/send') ? '{"hash":"h"}' : '{"balance":"149999999"}', { status: 200 }));
+  await expect(submitVaultTransfer(p, 'public test password')).rejects.toThrow(BALANCE_CHANGED_MESSAGE);
+  expect(fetch.mock.calls.map(([u]) => String(u))).not.toContain('/api/wallet/send');
+}, 30000);
+
+it('Codex repro 3: a fee that activates during the security-key prompt stops the send before POST', async () => {
+  let fee = '0';
+  const fetch = jest.fn<typeof globalThis.fetch>(async (url) => new Response(
+    String(url).endsWith('/nonce')
+      ? `{"nonce":"7","transfer_fee":{"active":${fee !== '0'},"scheduled":true,"base_units":"${fee}"}}`
+      : String(url).endsWith('/send') ? '{"hash":"h"}' : '{"balance":"150000000"}',
+    { status: 200 }));
+  globalThis.fetch = fetch;
+  const reviewed = { ...p, feeBaseUnits: '0' };
+  const coSign = jest.fn(async () => { fee = '5000'; return { assertion: 'x' }; });
+  await expect(submitVaultTransfer(reviewed, 'public test password', coSign)).rejects.toThrow(QUOTE_CHANGED_MESSAGE);
+  expect(coSign).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls.map(([u]) => String(u))).not.toContain('/api/wallet/send');
 }, 30000);

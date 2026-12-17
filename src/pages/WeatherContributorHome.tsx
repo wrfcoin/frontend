@@ -45,6 +45,8 @@ import { formatExactAmount } from '../services/apiClient/amountPrecision';
 import BackendUnavailableBanner from '../components/RealTime/BackendUnavailableBanner';
 import PublicViewerNotice from '../components/common/PublicViewerNotice';
 import { blockchainAPI } from '../services/api';
+import { IS_MAINNET, NETWORK_NAME, WRFCOIN_CHAIN_ID } from '../config/network';
+import { MAINNET_FACTS, MAINNET_STATUS_PATH } from '../config/mainnetFacts';
 
 /**
  * Live network strip fed by GET /api/blockchain/status — the one chain-status
@@ -67,12 +69,27 @@ function NetworkStatusStrip() {
   return (
     <Chip
       icon={<Radio size={14} />}
-      label={`Testnet live — block ${data.blockHeight.toLocaleString()}`}
+      // On mainnet only the number this site's node reports: launch status is stated on /mainnet, not inferred here.
+      label={`${IS_MAINNET ? 'Mainnet node' : 'Testnet live'} — block ${data.blockHeight.toLocaleString()}`}
       size="small"
-      color="success"
+      color={IS_MAINNET ? 'default' : 'success'}
       variant="outlined"
       sx={{ mb: 2 }}
     />
+  );
+}
+
+/** On the mainnet build only: what is different from the testnet, before any link to make a wallet. */
+function MainnetFactsNotice() {
+  if (!IS_MAINNET) return null;
+  return (
+    <Alert severity="info" sx={{ mb: 2 }} data-testid="contributor-home-mainnet-facts">
+      <Typography variant="subtitle2" component="p">{NETWORK_NAME}{WRFCOIN_CHAIN_ID ? ` · Chain ${WRFCOIN_CHAIN_ID}` : ''}</Typography>
+      <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+        {MAINNET_FACTS.map(fact => <li key={fact}>{fact}</li>)}
+      </Box>
+      <a href={MAINNET_STATUS_PATH} style={{ color: 'inherit' }}>Launch status and ways to earn</a>
+    </Alert>
   );
 }
 
@@ -188,6 +205,7 @@ export default function WeatherContributorHome() {
         <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
           Live fleet status, quality, and station performance from the weather API.
         </Typography>
+        <MainnetFactsNotice />
         <NetworkStatusStrip />
         <PublicViewerNotice
           reason="wallet"
@@ -211,6 +229,7 @@ export default function WeatherContributorHome() {
         <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
           Live fleet status, quality, and station performance from the weather API.
         </Typography>
+        <MainnetFactsNotice />
         <NetworkStatusStrip />
         <PublicViewerNotice reason="not-live" sx={{ mb: 4 }} />
       </Box>
@@ -225,6 +244,7 @@ export default function WeatherContributorHome() {
       <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
         Live fleet status, quality, and station performance from the weather API.
       </Typography>
+      <MainnetFactsNotice />
       <NetworkStatusStrip />
 
       {(backendHealthQuery.isLoading || stationsQuery.isLoading || snapshotsQuery.isLoading) && <LoadingGrid />}

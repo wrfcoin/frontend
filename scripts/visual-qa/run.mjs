@@ -154,8 +154,8 @@ async function dismissBanner(page) {
 }
 async function createWallet(page, errors) {
   await loadRoute(page, '/onboarding', errors);
-  // With the passkey wallet on, the 12-word wallet sits behind the Advanced toggle (owner 2026-11-01).
-  const advanced = page.getByRole('button', { name: /^Advanced: a wallet with a 12-word recovery phrase/ });
+  // Some builds place the recovery phrase form behind the Advanced toggle.
+  const advanced = page.getByTestId('onboarding-phrase-toggle');
   const createNew = page.getByRole('button', { name: 'Create New Wallet' });
   await advanced.or(createNew).first().waitFor({ timeout: 30_000 });
   if (await advanced.count() && !(await createNew.count())) await advanced.click();
@@ -253,6 +253,9 @@ async function capture(page, errors, name, route, suffix, extra = {}) {
 async function runViewport(browser, vp, tall, theme) {
   const context = await browser.newContext({ viewport: { width: vp.width, height: tall ? vp.tall : vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch, deviceScaleFactor: vp.deviceScaleFactor || 1 });
   await context.addInitScript(([key, mode]) => { try { window.localStorage.setItem(key, mode); } catch { /* storage blocked: the app falls back to dark */ } }, [THEME_STORAGE_KEY, theme]);
+  if (only.includes('connect-station-review')) {
+    await context.route(url => url.origin !== origin, route => route.abort());
+  }
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e).slice(0, 200)));
@@ -306,6 +309,21 @@ async function runViewport(browser, vp, tall, theme) {
         await page.unroute(() => true);
         await installRoutes(page, fx);
       } catch (e) { console.log('FAIL downloads-unpublished', suffix, String(e).slice(0, 160)); report.push({ name: 'downloads-unpublished', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
+    }
+    if (want('downloads-signing-pending')) {
+      const name = 'downloads-signing-pending';
+      try {
+        // The shipped manifest publishes the Windows installer; the populated fixture has no Windows entry.
+        await page.unroute(() => true);
+        await installRoutes(page, fx, { manifest: 'shipped' });
+        await loadRoute(page, '/downloads', errors);
+        const line = page.getByTestId('windows-node-signing-pending');
+        await line.waitFor({ timeout: 10_000 });
+        await line.scrollIntoViewIfNeeded();
+        await capture(page, errors, name, '/downloads (code signing pending)', suffix);
+        await page.unroute(() => true);
+        await installRoutes(page, fx);
+      } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
     for (const [name, mode, route] of [['forecasters-empty', 'empty', '/forecasters'], ['forecaster-empty', 'empty', '/forecasters/c_0123456789abcdef01234567'], ['forecasters-unavailable', 'unavailable', '/forecasters']]) {
       if (!want(name)) continue;
@@ -480,7 +498,7 @@ async function runViewport(browser, vp, tall, theme) {
     if (want('onboarding-advanced')) {
       try {
         await loadRoute(page, '/onboarding', errors);
-        const advanced = page.getByRole('button', { name: /^Advanced: a wallet with a 12-word recovery phrase/ });
+        const advanced = page.getByTestId('onboarding-phrase-toggle');
         await advanced.waitFor({ timeout: 30_000 }).catch(() => undefined);
         if (await advanced.count()) await advanced.click();
         await page.waitForTimeout(800);
@@ -523,6 +541,18 @@ async function runViewport(browser, vp, tall, theme) {
         await installRoutes(page, fx);
       } catch (e) { console.log('FAIL explore-notify-owner', suffix, String(e).slice(0, 160)); report.push({ name: 'explore-notify-owner', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
+    if (want('station-detail-report')) {
+      try {
+        await page.unroute(() => true);
+        await installRoutes(page, fx, { rewardTrail: 'ok', observations: 'gap', compare: 'ok', uptime: 'ok' });
+        await loadRoute(page, '/weather/station/st-1', errors);
+        await page.getByTestId('station-report-rewards').getByText(/paid and settled on chain/).waitFor({ timeout: 15_000 });
+        await page.getByTestId('station-report-summary').evaluate(el => el.scrollIntoView({ block: 'start' }));
+        await capture(page, errors, 'station-detail-report', '/weather/station/st-1 (station report summary)', suffix);
+        await page.unroute(() => true);
+        await installRoutes(page, fx);
+      } catch (e) { console.log('FAIL station-detail-report', suffix, String(e).slice(0, 160)); report.push({ name: 'station-detail-report', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
+    }
     let ownerSignedIn = false;
     // The compare scenarios go first: the visitor capture loads the page in full, which would drop a login made earlier.
     if (want('station-detail-reward-trail')) {
@@ -530,9 +560,19 @@ async function runViewport(browser, vp, tall, theme) {
         await page.unroute(() => true);
         await installRoutes(page, fx, { rewardTrail: 'ok' });
         await loadRoute(page, '/weather/station/st-1', errors);
-        await page.getByTestId('station-reward-trail').getByText('In the owner’s wallet.').waitFor({ timeout: 15_000 });
+        await page.getByTestId('station-reward-trail').getByText('Attester votes').waitFor({ timeout: 15_000 });
         await page.getByTestId('station-reward-trail').evaluate(el => el.scrollIntoView({ block: 'start' }));
         await capture(page, errors, 'station-detail-reward-trail', '/weather/station/st-1 (reading trail)', suffix);
+        await page.getByRole('combobox', { name: 'Choose a reading' }).selectOption({ index: 1 });
+        await page.getByRole('link', { name: /View block totals/ }).waitFor({ timeout: 10_000 });
+        await capture(page, errors, 'station-detail-paid', '/weather/station/st-1 (payment block)', suffix);
+        await page.unroute(() => true);
+        await installRoutes(page, fx, { rewardTrail: 'pending' });
+        await loadRoute(page, '/weather/station/st-1', errors);
+        const trail = page.getByTestId('station-reward-trail');
+        await trail.getByText(/has until block #44816 to reveal/).waitFor({ timeout: 15_000 });
+        await trail.evaluate(el => el.scrollIntoView({ block: 'start' }));
+        await capture(page, errors, 'station-detail-pending', '/weather/station/st-1 (open reveal window)', suffix);
         await page.unroute(() => true);
         await installRoutes(page, fx);
       } catch (e) { console.log('FAIL station-detail-reward-trail', suffix, String(e).slice(0, 160)); report.push({ name: 'station-detail-reward-trail', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
@@ -617,7 +657,7 @@ async function runViewport(browser, vp, tall, theme) {
         await loadRoute(page, '/connect-station', errors);
         await page.evaluate((r) => { try { window.localStorage.setItem('wrfcoin.passkey.credential.v1', r); } catch { /* storage blocked */ } }, rec);
         await loadRoute(page, '/connect-station', errors);
-        await page.getByText('Stations need a 12-word wallet').waitFor({ timeout: 15_000 });
+        await page.getByText(/Stations need a (?:12-word|phrase) wallet/).waitFor({ timeout: 15_000 });
         await capture(page, errors, 'connect-station-passkey', '/connect-station (passkey wallet only)', suffix);
         await page.evaluate(() => { try { window.localStorage.removeItem('wrfcoin.passkey.credential.v1'); } catch { /* storage blocked */ } });
       } catch (e) { console.log('FAIL connect-station-passkey', suffix, String(e).slice(0, 160)); report.push({ name: 'connect-station-passkey', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
@@ -639,9 +679,22 @@ async function runViewport(browser, vp, tall, theme) {
       } catch (e) { console.log('FAIL wallet-remove-locked', suffix, String(e).slice(0, 160)); report.push({ name: 'wallet-remove-locked', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
     const myStationsOn = process.env.VITE_ENABLE_MY_STATIONS === 'true';
-    if (want('wallet-unlocked') || want('wallet-backup-warning') || want('connect-station-unlocked') || (myStationsOn && want('wallet-my-stations')) || want('wallet-send-review') || want('wallet-address-book') || want('wallet-send-allowlist-refused') || want('challenges-signed-in') || want('forecast-new-scored')) {
+    const ecowittOn = process.env.VITE_STATION_BRAND_ECOWITT === 'true';
+    const bucketsOn = process.env.VITE_ENABLE_BUCKET_FORECASTS === 'true';
+    if ((ecowittOn && want('connect-station-ecowitt')) || want('wallet-unlocked') || want('wallet-pq-upgrade-station') || want('wallet-pq-upgrade') || want('wallet-backup-warning') || want('connect-station-unlocked') || want('connect-station-review') || (myStationsOn && want('wallet-my-stations')) || want('wallet-send-review') || want('wallet-address-book') || want('wallet-send-allowlist-refused') || want('challenges-signed-in') || want('forecast-new-scored') || (bucketsOn && (want('daily-high-signed-in') || want('daily-high-today')))) {
       try {
         await createWallet(page, errors);
+        if (bucketsOn && (want('daily-high-signed-in') || want('daily-high-today'))) {
+          await goClientSide(page, '/forecast/daily-high');
+          await page.getByTestId('dh-stats').first().waitFor({ timeout: 20_000 }).catch(() => undefined);
+          if (want('daily-high-signed-in')) await capture(page, errors, 'daily-high-signed-in', '/forecast/daily-high (signed in)', suffix);
+          if (want('daily-high-today')) {
+            await page.getByRole('tab', { name: 'Today' }).click();
+            await page.getByTestId('dh-tile-st_41c0de9a7b22').click();
+            await page.waitForTimeout(300);
+            await capture(page, errors, 'daily-high-today', '/forecast/daily-high (Today, settled)', suffix);
+          }
+        }
         if (want('forecast-new-scored')) {
           await page.unroute(() => true);
           await installRoutes(page, fx, { websiteForecast: 'scored' });
@@ -652,6 +705,10 @@ async function runViewport(browser, vp, tall, theme) {
           await page.evaluate(() => { const el = document.querySelector('.page-content'); const h = document.querySelector('.ps--scored')?.closest('article'); if (el && h) el.scrollTop += h.getBoundingClientRect().top - el.getBoundingClientRect().top - 12; });
           await page.waitForTimeout(400);
           await capture(page, errors, 'forecast-new-scored-list', '/forecast/new (my forecasts, practice scores)', suffix);
+          // The daily challenge card (streak and practice counts) sits just above My forecasts.
+          await page.evaluate(() => { const el = document.querySelector('.page-content'); const h = document.querySelector('[data-testid="forecast-daily-streak"]')?.closest('section'); if (el && h) el.scrollTop += h.getBoundingClientRect().top - el.getBoundingClientRect().top - 12; });
+          await page.waitForTimeout(400);
+          await capture(page, errors, 'forecast-new-scored-streak', '/forecast/new (daily challenge: streak and practice counts)', suffix);
           await page.unroute(() => true);
           await installRoutes(page, fx);
         }
@@ -664,6 +721,25 @@ async function runViewport(browser, vp, tall, theme) {
           await page.evaluate(() => { const el = document.querySelector('.page-content'); const c = document.querySelector('[data-testid="my-stations"]'); if (el && c) el.scrollTop += c.getBoundingClientRect().top - el.getBoundingClientRect().top - 12; });
           await page.waitForTimeout(400);
           await capture(page, errors, 'wallet-my-stations', '/wallet (Your stations)', suffix);
+        }
+        // Post-quantum upgrade card: the station-owner notice (no upgrade offered), then no station (no phone
+        // station, empty "my stations" list). With "my stations" off the card cannot rule a station out, so the
+        // second capture shows the "could not check" notice instead of the general one.
+        for (const [name, noStation] of [['wallet-pq-upgrade-station', false], ['wallet-pq-upgrade', true]]) {
+          if (!want(name)) continue;
+          if (noStation) { await page.unroute(() => true); await installRoutes(page, fx, { pqNoStation: true }); }
+          // Leave /wallet first so the cards mount again and re-read the station.
+          await goClientSide(page, '/explorer');
+          await page.waitForTimeout(300);
+          await goClientSide(page, '/wallet');
+          const notice = page.getByTestId(noStation ? (myStationsOn ? 'pq-station-notice' : 'pq-station-unknown-notice') : 'pq-station-owner-notice');
+          await notice.first().waitFor({ timeout: 20_000 });
+          // Only an account known to have no station is offered the upgrade.
+          if (noStation && myStationsOn) await page.getByRole('button', { name: /Upgrade to Post-Quantum/ }).click();
+          await page.evaluate(() => { const el = document.querySelector('.page-content'); const c = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,span,div')).find(e => e.childElementCount === 0 && e.textContent === 'Post-quantum hybrid signatures'); if (el && c) el.scrollTop += c.getBoundingClientRect().top - el.getBoundingClientRect().top - 24; });
+          await page.waitForTimeout(400);
+          await capture(page, errors, name, noStation ? '/wallet (post-quantum upgrade, no station)' : '/wallet (post-quantum upgrade, owns a station)', suffix);
+          if (noStation) { await page.unroute(() => true); await installRoutes(page, fx); }
         }
         if (want('challenges-signed-in')) {
           await goClientSide(page, '/challenges');
@@ -706,6 +782,18 @@ async function runViewport(browser, vp, tall, theme) {
           await page.keyboard.press('Escape');
           await page.waitForTimeout(500);
         }
+        if (ecowittOn && want('connect-station-ecowitt')) {
+          await goClientSide(page, '/connect-station');
+          await page.getByRole('button', { name: 'Use this wallet' }).click();
+          await page.getByRole('button', { name: /Continue without test tokens|Skip for now/ }).click();
+          await page.getByLabel('Ecowitt', { exact: true }).check();
+          await page.getByLabel('Ecowitt API Key').fill('fixture-api-key');
+          await page.getByLabel('Ecowitt Application Key').fill('fixture-application-key');
+          await page.getByRole('button', { name: 'Verify Keys' }).click();
+          // No catch: a timeout fails the scenario instead of capturing an unverified form as "keys verified".
+          await page.getByText('Keys verified').first().waitFor({ timeout: 20_000 });
+          await capture(page, errors, 'connect-station-ecowitt', '/connect-station (Ecowitt, keys verified)', suffix);
+        }
         if (want('connect-station-unlocked')) {
           await goClientSide(page, '/connect-station');
           await capture(page, errors, 'connect-station-unlocked', '/connect-station', suffix);
@@ -714,6 +802,22 @@ async function runViewport(browser, vp, tall, theme) {
             await page.getByRole('button', { name: /Continue without test tokens|Skip for now/ }).click();
             await capture(page, errors, 'connect-station-form', '/connect-station (station details)', suffix);
           }
+        }
+        if (want('connect-station-review')) {
+          await goClientSide(page, '/connect-station');
+          await page.getByRole('button', { name: 'Use this wallet' }).click();
+          await page.getByRole('button', { name: /Continue without test tokens|Skip for now/ }).click();
+          await page.getByLabel('Ambient API Key', { exact: true }).fill('fixture-api');
+          await page.getByLabel('Ambient Application Key', { exact: true }).fill('fixture-app');
+          await page.getByRole('button', { name: 'Verify Keys' }).click();
+          const review = page.getByRole('button', { name: 'Review & Register' });
+          await page.getByLabel('Station name', { exact: true }).scrollIntoViewIfNeeded();
+          await review.scrollIntoViewIfNeeded();
+          await capture(page, errors, 'connect-station-prefilled', '/connect-station (verified station details)', suffix);
+          await review.click();
+          const confirm = page.getByRole('heading', { name: 'Confirm & register' });
+          await confirm.scrollIntoViewIfNeeded();
+          await capture(page, errors, 'connect-station-review', '/connect-station (confirmation)', suffix);
         }
         if (want('wallet-send-review')) {
           await goClientSide(page, '/wallet');
@@ -857,7 +961,7 @@ function writeIndex() {
   const browser = await chromium.launch({ executablePath: chromeExecutable(), headless: true });
   try {
     for (const vp of VIEWPORTS) {
-      if (viewportFilter.length && !viewportFilter.includes(vp.name)) continue;
+      if (viewportFilter.length ? !viewportFilter.includes(vp.name) : vp.optIn) continue;
       for (const theme of themes) {
         for (const tall of tallToo ? [false, true] : [false]) await runViewport(browser, vp, tall, theme);
       }

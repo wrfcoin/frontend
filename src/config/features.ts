@@ -65,6 +65,10 @@ const CHAIN_PROTECTIONS = import.meta.env?.VITE_ENABLE_CHAIN_PROTECTIONS === 'tr
 // reports advisory_governance active, and they need the backend relay (ADVISORY_GOVERNANCE_RELAY_ENABLED).
 const ADVISORY_VOTING = import.meta.env?.VITE_ENABLE_ADVISORY_VOTING === 'true';
 
+// Daily high bucket forecasts /forecast/daily-high (epic 14, Tony 2026-12-10): points only, read from the backend's
+// /api/bucket-forecasts (BUCKET_FORECASTS_ENABLED). Exact string "true" only; default OFF (no route).
+const BUCKET_FORECASTS = import.meta.env?.VITE_ENABLE_BUCKET_FORECASTS === 'true';
+
 /**
  * Opt-IN gate for surfaces that render fabricated data. (frontend#214)
  *
@@ -118,6 +122,8 @@ export const FEATURES = {
   multiWallet: MULTI_WALLET,
   /** "My stations" card on /wallet and the server station check on wallet removal. Default FALSE. */
   myStations: MY_STATIONS,
+  /** Daily high bucket forecasts page /forecast/daily-high. Default FALSE; needs backend BUCKET_FORECASTS_ENABLED. */
+  bucketForecasts: BUCKET_FORECASTS,
   explorer: true,
   pop: true,
   mining: true,

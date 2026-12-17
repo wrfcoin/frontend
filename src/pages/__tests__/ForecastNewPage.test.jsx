@@ -204,6 +204,25 @@ it('lists my forecasts with status and practice score', async () => {
   expect(screen.getByText(/block 4,101/)).toBeInTheDocument();
 });
 
+it('shows the daily challenge card from my forecasts: today counts, a failed row does not', async () => {
+  const today = new Date().toISOString();
+  api({ mine: [
+    { commitId: 'e'.repeat(64), stationAlias: ALIAS, variable: 'temperature_c', value: 12.3, leadHours: 6, issuedAt: today, validAt: today,
+      status: 'revealed', failure: null, commitTxHash: null, revealTxHash: null, committedAtHeight: null, revealedAtHeight: null, score: null },
+    { commitId: 'f'.repeat(64), stationAlias: ALIAS, variable: 'temperature_c', value: 12.3, leadHours: 6, issuedAt: '2026-11-07T12:00:00.000Z',
+      validAt: '2026-11-07T18:00:00.000Z', status: 'failed', failure: 'x', commitTxHash: null, revealTxHash: null, committedAtHeight: null, revealedAtHeight: null, score: null },
+  ] });
+  setAuthToken(tokenFor(A));
+  renderPage();
+  const card = await screen.findByTestId('forecast-daily-streak');
+  expect(card).toHaveTextContent('Done for today.');
+  expect(screen.getByTestId('ds-current')).toHaveTextContent('1 day');
+  expect(screen.getByTestId('ds-days')).toHaveTextContent('1');
+  expect(card).toHaveTextContent('Nothing is paid for them.');
+  expect(card.textContent).not.toContain(ALIAS);
+  expect(card.textContent).not.toContain(A);
+});
+
 it('shows a failed row in plain words, never the raw code', async () => {
   api({ mine: [{
     commitId: 'd'.repeat(64), stationAlias: ALIAS, variable: 'pressure_hpa', value: 1013.2, leadHours: 1,

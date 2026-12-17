@@ -29,7 +29,7 @@ test('plan entries are unique, rooted and named', () => {
     assert.match(r.route, /^\/[a-z0-9/_-]*$/i, `route ${r.route} is not a rooted path`);
     assert.match(r.name, /^[a-z0-9-]+$/, `name ${r.name} must be a file-safe slug`);
   }
-  assert.deepEqual(VIEWPORTS.map(v => v.width), [1440, 390]);
+  assert.deepEqual(VIEWPORTS.filter(v => !v.optIn).map(v => v.width), [1440, 390]);
   for (const v of VIEWPORTS) assert.ok(v.tall > v.height, `${v.name}: tall viewport must exceed the normal one`);
 });
 

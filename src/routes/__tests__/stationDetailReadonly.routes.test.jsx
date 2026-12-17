@@ -11,7 +11,7 @@ import { collectRoutePaths, filterPublicRouteNodes } from '../publicRouteFilter'
 
 const STATION = '/weather/station/:stationId';
 const PRIOR_READONLY = ['/explore', '/explorer', '/map', '/search'];
-const CORE = ['/', '/terms', '/privacy', '/api-terms', '/security', '/downloads', '*'];
+const CORE = ['/', '/terms', '/privacy', '/api-terms', '/security', '/downloads', '/mainnet', '*'];
 
 function mounted(publicReadonly) {
   const tree = appRouteElements({ validatorOpsEnabled: true, networkInsightsEnabled: true, isFeatureEnabled: () => true });
@@ -39,7 +39,7 @@ describe('station detail route (Stage 1.5)', () => {
       [...PRIOR_READONLY, STATION, '/leaderboard/contributors', '/onboarding', '/wallet', '/connect-station', '/earn',
         '/governance/public', '/governance/public/:proposalId', '/governance', '/governance/comprehensive', '/weather/forecast', '/contributor/:key',
         '/forecasters', '/forecasters/:profileKey', '/competitions',
-        '/faucet/bond-grants', '/proof/:commitId', '/nodes', '/forecast-check', '/challenges', '/challenges/:code', '/duels', '/duels/:id', '/forecast/new', '/forecast-skill',
+        '/faucet/bond-grants', '/proof/:commitId', '/nodes', '/forecast-check', '/challenges', '/challenges/:code', '/duels', '/duels/:id', '/forecast/new', '/forecast-skill', '/coverage',
         '/explore/tx/:hash', '/explore/address/:address', '/explore/block/:height'].sort(),
     );
     expect(paths).not.toContain('/earnings');

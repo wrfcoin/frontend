@@ -1,0 +1,37 @@
+/* Mainnet/Testnet switch (taskbar). Testnet = amber like the testnet banner; mainnet = green. */
+.net-switch {
+  display: inline-flex;
+  align-items: stretch;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.net-switch__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  white-space: nowrap;
+  text-decoration: none;
+  line-height: 1;
+}
+.net-switch__item--current.net-switch__item--testnet { background: rgba(245, 158, 11, 0.16); color: #FCD34D; }
+.net-switch__item--current.net-switch__item--mainnet { background: rgba(16, 185, 129, 0.16); color: #6EE7B7; }
+.net-switch__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.net-switch__item--other { color: #CBD5E1; }
+.net-switch__item--other:hover, .net-switch__item--other:focus-visible { background: rgba(148, 163, 184, 0.16); color: #F1F5F9; }
+
+@media (max-width: 600px) {
+  .net-switch { height: 26px; }
+  .net-switch__item { padding: 0 7px; }
+}
+
+body.light-mode .net-switch { border-color: rgba(71, 85, 105, 0.35); }
+body.light-mode .net-switch__item--current.net-switch__item--testnet { background: rgba(245, 158, 11, 0.18); color: #78350f; }
+body.light-mode .net-switch__item--current.net-switch__item--mainnet { background: rgba(16, 185, 129, 0.16); color: #065f46; }
+body.light-mode .net-switch__item--other { color: #334155; }
+body.light-mode .net-switch__item--other:hover, body.light-mode .net-switch__item--other:focus-visible { background: rgba(71, 85, 105, 0.12); color: #0f172a; }

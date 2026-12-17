@@ -88,11 +88,13 @@ type Operation = { method: string; path: string };
 const weatherSource = readFileSync(join(process.cwd(), 'src/services/apiClient/weatherService.ts'), 'utf8');
 const weatherBase = resolveServiceBaseUrls({});
 const weatherCallers: Operation[] = apiOperations(weatherSource, { 'baseUrls.weather': weatherBase.weather });
-it('contracts all five retained WeatherService methods against pinned mounted operations', () => {
+it('contracts all six retained WeatherService methods against pinned mounted operations', () => {
   expect(weatherBase.weather).toBe('/api');
   expect(weatherCallers).toEqual([
     { method: 'GET', path: '/api/weather/stations' },
     { method: 'GET', path: '/api/stations/:parameter/observations?limit=1' },
+    // The station report's newest readings: the same mounted route, bare.
+    { method: 'GET', path: '/api/stations/:parameter/observations' },
     { method: 'GET', path: '/api/stations/:parameter/quality' },
     { method: 'GET', path: '/api/stations/:parameter/ownership' },
     { method: 'GET', path: '/api/stations/:parameter/submissions' },
@@ -148,6 +150,7 @@ it('matches real WeatherService and ApiClient HTTP requests to the same operatio
     const service = new WeatherService(weatherBase);
     await service.getStations();
     await service.getLatestObservations('synthetic/alias');
+    await service.getRecentObservations('synthetic/alias');
     await service.getStationQuality('synthetic/alias');
     await service.getStationOwnership('synthetic/alias');
     await service.getSubmissionLog('synthetic/alias');

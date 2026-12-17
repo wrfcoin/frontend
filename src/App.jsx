@@ -18,6 +18,7 @@ import WebSocketStatusIndicator from './components/WebSocket/WebSocketStatusIndi
 // Layout & shell components
 import ErrorBoundary from './components/common/ErrorBoundary';
 import TestnetNotice from './components/common/TestnetNotice';
+import { IS_MAINNET } from './config/network';
 import { IntegrationsProvider } from './contexts/IntegrationsContext';
 import { CapabilitiesProvider, useCapabilitiesContext } from './contexts/CapabilitiesContext';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -279,7 +280,8 @@ function App() {
                   }}
                 >
                   <div className="app-shell">
-                    <TestnetNotice />
+                    {/* The testnet banner belongs to the testnet build only. */}
+                    {!IS_MAINNET && <TestnetNotice />}
                     <AppContent />
                   </div>
                 </Router>

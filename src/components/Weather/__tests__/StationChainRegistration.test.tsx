@@ -34,7 +34,7 @@ class MockApiError extends Error {
   }
 }
 
-await jest.unstable_mockModule('../../../config/network', () => ({ WRFCOIN_CHAIN_ID: '888' }));
+await jest.unstable_mockModule('../../../config/network', () => ({ networkIdFrom: (r: unknown) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, WRFCOIN_NETWORK_ID: 'testnet', IS_MAINNET: false, NETWORK_LABEL: 'Testnet', faucetOpenFrom: (n: string, raw: unknown) => n === 'testnet' && raw === 'true', assertSigningNetwork: () => {}, WRFCOIN_CHAIN_ID: '888' }));
 await jest.unstable_mockModule('../../../utils/apiError', () => ({ default: MockApiError }));
 await jest.unstable_mockModule('../../../services/walletVault', () => ({
   readVault: () => (vaultAddress ? { address: vaultAddress } : null),

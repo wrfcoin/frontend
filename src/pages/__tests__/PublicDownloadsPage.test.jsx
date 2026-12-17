@@ -229,7 +229,7 @@ it('shows the real testnet genesis hash on the command-line wallet card, never a
   expect(TESTNET_GENESIS_HASH).toBe('553a3758386d9631037d7469686acb4a121ced81dcf5cde256e2d05667c5f332');
   const cli = screen.getByTestId('download-cli-wallet');
   expect(cli).toHaveTextContent(TESTNET_GENESIS_HASH);
-  expect(within(cli).getByRole('button', { name: 'Copy the genesis hash' })).toBeInTheDocument();
+  expect(within(cli).getByRole('button', { name: 'Copy the testnet genesis hash' })).toBeInTheDocument();
   expect(screen.getByTestId('public-downloads').textContent).not.toMatch(/placeholder|genesis-hash>|<888/i);
 });
 
@@ -237,20 +237,20 @@ it('shows the real testnet genesis hash on the command-line wallet card, never a
 // published file. The core4 source is public (published: true) but names no release tag or commit yet,
 // so the parser still shows no verifiable source release; every other entry stays unpublished.
 const fs = await import('node:fs');
-const APK_SHIPPED_SHA = '8a54ec85f92ae9f8b58fb06a9fbc1dce1130fbebe72ce9207770bf79f482cc9b';
-const APK_SHIPPED_URL = 'https://wrfcoin.com/downloads/wrfcoin-0.1.4-7-c6de1e066f60.apk';
+const APK_SHIPPED_SHA = 'cbbc54702c5e5abe9e6fe0df9e0ca9f557758d9033f88349b616c54dae529a9a';
+const APK_SHIPPED_URL = 'https://wrfcoin.com/downloads/wrfcoin-0.1.5-8-39f698cf2979.apk';
 const APK_SIGNER_CERT = 'dbd87b38345d8fe967e3e9db112cbfc354ae554de73e01b457799460e59f3578';
 const APK_SIGNED_BY = `WRFCoin release key (certificate SHA-256 ${APK_SIGNER_CERT})`;
 const SHIPPED = JSON.parse(fs.readFileSync(new URL('../../../public/downloads/manifest.json', import.meta.url), 'utf8'));
-const WIN_URL = 'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-10/wrfcoin-node-0.10.0-gf9faf700-windows-x86_64-setup.exe';
-const WIN_SHA = 'e96cf05ff87f238e414c7074568932f30c13206b1e394ea9bf1c12cbb24ef047';
+const WIN_URL = 'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-11/wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe';
+const WIN_SHA = '0910fc42c8b46751a90ef320e39ac6c19b89e7515c85bc122af547f37815c0ac';
 
 it('ships a manifest whose verifiable published files are the Windows node installer and the signed Android APK', () => {
   expect(Number.isNaN(Date.parse(SHIPPED.generated))).toBe(false);
   const win = SHIPPED.artifacts.find(a => a.id === WINDOWS_NODE_ID);
   expect(win).toEqual({
-    id: 'node-windows-x86_64', kind: 'file', repo: 'wrfcoin/core4', url: WIN_URL, size: 13074557, sha256: WIN_SHA,
-    tag: 'v888-windows-preview-10', commit: 'f9faf7006ad99ac3f63396e20f0c4e16db303ed5', signedBy: null, published: true,
+    id: 'node-windows-x86_64', kind: 'file', repo: 'wrfcoin/core4', url: WIN_URL, size: 13461279, sha256: WIN_SHA,
+    tag: 'v888-windows-preview-11', commit: '7322babf6c127f4bfa01a71c3f8e1609af63d7dd', signedBy: null, published: true,
   });
   // The tag and commit in the URL agree with the entry.
   expect(win.url).toContain(`/download/${win.tag}/`);
@@ -259,14 +259,14 @@ it('ships a manifest whose verifiable published files are the Windows node insta
   // The release APK: served by this site, named by its version and source commit, signed by the release key.
   const apk = SHIPPED.artifacts.find(a => a.id === 'android-apk');
   expect(apk).toEqual({
-    id: 'android-apk', kind: 'file', repo: 'wrfcoin/mobile', url: APK_SHIPPED_URL, size: 80445969, sha256: APK_SHIPPED_SHA,
-    commit: 'c6de1e066f60de582e464a554576f825a958a621', signedBy: APK_SIGNED_BY, published: true,
+    id: 'android-apk', kind: 'file', repo: 'wrfcoin/mobile', url: APK_SHIPPED_URL, size: 81052957, sha256: APK_SHIPPED_SHA,
+    commit: '39f698cf2979e3a209548a7bda54640f47548d18', signedBy: APK_SIGNED_BY, published: true,
   });
   expect(apk.url).toContain(`-${apk.commit.slice(0, 12)}.apk`);
   // A plain file name: no '+' (some clients send it as a space or %2B), so every link spelling reaches the file.
   expect(apk.url.split('/').pop()).toMatch(/^[A-Za-z0-9._-]+$/);
   for (const id of ['node-source', 'cli-source']) {
-    expect(SHIPPED.artifacts.find(a => a.id === id)).toMatchObject({ kind: 'git', repo: 'wrfcoin/core4', url: 'https://github.com/wrfcoin/core4', tag: null, commit: 'f9faf7006ad99ac3f63396e20f0c4e16db303ed5' });
+    expect(SHIPPED.artifacts.find(a => a.id === id)).toMatchObject({ kind: 'git', repo: 'wrfcoin/core4', url: 'https://github.com/wrfcoin/core4', tag: null, commit: '7322babf6c127f4bfa01a71c3f8e1609af63d7dd' });
   }
   const parsed = parseManifest(SHIPPED);
   // Source rows are published as a tag + commit (frontend#37); only the installer is a file with a hash.
@@ -286,14 +286,14 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   expect(within(node).queryByText('Not available yet')).toBeNull();
   expect(screen.queryByTestId('windows-node-note')).toBeNull();
 
-  const download = within(win).getByRole('link', { name: 'Download for Windows (12.5 MB)' });
+  const download = within(win).getByRole('link', { name: 'Download for Windows (12.8 MB)' });
   expect(download).toHaveAttribute('href', WIN_URL);
   expect(download).toHaveAttribute('rel', 'noopener noreferrer');
   const facts = within(win).getByTestId(`release-${WINDOWS_NODE_ID}`);
-  expect(facts).toHaveTextContent('wrfcoin-node-0.10.0-gf9faf700-windows-x86_64-setup.exe · 12.5 MB');
+  expect(facts).toHaveTextContent('wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe · 12.8 MB');
   expect(facts).toHaveTextContent(WIN_SHA);
-  expect(facts).toHaveTextContent('v888-windows-preview-10');
-  expect(facts).toHaveTextContent('f9faf7006a…');
+  expect(facts).toHaveTextContent('v888-windows-preview-11');
+  expect(facts).toHaveTextContent('7322babf6c…');
   // The hash sits in the same step as the download button.
   expect(download.closest('li')).toContainElement(facts);
 
@@ -301,12 +301,22 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   expect(steps.map(li => li.querySelector('.dl-step-title').textContent)).toEqual([
     'Download the installer', 'Check the file before you run it', 'Run the setup',
   ]);
-  const check = 'certutil -hashfile wrfcoin-node-0.10.0-gf9faf700-windows-x86_64-setup.exe SHA256';
+  const check = 'certutil -hashfile wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe SHA256';
   expect(steps[1].querySelector('code').textContent).toBe(check);
   fireEvent.click(within(steps[1]).getByRole('button', { name: 'Copy the Windows check command' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(check));
   expect(steps[1]).toHaveTextContent('must match the SHA-256 above');
 
+  const join = screen.getByTestId('windows-node-join');
+  expect(join).toHaveTextContent('testnet chain 888');
+  expect(join).toHaveTextContent('seed.wrfcoin.com');
+  expect(join).toHaveTextContent('at least one peer');
+  expect(join).toHaveTextContent('block height');
+  expect(join).toHaveTextContent('P2P 9000');
+  expect(join).toHaveTextContent('P2P 9010');
+  expect(join).toHaveTextContent('http://127.0.0.1:8566/dashboard');
+  expect(within(join).getByRole('link', { name: /Windows testnet walkthrough/ })).toHaveAttribute('href',
+    'https://github.com/wrfcoin/frontend/blob/main/docs/windows-testnet-join.md');
   expect(screen.getByTestId('windows-node-use')).toHaveTextContent('WRFCoin Node starts the node in the background and opens its dashboard at http://127.0.0.1:8556/dashboard. Stop WRFCoin Node stops it.');
   expect(screen.getByTestId('windows-node-use')).toHaveTextContent('%LOCALAPPDATA%\\WRFCoin');
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('testnet preview and the installer is not code-signed yet');
@@ -322,8 +332,8 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   expect(screen.getByTestId('release-android-apk')).toHaveTextContent(APK_SHIPPED_SHA);
   expect(screen.getByTestId('release-android-apk')).toHaveTextContent(APK_SIGNED_BY);
   // The source rows name the reviewed public commit for the current feature schedule.
-  expect(screen.getByTestId('release-node-source')).toHaveTextContent('Source commitf9faf7006a…');
-  expect(screen.getByTestId('release-cli-source')).toHaveTextContent('Source commitf9faf7006a…');
+  expect(screen.getByTestId('release-node-source')).toHaveTextContent('Source commit7322babf6c…');
+  expect(screen.getByTestId('release-cli-source')).toHaveTextContent('Source commit7322babf6c…');
   // The Windows filter still shows the sync node.
   fireEvent.click(screen.getByRole('button', { name: 'Windows' }));
   await waitFor(() => expect(screen.getAllByRole('article').map(a => a.getAttribute('aria-label'))).toContain('Sync node'));
@@ -346,4 +356,19 @@ it('never shows a Windows hash or download from a published flag without a well-
   await screen.findAllByRole('alert');
   expect(within(screen.getByTestId('windows-node')).getByText('Release manifest unavailable')).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Download for Windows/ })).toBeNull();
+});
+
+it('says the installers are unsigned and SignPath will review again, never that signing is provided', async () => {
+  mockManifest(SHIPPED);
+  mount();
+  await screen.findByTestId('manifest-json');
+  const pending = screen.getByTestId('windows-node-signing-pending');
+  expect(within(screen.getByTestId('windows-node')).getByTestId('windows-node-signing-pending')).toBe(pending);
+  expect(pending).toHaveTextContent('The Windows installers are unsigned for now. SignPath Foundation, which offers free code signing for open-source projects, will review us again once the project has more users. Until then, check each installer against SHA256SUMS.');
+  expect(within(pending).getByRole('link', { name: 'SignPath Foundation' })).toHaveAttribute('href', LINKS.signPath);
+  expect(LINKS.signPath).toBe('https://signpath.org');
+  expect(within(pending).getByRole('link', { name: 'SignPath Foundation' })).toHaveAttribute('rel', 'noopener noreferrer');
+  const page = screen.getByTestId('public-downloads').textContent;
+  expect(page).not.toMatch(/Free code signing provided by/i);
+  expect(page).not.toMatch(/signed by SignPath|SignPath (has )?accepted|code signing provided/i);
 });

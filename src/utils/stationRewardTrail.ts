@@ -20,7 +20,13 @@ export interface TrailStep {
   amountWrf: string | null;
 }
 
+export interface ReadingTimeline {
+  observedAt: number | null;
+  votes: { approvals: number; rejections: number; quorum: number; reached: boolean } | null;
+}
+
 export interface TrailRow {
+  timeline?: ReadingTimeline;
   commitId: string;
   readingHeight: number | null;
   unknown: boolean;
@@ -32,7 +38,8 @@ export interface TrailRow {
 }
 
 export type StationRewardTrailView =
-  | { status: 'ok'; rows: TrailRow[]; windowComplete: boolean }
+  | { status: 'ok'; rows: TrailRow[]; windowComplete: boolean;
+      pendingEnabled?: boolean; pendingAvailable?: boolean; pending?: { committedAt: number; expiresAt: number } }
   /** The server answered but sent no trail (older backend) or no readable rows. */
   | { status: 'not_available'; reason: string };
 
@@ -53,13 +60,16 @@ const CODE_RE = /^[a-z_]{1,64}$/;
 const WRF_RE = /^(0|[1-9]\d{0,30})(\.\d{1,8})?$/;
 const AMOUNT_STAGES = new Set<TrailStageKey>(['eligible', 'settled']);
 
-/** Plain words for each reason code the backend can send. An unlisted code is shown as "unknown reason". */
+/**
+ * Plain words for each reason code the backend can send. An unlisted code is shown as "unknown reason".
+ * A reason only ever describes a reading that is not paid yet, so none of these says "paid".
+ */
 export const REASON_TEXT: Record<string, string> = {
   no_reward_record: 'Waiting for attesters to agree on this reading.',
-  provenance_not_reward_eligible: 'Not paid: this reading is not from a verified real station.',
+  provenance_not_reward_eligible: 'Not eligible for pay: this reading is not from a verified real station.',
   zero_amount: 'Counted, but its pay share was zero.',
   reward_not_finalized: 'Pay is decided but not final yet.',
-  block_not_finalized: 'Paid in a block that is not final yet.',
+  block_not_finalized: 'Payment is in a block that is not final yet.',
   block_not_found_in_scan_window: 'Unknown: the pay block is older than the node keeps searchable.',
   block_scan_incomplete: 'Unknown: the node could not search all of its history.',
   account_missing: 'Unknown: the wallet record could not be read.',
@@ -97,6 +107,20 @@ function step(stage: TrailStageKey, raw: unknown): TrailStep {
   };
 }
 
+function parseTimeline(raw: unknown): ReadingTimeline | undefined {
+  if (!isObj(raw)) return undefined;
+  const time = height(raw.observedAt);
+  const observedAt = time && time < 253402300800 ? time : null;
+  const v = isObj(raw.votes) ? raw.votes : {};
+  const approvals = height(v.approvals);
+  const rejections = height(v.rejections);
+  const quorum = height(v.quorum);
+  const votes = approvals !== null && rejections !== null && approvals + rejections > 0
+    && quorum && v.reached === (approvals >= quorum)
+    ? { approvals, rejections, quorum, reached: approvals >= quorum } : null;
+  return { observedAt, votes };
+}
+
 export function normalizeStationRewardTrail(raw: unknown): StationRewardTrailView {
   if (!isObj(raw)) throw new Error('reward trail: unreadable response');
   if (!Array.isArray(raw.readings) || Array.isArray(raw.unavailable)) {
@@ -111,7 +135,7 @@ export function normalizeStationRewardTrail(raw: unknown): StationRewardTrailVie
     const trail = item.trail;
     const steps = Object.fromEntries(TRAIL_STAGES.map((k) => [k, step(k, trail[k])])) as Record<TrailStageKey, TrailStep>;
     rows.push({
-      commitId,
+      commitId, timeline: parseTimeline(item.timeline),
       readingHeight: height(item.readingHeight),
       unknown: trail.unknown === true || TRAIL_STAGES.some((k) => steps[k].state === 'unknown'),
       steps,
@@ -119,13 +143,21 @@ export function normalizeStationRewardTrail(raw: unknown): StationRewardTrailVie
       amountSettled: steps.settled.amountWrf !== null,
     });
   }
-  if (rows.length === 0) {
+  // Older timeline responses only sent pendingAvailable and always attempted the read.
+  const pendingEnabled = raw.pendingEnabled !== false;
+  const pendingAvailable = typeof raw.pendingAvailable === 'boolean' ? raw.pendingAvailable : undefined;
+  const p = isObj(raw.pending) ? raw.pending : {};
+  const committedAt = height(p.committedAt);
+  const expiresAt = height(p.expiresAt);
+  const pending = pendingEnabled && pendingAvailable && committedAt && expiresAt && expiresAt >= committedAt
+    ? { committedAt, expiresAt } : undefined;
+  if (!rows.length && !pending && (pendingAvailable === undefined || raw.readings.length)) {
     return raw.readings.length === 0
       ? { status: 'not_available', reason: 'This station has no recent readings on chain.' }
       : { status: 'not_available', reason: 'Reading stages could not be read from this server.' };
   }
   const window = isObj(raw.window) ? raw.window : {};
-  return { status: 'ok', rows, windowComplete: window.complete === true };
+  return { status: 'ok', rows, pending, pendingEnabled, pendingAvailable, windowComplete: window.complete === true };
 }
 
 /** The furthest stage with a record behind it. */
@@ -144,6 +176,28 @@ export function heldAt(row: TrailRow): { stage: TrailStageKey; step: TrailStep }
     if (row.steps[k].state !== 'done') return { stage: k, step: row.steps[k] };
   }
   return null;
+}
+
+/** Why a row is or is not paid, checked in this order; the trail card's badges, summary and amount note all read it. */
+export type PaidReason = 'held' | 'unknown' | 'no_amount' | 'no_height' | 'paid';
+
+export function paidReason(row: TrailRow): PaidReason {
+  // A step that is not done names its own reason first; otherwise a row the backend marks unknown is never
+  // paid, whatever its steps say.
+  if (heldAt(row)) return 'held';
+  if (row.unknown) return 'unknown';
+  if (!row.amountSettled || row.amountWrf === null) return 'no_amount';
+  if (!(typeof row.steps.settled.height === 'number' && row.steps.settled.height > 0)) return 'no_height';
+  return 'paid';
+}
+
+/**
+ * The one rule for "paid" on the station page: every stage done, a settled amount and a settlement height.
+ * The reading timeline's "Done" payment and the station report's "paid and settled" count both use it, so a
+ * settled step without its amount or block is never counted as paid by one and as waiting by the other.
+ */
+export function isPaidRow(row: TrailRow): boolean {
+  return paidReason(row) === 'paid';
 }
 
 export const shortId = (id: string) => {

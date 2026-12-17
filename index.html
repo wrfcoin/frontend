@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title>WRFCoin - Public Weather-Data Testnet</title>
+    <title>%SITE_TITLE%</title>
 
     <!-- PWA Configuration -->
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -14,36 +14,36 @@
     <meta name="background-color" content="#1976d2" />
     <meta
       name="description"
-      content="A public weather-data testnet: personal weather stations contribute observations, forecasts are published against them, and the chain rewards verified contribution. Testnet tokens have no monetary value."
+      content="%SITE_DESCRIPTION%"
     />
 
     <!-- Same-origin preview assets for the public website. -->
-    <link rel="canonical" href="https://wrfcoin.com/" />
-    <meta property="og:url" content="https://wrfcoin.com/" />
+    <link rel="canonical" href="%SITE_URL%" />
+    <meta property="og:url" content="%SITE_URL%" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="WRFCoin - Public Weather-Data Testnet" />
+    <meta property="og:title" content="%SITE_TITLE%" />
     <meta
       property="og:description"
-      content="A public weather-data testnet: personal weather stations contribute observations, forecasts are published against them, and the chain rewards verified contribution. Testnet tokens have no monetary value."
+      content="%SITE_DESCRIPTION%"
     />
-    <meta property="og:image" content="https://wrfcoin.com/og-testnet.png" />
+    <meta property="og:image" content="%SITE_IMAGE%" />
     <meta
       property="og:image:alt"
-      content="WRFCoin public weather-data testnet"
+      content="%SITE_IMAGE_ALT%"
     />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
+    <meta property="og:image:width" content="%SITE_IMAGE_WIDTH%" />
+    <meta property="og:image:height" content="%SITE_IMAGE_HEIGHT%" />
 
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="WRFCoin - Public Weather-Data Testnet" />
+    <meta name="twitter:card" content="%SITE_TWITTER_CARD%" />
+    <meta name="twitter:title" content="%SITE_TITLE%" />
     <meta
       name="twitter:description"
-      content="A public weather-data testnet: personal weather stations contribute observations, forecasts are published against them, and the chain rewards verified contribution. Testnet tokens have no monetary value."
+      content="%SITE_DESCRIPTION%"
     />
-    <meta name="twitter:image" content="https://wrfcoin.com/og-testnet.png" />
+    <meta name="twitter:image" content="%SITE_IMAGE%" />
     <meta
       name="twitter:image:alt"
-      content="WRFCoin public weather-data testnet"
+      content="%SITE_IMAGE_ALT%"
     />
 
     <!-- Mobile Optimization -->
@@ -136,7 +136,7 @@
       }
 
       #root:empty::after {
-        content: 'Loading WRFCoin testnet...';
+        content: '%SITE_LOADING%';
         position: fixed;
         top: 50%;
         left: 50%;

@@ -45,6 +45,8 @@ const PublicTestnetLandingPage = () => {
   const faucetPath = mainLinks.some(e => e.path === '/onboarding') ? '/onboarding' : null;
   // The one thing a visitor can do in a couple of minutes; only offered where the route is published.
   const forecastPath = mainLinks.some(e => e.path === '/forecast/new') ? '/forecast/new' : null;
+  // Mainnet launch status (2026-12-15 mainnet sprint); only linked where the route is published.
+  const mainnetPath = mainLinks.some(e => e.path === '/mainnet') ? '/mainnet' : null;
 
   return (
     <div className="public-testnet">
@@ -64,6 +66,13 @@ const PublicTestnetLandingPage = () => {
           <p className="public-testnet__warning">
             Testnet WRF has no monetary value, the network may reset, and no mainnet migration is promised.
           </p>
+
+          {mainnetPath && (
+            <p className="public-testnet__mainnet" data-testid="landing-mainnet-link">
+              <strong>Mainnet target January 1, 2027.</strong> No sale: WRF will only be earned.{' '}
+              <Link to={mainnetPath}>Launch status and documents</Link>
+            </p>
+          )}
 
           {forecastPath && (
             <div className="public-testnet__try" data-testid="landing-forecast-cta">

@@ -9,7 +9,7 @@ import {
 } from '../components/DesignSystem/tokens';
 import ReleaseFacts, { CommandLine, CopyButton } from '../components/downloads/ReleaseFacts';
 import { DOWNLOADS_MANIFEST_PATH, fileNameOf, formatBytes, loadDownloadsManifest } from '../services/downloadsManifest';
-import { WRFCOIN_CHAIN_ID } from '../config/network';
+import { IS_MAINNET, WRFCOIN_CHAIN_ID } from '../config/network';
 import './PublicDownloadsPage.css';
 
 /**
@@ -59,6 +59,7 @@ export const LINKS = {
   quickstart: 'https://github.com/wrfcoin/docs/blob/main/testnet/quickstart.md',
   joinGuide: 'https://github.com/wrfcoin/infra/blob/main/testnet/JOIN_TESTNET.md',
   nodeSource: 'https://github.com/wrfcoin/core4',
+  windowsJoin: 'https://github.com/wrfcoin/frontend/blob/main/docs/windows-testnet-join.md',
   windowsGuide: 'https://github.com/wrfcoin/core4/blob/main/docs/operator/windows-node.md',
   statusPageWork: 'https://github.com/wrfcoin/docs/blob/main/testnet/node-status.md',
   androidReleases: 'https://github.com/wrfcoin/mobile/releases',
@@ -69,6 +70,7 @@ export const LINKS = {
   allRepos: 'https://github.com/wrfcoin',
   contributing: 'https://github.com/wrfcoin/core4/blob/main/CONTRIBUTING.md',
   reportBug: 'https://github.com/wrfcoin/testnet-support/issues',
+  signPath: 'https://signpath.org',
   securityPolicy: '/security',
 };
 
@@ -82,6 +84,8 @@ export const MANIFEST_URL = `https://wrfcoin.com${DOWNLOADS_MANIFEST_PATH}`;
  * The testnet (chain 888) genesis block hash, unprefixed. Source of truth: infra
  * testnet/cut-pins.env WRFCOIN_CUT_GENESIS_HASH. A node reports it 0x-prefixed.
  */
+/** The public testnet's chain id (the CLI instructions are testnet-only until mainnet's hash is published). */
+export const TESTNET_CHAIN_ID = '888';
 export const TESTNET_GENESIS_HASH = '553a3758386d9631037d7469686acb4a121ced81dcf5cde256e2d05667c5f332';
 
 /** Per-OS checksum commands. Each renders as its own one-line, copyable code box. */
@@ -199,7 +203,7 @@ function WindowsNode({ state, artifact }) {
         <li>
           <span className="dl-step-title">Download the installer</span>
           <WrfButton variant="primary" component="a" href={artifact.url} rel="noopener noreferrer" className="dl-win-get">
-            Download for Windows{size ? ` (${size})` : ''}
+            {IS_MAINNET ? 'Download testnet node for Windows' : 'Download for Windows'}{size ? ` (${size})` : ''}
           </WrfButton>
           <ReleaseFacts state={state} release={artifact.tag} artifact={artifact} label={WINDOWS_NODE_ID} />
         </li>
@@ -215,26 +219,51 @@ function WindowsNode({ state, artifact }) {
         </li>
       </ol>
       <p className="dl-req" data-testid="windows-node-use"><strong>Using it</strong> From the Start menu, <strong>WRFCoin Node</strong> starts the node in the background and opens its dashboard at <span className="dl-mono">{WINDOWS_DASHBOARD_URL}</span>. <strong>Stop WRFCoin Node</strong> stops it. Your node keeps its data in <span className="dl-mono">%LOCALAPPDATA%\WRFCoin</span>. It only syncs and needs no incoming connections, so choosing <em>Deny</em> if Windows Firewall asks is fine.</p>
+      <div data-testid="windows-node-join">
+        <h4 className="dl-sub">Join testnet chain 888</h4>
+        <p className="dl-req">
+          The app connects through <span className="dl-mono">seed.wrfcoin.com</span> automatically.
+          Look for at least one peer and a rising block height on the dashboard. Once caught up, the height follows new blocks.
+        </p>
+        <p className="dl-req">
+          Preview 11 defaults to API 8556 and P2P 9000. If another node uses those ports, configure API 8566
+          and P2P 9010 in <span className="dl-mono">reachable.conf</span>. Restart the app and open{' '}
+          <span className="dl-mono">http://127.0.0.1:8566/dashboard</span>.
+        </p>
+        <ExternalLink className="dl-link" href={LINKS.windowsJoin}>Windows testnet walkthrough</ExternalLink>
+      </div>
       <WrfAlert severity="info" role="note" className="dl-alert" data-testid="windows-node-unsigned">
         This is a testnet preview and the installer is not code-signed yet, so Windows may say it protected your PC and Microsoft Defender may flag it. A matching hash proves this is the file we published, not that it is harmless. If the hash matched, choose <strong>More info</strong>, then <strong>Run anyway</strong>.
         {' '}If Defender quarantines it, leave it there: <strong>do not add an antivirus exclusion or turn Defender off</strong>. Update Defender, download again and check the hash. If it is still flagged, wait for a newer build and <a href={LINKS.reportBug} target="_blank" rel="noopener noreferrer">tell us</a>.
+        <span className="dl-signing-pending" data-testid="windows-node-signing-pending">
+          The Windows installers are unsigned for now. <a href={LINKS.signPath} target="_blank" rel="noopener noreferrer">SignPath Foundation</a>, which offers free code signing for open-source projects, will review us again once the project has more users. Until then, check each installer against <span className="dl-mono">SHA256SUMS</span>.
+        </span>
       </WrfAlert>
       <ExternalLink className="dl-link" href={LINKS.windowsGuide}>Windows node guide</ExternalLink>
     </section>
   );
 }
 
-function SoftwareCard({ id, platforms, icon, title, badge, footer, children }) {
+/**
+ * On the mainnet site (chain 111) every published artifact is a testnet one: the manifest lists no mainnet release.
+ * Cards that offer one say so at the top, and their download buttons name the testnet. `data-network-note` marks the
+ * whole card as being about the testnet.
+ */
+export const TESTNET_ONLY_NOTE = 'Testnet only (chain 888). This does not connect to mainnet and earns no mainnet WRF.';
+
+function SoftwareCard({ id, platforms, icon, title, badge, footer, testnetOnly = false, children }) {
   return (
     <WrfCard
       component="article"
       className="dl-card"
       data-testid={`download-${id}`}
       data-platforms={platforms.join(' ')}
+      data-network-note={testnetOnly ? 'testnet' : undefined}
       aria-label={title}
       header={<CardHead icon={icon} title={title} badge={badge} />}
       footer={footer}
     >
+      {testnetOnly && <p className="dl-req" data-testid={`testnet-only-${id}`}><strong>{TESTNET_ONLY_NOTE}</strong></p>}
       {children}
     </WrfCard>
   );
@@ -262,13 +291,15 @@ export default function PublicDownloadsPage() {
   const windowsNode = byId.get(WINDOWS_NODE_ID);
   const windowsPublished = Boolean(windowsNode?.published);
   const apkPublished = Boolean(byId.get('android-apk')?.published);
+  // The published app is a testnet app, so on mainnet a phone cannot be a station yet.
+  const stationApp = apkPublished && !IS_MAINNET;
   const facts = (artifactId, extra) => (
     <ReleaseFacts state={state} release={release} artifact={byId.get(artifactId)} label={artifactId} {...extra} />
   );
 
   const cards = [
     {
-      id: 'sync-node', platforms: ['linux', 'macos', 'windows'], icon: 'bi-hdd-network', title: 'Sync node',
+      id: 'sync-node', testnetArtifact: true, platforms: ['linux', 'macos', 'windows'], icon: 'bi-hdd-network', title: 'Sync node',
       badge: <Badge status="active" label={windowsPublished ? 'Linux, macOS · Windows preview' : 'Linux and macOS'} dot />,
       body: (
         <>
@@ -284,13 +315,13 @@ export default function PublicDownloadsPage() {
       ),
       footer: (
         <>
-          <WrfButton variant="primary" component="a" href={LINKS.joinGuide} target="_blank" rel="noopener noreferrer">Join guide</WrfButton>
+          <WrfButton variant="primary" component="a" href={LINKS.joinGuide} target="_blank" rel="noopener noreferrer">{IS_MAINNET ? 'Testnet join guide' : 'Join guide'}</WrfButton>
           <ExternalLink className="dl-link" href={LINKS.nodeSource}>Source on GitHub</ExternalLink>
         </>
       ),
     },
     {
-      id: 'node-status', platforms: ['linux', 'macos', 'windows', 'web'], icon: 'bi-speedometer2', title: 'Node dashboard',
+      id: 'node-status', testnetArtifact: true, platforms: ['linux', 'macos', 'windows', 'web'], icon: 'bi-speedometer2', title: 'Node dashboard',
       badge: <Badge status="info" label="Runs on your node" dot />,
       body: (
         <>
@@ -306,7 +337,7 @@ export default function PublicDownloadsPage() {
       ),
     },
     {
-      id: 'android-app', platforms: ['android', 'ios'], icon: 'bi-phone', title: 'Android app',
+      id: 'android-app', testnetArtifact: true, platforms: ['android', 'ios'], icon: 'bi-phone', title: 'Android app',
       badge: <Badge status={byId.get('android-apk')?.published ? 'active' : 'warning'} label={byId.get('android-apk')?.published ? 'Published' : 'Not yet published'} dot />,
       body: (
         <>
@@ -327,7 +358,7 @@ export default function PublicDownloadsPage() {
       footer: (
         <>
           {byId.get('android-apk')?.published ? (
-            <WrfButton variant="primary" component="a" href={byId.get('android-apk').url} download>Download APK</WrfButton>
+            <WrfButton variant="primary" component="a" href={byId.get('android-apk').url} download>{IS_MAINNET ? 'Download testnet APK' : 'Download APK'}</WrfButton>
           ) : (
             <WrfButton variant="primary" disabled>Download APK</WrfButton>
           )}
@@ -336,14 +367,16 @@ export default function PublicDownloadsPage() {
       ),
     },
     {
-      id: 'cli-wallet', platforms: ['linux', 'macos', 'windows'], icon: 'bi-terminal', title: 'Command-line wallet',
+      id: 'cli-wallet', testnetArtifact: true, platforms: ['linux', 'macos', 'windows'], icon: 'bi-terminal', title: 'Command-line wallet',
       badge: <Badge status="neutral" label="Source only" dot className="dl-badge-purple" />,
       body: (
         <>
           <p className="dl-secondary">The <span className="dl-mono">wrfcoin</span> CLI for scripted sends, address inspection and node operators. Built with Rust from the core4 repository. On Windows, the node installer also installs it as <span className="dl-mono">wrfcoin.exe</span>; prebuilt Linux and macOS binaries are not published yet.</p>
           <CommandLine text={CLI_BUILD_COMMAND} />
-          <p className="dl-req"><strong>Needs</strong> a Rust toolchain. Set <span className="dl-mono">WRFCOIN_CHAIN_ID={WRFCOIN_CHAIN_ID ?? '<published-chain-id>'}</span> and <span className="dl-mono">WRFCOIN_NETWORK_ID=testnet</span> before sending. Your node should report this testnet genesis hash:</p>
-          <CommandLine text={TESTNET_GENESIS_HASH} label="Copy the genesis hash" />
+          {/* Testnet only, with the testnet's own ids and hash. Mainnet's settings and genesis hash are published at launch. */}
+          <p className="dl-req"><strong>Needs</strong> a Rust toolchain. For the testnet, set <span className="dl-mono">WRFCOIN_CHAIN_ID={IS_MAINNET ? TESTNET_CHAIN_ID : (WRFCOIN_CHAIN_ID ?? '<published-chain-id>')}</span> and <span className="dl-mono">WRFCOIN_NETWORK_ID=testnet</span> before sending. Your testnet node should report this testnet genesis hash:</p>
+          <CommandLine text={TESTNET_GENESIS_HASH} label="Copy the testnet genesis hash" />
+          {IS_MAINNET && <p className="dl-req" data-testid="cli-mainnet-pending">Mainnet settings for the CLI and the mainnet genesis hash are published at launch; until then these instructions are for the testnet.</p>}
           {facts('cli-source', { verifyHint: { command: 'sha256sum target/release/wrfcoin', text: 'compare with the manifest entry for your platform' } })}
           {byId.has('cli-linux-x86_64') ? facts('cli-linux-x86_64') : null}
           <p className="dl-rel-note">Release hashes appear only when they are available in the manifest.</p>
@@ -361,9 +394,9 @@ export default function PublicDownloadsPage() {
       badge: <Badge status="active" label="No install" />,
       body: (
         <>
-          <p className="dl-secondary">Put your station's readings on the chain and on the map. {apkPublished ? 'Connect a home station from the website with your wallet, or use your phone with the Android app.' : 'Nothing to download: connect it from the website with your wallet.'}</p>
-          <PlatformRows rows={stationPlatforms(apkPublished)} />
-          <p className="dl-req"><strong>Privacy</strong> Station locations are published at 0.1° only. Use the quickstart for current station setup guidance.</p>
+          <p className="dl-secondary">Put your station's readings on the chain and on the map. {stationApp ? 'Connect a home station from the website with your wallet, or use your phone with the Android app.' : 'Nothing to download: connect it from the website with your wallet.'}</p>
+          <PlatformRows rows={stationPlatforms(stationApp)} />
+          <p className="dl-req"><strong>Privacy</strong> Station locations are published at 0.1° only. {IS_MAINNET ? 'Stations that were on Testnet register again on Mainnet.' : 'Use the quickstart for current station setup guidance.'}</p>
         </>
       ),
       footer: <WrfButton variant="primary" component={Link} to={LINKS.connectStation}>Connect a station</WrfButton>,
@@ -373,7 +406,7 @@ export default function PublicDownloadsPage() {
       badge: <Badge status="neutral" label="Source" dot className="dl-badge-purple" />,
       body: (
         <>
-          <p className="dl-secondary">Build on the testnet from the public repositories: the Rust node and SDK, the backend API, the website and the app.</p>
+          <p className="dl-secondary">{IS_MAINNET ? 'Build from the public repositories:' : 'Build on the testnet from the public repositories:'} the Rust node and SDK, the backend API, the website and the app.</p>
           <ul className="dl-links">
             <li><ExternalLink href={LINKS.apiReference}>API reference</ExternalLink> <span className="dl-muted">node and backend routes</span></li>
             <li><ExternalLink href={LINKS.rustSdk}>Rust SDK</ExternalLink> <span className="dl-muted">generated from the node's types</span></li>
@@ -398,7 +431,14 @@ export default function PublicDownloadsPage() {
     <div className="public-read-page dl-page" data-testid="public-downloads" style={themeVars}>
       <header className="dl-head">
         <h1>Downloads</h1>
-        <p className="dl-lede">Source and software availability for the WRFCoin testnet. Testnet WRF has no monetary value; the network may reset and no mainnet migration is promised.</p>
+        {IS_MAINNET ? (
+          <p className="dl-lede" data-testid="downloads-mainnet-lede">
+            There is no mainnet download yet. The node, phone app and command-line wallet below are for Testnet (chain 888)
+            and do not connect to mainnet. On mainnet, use this website. <Link to="/mainnet">Launch status</Link>
+          </p>
+        ) : (
+          <p className="dl-lede">Source and software availability for the WRFCoin testnet. Testnet WRF has no monetary value; the network may reset and no mainnet migration is promised.</p>
+        )}
       </header>
 
       <div className="dl-chips" role="group" aria-label="Filter by platform">
@@ -419,11 +459,15 @@ export default function PublicDownloadsPage() {
         <div className="dl-hero-text">
           <Badge status="active" label="No install" />
           <h2>Start in the browser</h2>
-          <p className="dl-secondary">The web wallet, faucet, map, explorer and station onboarding run at wrfcoin.com on any device. Your keys stay in your browser's encrypted vault.</p>
+          <p className="dl-secondary">{IS_MAINNET
+            ? 'The web wallet, map, explorer and station setup run on this site on any device.'
+            : 'The web wallet, faucet, map, explorer and station onboarding run at wrfcoin.com on any device.'} Your keys stay in your browser&apos;s encrypted vault.</p>
         </div>
         <div className="dl-hero-actions">
           <WrfButton variant="primary" size="lg" component={Link} to={LINKS.webWallet}>Open the web wallet</WrfButton>
-          <WrfButton variant="outline" size="lg" component="a" href={LINKS.quickstart} target="_blank" rel="noopener noreferrer">Read the quickstart</WrfButton>
+          {IS_MAINNET
+            ? <WrfButton variant="outline" size="lg" component={Link} to="/mainnet">Launch status</WrfButton>
+            : <WrfButton variant="outline" size="lg" component="a" href={LINKS.quickstart} target="_blank" rel="noopener noreferrer">Read the quickstart</WrfButton>}
         </div>
       </section>
 
@@ -439,7 +483,7 @@ export default function PublicDownloadsPage() {
 
       <div className="dl-grid">
         {visible.map(card => (
-          <SoftwareCard key={card.id} id={card.id} platforms={card.platforms} icon={card.icon} title={card.title} badge={card.badge} footer={card.footer}>
+          <SoftwareCard key={card.id} id={card.id} testnetOnly={IS_MAINNET && Boolean(card.testnetArtifact)} platforms={card.platforms} icon={card.icon} title={card.title} badge={card.badge} footer={card.footer}>
             {card.body}
           </SoftwareCard>
         ))}

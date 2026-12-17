@@ -38,3 +38,20 @@
   .ps { margin: 0 20px 16px; padding: 14px 18px; }
   .ps--scored .ps-line { max-width: 68ch; }
 }
+
+/* Daily challenge card (ForecastDailyStreak.jsx): phone first. */
+.ds { padding: 4px 16px 14px; }
+.ds-head { margin: 0; font-size: 1rem; font-weight: 700; color: var(--fc-text); }
+.ds-head--done { color: var(--fc-success-light); }
+.ds-line { margin: 6px 0 0; font-size: 0.875rem; color: var(--fc-text-secondary); }
+.ds-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 12px 0 0; }
+.ds-stats dt { font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fc-text-muted); }
+.ds-stats dd { margin: 2px 0 0; font-size: 1.125rem; font-weight: 700; color: var(--fc-text); font-variant-numeric: tabular-nums; }
+.ds-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--fc-border, rgba(128, 128, 128, 0.3)); }
+.ds-share-text { flex: 1 1 220px; min-width: 0; font-size: 0.875rem; color: var(--fc-text); overflow-wrap: anywhere; }
+.ds-note { margin: 10px 0 0; font-size: 0.8125rem; color: var(--fc-text-muted); }
+
+@media (min-width: 601px) {
+  .ds { padding: 4px 20px 16px; }
+  .ds-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}

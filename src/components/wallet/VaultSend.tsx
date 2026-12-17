@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
@@ -7,7 +7,12 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import { previewVaultTransfer, submitVaultTransfer, type TransferPreview } from '../../services/walletCrypto/vaultTransfer';
+import { BALANCE_CHANGED_MESSAGE, QUOTE_CHANGED_MESSAGE, previewVaultTransfer, submitVaultTransfer, type TransferPreview } from '../../services/walletCrypto/vaultTransfer';
+import {
+  fetchTaggedKeyStatus,
+  suiteFromTaggedKeyStatus,
+  type TaggedKeyStatus,
+} from '../../services/walletCrypto/pqWalletClient';
 import { wrfToBaseUnits } from '../../services/walletCrypto/transferPayload';
 import { recipientStatus, LEGACY_RECIPIENT_MESSAGE, UNKNOWN_RECIPIENT_MESSAGE } from '../../services/walletCrypto/recipientStatus';
 import {
@@ -35,15 +40,31 @@ import {
   type AllowlistDecision,
 } from '../../services/walletCrypto/protections';
 import { formatCountdown } from '../../services/walletCrypto/chainProtections';
+import { IS_MAINNET } from '../../config/network';
 
 const decimal = (units: string) => `${BigInt(units) / 100000000n}.${(BigInt(units) % 100000000n).toString().padStart(8, '0')}`;
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 const mask = (address: string) => (address.length <= 20 ? address : `${address.slice(0, 10)}…${address.slice(-8)}`);
 
 /** The form knows the available balance; a transfer it cannot cover is refused before any preview. */
-export const ZERO_BALANCE_MESSAGE =
-  'Nothing to send yet: this wallet has 0 WRF available. Testnet WRF arrives as weather rewards or as a transfer to this address.';
+export const ZERO_BALANCE_MESSAGE = IS_MAINNET
+  ? 'Nothing to send yet: this wallet has 0 WRF available. WRF arrives as weather-station rewards or as a transfer to this address.'
+  : 'Nothing to send yet: this wallet has 0 WRF available. Testnet WRF arrives as weather rewards or as a transfer to this address.';
 export const EXCEEDS_AVAILABLE_MESSAGE = 'Amount exceeds the available balance.';
+/** The amount fits, but not with the burned network fee on top. */
+export const exceedsWithFeeMessage = (fee: string) =>
+  `Amount plus the network fee (${fee} WRF, burned) exceeds the available balance. Send a little less.`;
+/** No valid fee quote: nothing can be confirmed until the node's fee is known. */
+export const FEE_UNAVAILABLE_MESSAGE = 'The network fee could not be read, so this transfer cannot be checked against your balance. Try again in a moment.';
+/** No balance read: amount + fee cannot be checked, so nothing can be confirmed. */
+export const BALANCE_UNKNOWN_MESSAGE = 'Your available balance could not be read, so this transfer cannot be checked. Reload the wallet and try again.';
+/** Messages from the last check before submit that are safe to show as they are (they ask for a fresh review). */
+const REVIEW_AGAIN_MESSAGES = new Set([QUOTE_CHANGED_MESSAGE, BALANCE_CHANGED_MESSAGE]);
+/** Review row for the network fee: what the node reported, never a guess. */
+export function networkFeeLabel(feeBaseUnits: string | undefined, decimal: (units: string) => string): string {
+  if (feeBaseUnits === undefined) return 'Not reported by the network';
+  return feeBaseUnits === '0' ? 'None' : `${decimal(feeBaseUnits)} WRF (burned)`;
+}
 /** Base units the amount field represents, or null when it is empty or not a valid WRF amount. */
 function amountUnits(amount: string): bigint | null {
   if (!amount.trim()) return null;
@@ -107,7 +128,17 @@ export default function VaultSend({ address, availableUnits }: { address: string
   const [hash, setHash] = useState('');
   // Whether this browser's device key (a session key with limits) can sign the reviewed send by itself.
   const [device, setDevice] = useState<DeviceSendDecision | null>(null);
+  const [taggedKey, setTaggedKey] = useState<TaggedKeyStatus | null>(null);
   const password = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!open || !address) return;
+    let active = true;
+    fetchTaggedKeyStatus(address)
+      .then((s) => { if (active) setTaggedKey(s); })
+      .catch(() => { if (active) setTaggedKey(null); });
+    return () => { active = false; };
+  }, [open, address]);
+  const hybridPqSuite = suiteFromTaggedKeyStatus(taggedKey);
   const inFlight = useRef(false);
   const knownLegacy = recipientStatus(recipient) === 'known-legacy-receive-only';
   // App-level allowlist (device-only, opt-in): refuses recipients outside the address book before any preview.
@@ -137,18 +168,30 @@ export default function VaultSend({ address, availableUnits }: { address: string
     inFlight.current = true; setBusy(true); setError('');
     try {
       const next = await previewVaultTransfer(address.toLowerCase(), recipient, amount);
+      // The chain takes amount + fee from the sender: a review needs a valid fee quote and a known balance that
+      // covers both, or the block refuses the transfer after it was "submitted".
+      if (next.feeBaseUnits === undefined) { setError(FEE_UNAVAILABLE_MESSAGE); return; }
+      if (availableBase === null) { setError(BALANCE_UNKNOWN_MESSAGE); return; }
+      if (BigInt(next.amountBaseUnits) + BigInt(next.feeBaseUnits) > availableBase) {
+        setError(exceedsWithFeeMessage(decimal(next.feeBaseUnits)));
+        return;
+      }
       setDevice(await checkThisDeviceCanSend(next).catch(() => null));
       setPreview(next);
     }
     catch { setError(PREPARE_FAILED_MESSAGE); }
     finally { inFlight.current = false; setBusy(false); }
   };
+  // Confirmation only for a review with a valid fee quote that the known balance covers (both paths).
+  const reviewAffordable = (p: TransferPreview) => p.feeBaseUnits !== undefined && availableBase !== null
+    && BigInt(p.amountBaseUnits) + BigInt(p.feeBaseUnits) <= availableBase;
   const confirmWithDevice = async () => {
-    if (!preview || inFlight.current) return;
+    if (!preview || inFlight.current || !reviewAffordable(preview)) return;
     inFlight.current = true; setBusy(true); setError('');
     try { setHash((await submitDeviceTransfer(preview, to => guard.refusal(to, Date.now()))).txHash); setPreview(null); }
     catch (e) {
       if (e instanceof DeviceSendRefusedError) { setPreview(null); setError(e.message); return; }
+      if (e instanceof Error && REVIEW_AGAIN_MESSAGES.has(e.message)) { setPreview(null); setError(e.message); return; }
       const code = errorCode(e);
       if (code === 'SESSION_KEY_LIMIT' || code === 'FEATURE_NOT_ACTIVE' || code === 'AUTHORIZATION_INVALID') {
         // The node said no to the device key: nothing was sent. Keep the review; ask for the password.
@@ -161,22 +204,25 @@ export default function VaultSend({ address, availableUnits }: { address: string
   };
   const confirm = async () => {
     if (!preview || inFlight.current) return;
+    if (!reviewAffordable(preview)) { if (password.current) password.current.value = ''; setPreview(null); setError(FEE_UNAVAILABLE_MESSAGE); return; }
     // Checked again at the moment of signing (device key or password): the allowlist may have been turned on since the review.
     const refusal = guard.refusal(preview.to, Date.now()) ?? chainCheck(preview.to);
     if (refusal) { if (password.current) password.current.value = ''; setPreview(null); setError(refusal); return; }
     // The device path signs without a password, so it also needs the stored address book loaded (fail closed).
-    // A YubiKey-protected account never uses it: every send needs the key.
-    if (device?.ok && guard.ready && !keyRequired) { await confirmWithDevice(); return; }
+    // A YubiKey-protected or PQ-upgraded account never uses classical device-key auto-sign.
+    if (device?.ok && guard.ready && !keyRequired && hybridPqSuite === null) { await confirmWithDevice(); return; }
     if (!password.current?.value) return;
     inFlight.current = true; setBusy(true); setError('');
-    const pending = keyRequired
-      ? submitVaultTransfer(preview, password.current.value, securityKeySpendCoSigner(keys))
-      : submitVaultTransfer(preview, password.current.value);
+    const pending = hybridPqSuite !== null
+      ? submitVaultTransfer(preview, password.current.value, undefined, { hybridPqSuite })
+      : keyRequired
+        ? submitVaultTransfer(preview, password.current.value, securityKeySpendCoSigner(keys))
+        : submitVaultTransfer(preview, password.current.value);
     password.current.value = '';
     try { setHash((await pending).txHash); setPreview(null); }
     catch (e) {
       const message = e instanceof Error ? e.message : '';
-      setError(message === KEY_CANCELLED_MESSAGE || message === KEY_WRONG_SITE_MESSAGE ? message : NOT_CONFIRMED_MESSAGE);
+      setError(message === KEY_CANCELLED_MESSAGE || message === KEY_WRONG_SITE_MESSAGE || REVIEW_AGAIN_MESSAGES.has(message) ? message : NOT_CONFIRMED_MESSAGE);
       setPreview(null);
     } finally { inFlight.current = false; setBusy(false); }
   };
@@ -185,7 +231,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
     setOpen(false); setPreview(null);
   };
   const openSend = () => { setOpen(true); setHash(''); setError(''); setDevice(null); };
-  const deviceSigns = device?.ok === true && guard.ready && !keyRequired;
+  const deviceSigns = device?.ok === true && guard.ready && !keyRequired && hybridPqSuite === null;
   const fallbackNote = deviceFallbackMessage(device);
 
   const stage: 'form' | 'review' | 'submitted' = hash ? 'submitted' : preview ? 'review' : 'form';
@@ -271,6 +317,8 @@ export default function VaultSend({ address, availableUnits }: { address: string
               <Typography component="dd" sx={{ ...ddSx, fontFamily: mono }}>{preview.from}</Typography>
               <Typography component="dt" sx={dtSx}>Recipient status</Typography>
               <Typography component="dd" sx={ddSx}>{UNKNOWN_RECIPIENT_MESSAGE}</Typography>
+              <Typography component="dt" sx={dtSx}>Network fee</Typography>
+              <Typography component="dd" sx={ddSx} data-testid="send-review-fee">{networkFeeLabel(preview.feeBaseUnits, decimal)}</Typography>
               <Typography component="dt" sx={dtSx}>Base units</Typography>
               <Typography component="dd" sx={{ ...ddSx, fontFamily: mono }}>{preview.amountBaseUnits}</Typography>
               <Typography component="dt" sx={dtSx}>Nonce</Typography>

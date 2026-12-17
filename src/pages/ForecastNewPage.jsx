@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WrfAlert, WrfCard, WrfEmptyState } from '../components/DesignSystem';
-import { WRFCOIN_CHAIN_ID, explorerTxUrl } from '../config/network';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, explorerTxUrl, NETWORK_CONFIG_ERROR } from '../config/network';
 import { publicGet } from '../services/publicReadonlyApi';
 import { readVault } from '../services/walletVault';
 import { withOwnerKey } from '../services/walletCrypto/deviceSession';
@@ -11,6 +11,7 @@ import {
 import { readForecastStatus, readMyForecasts, requestForecastDraft, submitForecast } from '../services/websiteForecastApi';
 import { useForecasterThemeVars, When } from './publicForecastersShared';
 import ForecastPracticeScore, { hasPracticePanel } from './ForecastPracticeScore';
+import ForecastDailyStreak from './ForecastDailyStreak';
 import { useSignedInWallet } from './friendChallengesShared';
 import { FEATURES } from '../config/features';
 import { UNLOCK_RETURN_STATE } from './unlockReturn';
@@ -32,7 +33,7 @@ export const VARIABLES = {
   temperature_c: { label: 'Temperature', unit: '°C', field: 'temperatureC', min: -60, max: 60 },
   pressure_hpa: { label: 'Pressure', unit: 'hPa', field: 'pressureHpa', min: 850, max: 1100 },
 };
-const NETWORK_ID = 'testnet';
+const NETWORK_ID = WRFCOIN_NETWORK_ID;
 export const PRACTICE_NOTE = 'Practice score. Nothing is paid for it.';
 const STATUS_LABEL = { committing: 'Sending to chain', committed: 'Committed, reveal next', revealing: 'Revealing', revealed: 'Revealed on chain', failed: 'Failed' };
 const REFUSALS = {
@@ -225,7 +226,7 @@ export default function ForecastNewPage() {
     if (!canSign || !valueOk || !password) return;
     setBusy(true); setNotice(null); setDone(null);
     try {
-      if (!WRFCOIN_CHAIN_ID) { setNotice({ tone: 'error', message: 'Signing chain is not configured on this site.' }); return; }
+      if (!WRFCOIN_CHAIN_ID || NETWORK_CONFIG_ERROR) { setNotice({ tone: 'error', message: 'Signing chain is not configured on this site.' }); return; }
       const intent = { wallet: you, stationAlias: alias, variable, leadHours: lead, value: roundForecastValue(numeric) };
       const draft = await requestForecastDraft({ stationAlias: alias, variable, leadHours: lead, value: intent.value });
       if (draft.kind !== 'ok') { setNotice({ tone: 'warning', message: failure(draft) }); return; }
@@ -336,6 +337,7 @@ export default function ForecastNewPage() {
               <strong>{done.status === 'committing' ? 'Sending to chain.' : 'Committed.'}</strong> Your forecast ({VARIABLES[done.variable].label.toLowerCase()} {fmtValue(done.value, done.variable)}, {done.leadHours} h ahead) {done.status === 'committing' ? 'is on its way to the chain; the server keeps checking.' : <>is in the chain's queue: commit <TxLink hash={done.commitTxHash} />.</>} The server reveals it in the next block, even if you close this tab. After <When value={new Date(done.validAt * 1000).toISOString()} withTime /> it is scored on <Link to="/forecast-check">Forecast check</Link>.
             </WrfAlert>
           ) : null}
+          <ForecastDailyStreak rows={mine.rows} />
           <MyForecasts rows={mine.rows} loading={mine.loading} error={mine.error} onRefresh={() => void loadMine()} />
         </>
       ) : null}

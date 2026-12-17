@@ -105,6 +105,7 @@
     "/nodes",
     "/forecast-check",
     "/forecast-skill",
+    "/coverage",
     "/challenges",
     "/challenges/:code",
     "/duels",
@@ -125,6 +126,7 @@
     "/api-terms",
     "/security",
     "/downloads",
+    "/mainnet",
     "/standards",
     "/standards/*",
     "/incentives",
@@ -139,6 +141,7 @@
     "/api-terms",
     "/security",
     "/downloads",
+    "/mainnet",
     "*"
   ],
   "fullStudio=false,publicReadonly=true": [
@@ -157,6 +160,7 @@
     "/api-terms",
     "/security",
     "/downloads",
+    "/mainnet",
     "*"
   ],
   "fullStudio=true,publicReadonly=false": [
@@ -169,6 +173,7 @@
     "/nodes",
     "/forecast-check",
     "/forecast-skill",
+    "/coverage",
     "/challenges",
     "/challenges/:code",
     "/duels",
@@ -201,6 +206,7 @@
     "/api-terms",
     "/security",
     "/downloads",
+    "/mainnet",
     "/standards",
     "/standards/*",
     "/incentives",
@@ -219,6 +225,7 @@
     "/nodes",
     "/forecast-check",
     "/forecast-skill",
+    "/coverage",
     "/challenges",
     "/challenges/:code",
     "/duels",
@@ -252,6 +259,7 @@
     "/api-terms",
     "/security",
     "/downloads",
+    "/mainnet",
     "/standards",
     "/standards/*",
     "/incentives",

@@ -20,11 +20,13 @@ const PublicNetworkStatusPage = lazy(() => import('../pages/PublicNetworkStatusP
 const PublicCompetitionsPage = lazy(() => import('../pages/PublicCompetitionsPage'));
 const PublicForecastCheckPage = lazy(() => import('../pages/PublicForecastCheckPage'));
 const PublicForecastSkillPage = lazy(() => import('../pages/PublicForecastSkillPage'));
+const PublicCoveragePage = lazy(() => import('../pages/PublicCoveragePage'));
 const FriendChallengesPage = lazy(() => import('../pages/FriendChallengesPage'));
 const FriendChallengeBoardPage = lazy(() => import('../pages/FriendChallengeBoardPage'));
 const ForecastDuelsPage = lazy(() => import('../pages/ForecastDuelsPage'));
 const ForecastDuelPage = lazy(() => import('../pages/ForecastDuelPage'));
 const ForecastNewPage = lazy(() => import('../pages/ForecastNewPage'));
+const DailyHighPage = lazy(() => import('../pages/DailyHighPage'));
 
 // Community & Social
 const CommunityForums = lazy(() => import('../components/CommunityForums'));
@@ -88,6 +90,9 @@ export default function communityRoutes({ isFeatureEnabled = () => false } = {})
 
     {/* Forecast skill: the published wrfcomp result for one candidate, from a vendored results file (no API read) */}
     <Route path="/forecast-skill" element={<PageWrapper tabType="community"><PublicForecastSkillPage /></PageWrapper>} />
+
+    {/* Coverage (epic 17): the chain's data-scarcity bonus map, from the public /api/weather/coverage-zones read */}
+    <Route path="/coverage" element={<PageWrapper tabType="community"><PublicCoveragePage /></PageWrapper>} />
     {/* Friend challenges (backend#249, demo item 8): points only; the public route policy decides reachability */}
     <Route path="/challenges" element={<PageWrapper tabType="community"><FriendChallengesPage /></PageWrapper>} />
     <Route path="/challenges/:code" element={<PageWrapper tabType="community"><FriendChallengeBoardPage /></PageWrapper>} />
@@ -96,6 +101,8 @@ export default function communityRoutes({ isFeatureEnabled = () => false } = {})
     <Route path="/duels/:id" element={<PageWrapper tabType="community"><ForecastDuelPage /></PageWrapper>} />
     {/* Make a forecast from the website (design 2026-11-05, epic 7): 12-word wallets only; the public route policy decides reachability */}
     <Route path="/forecast/new" element={<PageWrapper tabType="community"><ForecastNewPage /></PageWrapper>} />
+    {/* Daily high bucket forecasts (epic 14): flagged, VITE_ENABLE_BUCKET_FORECASTS; points only */}
+    {FEATURES.bucketForecasts && <Route path="/forecast/daily-high" element={<PageWrapper tabType="community"><DailyHighPage /></PageWrapper>} />}
 
     {/* Community */}
     {isFeatureEnabled('community') && <Route path="/community" element={<PageWrapper tabType="weather"><CommunityForums /></PageWrapper>} />}

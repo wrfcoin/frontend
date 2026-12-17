@@ -1,17 +1,31 @@
 import { useState, useEffect, useCallback } from 'react';
+import { IS_MAINNET } from '../config/network';
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
-const STORAGE_KEY = 'wrfcoin_onboarding';
+/**
+ * Progress is kept per network: the mainnet build has no Fund step, so step numbers saved by a testnet build (if
+ * both were ever served from one address) must not be read as mainnet progress.
+ */
+const STORAGE_KEY = IS_MAINNET ? 'wrfcoin_onboarding_mainnet' : 'wrfcoin_onboarding';
 
-export const ONBOARDING_STEPS = [
+const ALL_STEPS = [
   { label: 'Wallet Setup', key: 'wallet' },
   { label: 'Fund Wallet', key: 'fund' },
   { label: 'Hardware Wallet', key: 'hardware', optional: true },
   { label: 'Complete', key: 'complete' },
 ] as const;
+
+export type OnboardingStepKey = (typeof ALL_STEPS)[number]['key'];
+
+/** The steps of this build. Mainnet has no faucet, so there is nothing to fund a new wallet with. */
+export const ONBOARDING_STEPS = ALL_STEPS.filter(step => !(IS_MAINNET && step.key === 'fund'));
+
+/** The index a step has in this build, or -1 when the build does not have it. */
+export const onboardingStepIndex = (key: OnboardingStepKey): number =>
+  ONBOARDING_STEPS.findIndex(step => step.key === key);
 
 // ---------------------------------------------------------------------------
 // Types

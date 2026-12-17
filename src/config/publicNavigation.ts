@@ -3,6 +3,7 @@ import {
   PUBLIC_READONLY_PATHS,
   isPublicTestnetPath,
 } from './contractSurfacePolicy';
+import { IS_MAINNET } from './network';
 
 /**
  * Menu entries for the public build (S0). The route policy in
@@ -41,8 +42,10 @@ export const PUBLIC_NAV_ENTRIES: readonly PublicNavEntry[] = [
   { name: 'Make a forecast', path: '/forecast/new', icon: 'bi-pencil-square', group: 'main', description: 'Forecast the weather at a station from your 12-word wallet.' },
   { name: 'Forecast check', path: '/forecast-check', icon: 'bi-clipboard-check', group: 'main', description: 'How forecasts committed on chain scored against station readings.' },
   { name: 'Forecast skill', path: '/forecast-skill', icon: 'bi-bar-chart-line', group: 'main', description: 'Did a station-corrected forecast beat NOAA? The published test result.' },
+  { name: 'Coverage', path: '/coverage', icon: 'bi-grid-3x3', group: 'main', description: 'Where a new weather station is paid more, from the chain data-scarcity map.' },
   { name: 'Wallet', path: '/wallet', icon: 'bi-wallet2', group: 'main', description: 'View your own testnet address and balance.' },
   { name: 'Connect a station', path: '/connect-station', icon: 'bi-broadcast-pin', group: 'main', description: 'Link your weather station to your wallet.' },
+  { name: 'Mainnet', path: '/mainnet', icon: 'bi-flag', group: 'main', description: 'Mainnet target January 1, 2027: status, how WRF is earned, and launch documents. No sale.' },
   { name: 'Downloads', path: '/downloads', icon: 'bi-download', group: 'main', description: 'What you can install, where it works, and how to verify it.' },
   { name: 'Terms', path: '/terms', icon: 'bi-file-text', group: 'legal', description: 'Terms of use.' },
   { name: 'Privacy', path: '/privacy', icon: 'bi-shield-lock', group: 'legal', description: 'Privacy notice.' },
@@ -85,8 +88,31 @@ export const PASSKEY_WALLET_NAV_ENTRY: PublicNavEntry = {
   description: 'A wallet unlocked with your fingerprint, face or a YubiKey; free test coins built in.',
 };
 
+/**
+ * Descriptions the mainnet build (chain 111) shows instead, for the entries whose text above is about the testnet
+ * or would promise pay there. No line may say that something earns WRF: /mainnet lists what does.
+ */
+export const MAINNET_NAV_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  '/': 'Mainnet overview, and what to know before you begin.',
+  '/onboarding': 'Create or open a wallet. A new mainnet wallet starts at zero.',
+  '/explore': 'Look through the latest blocks.',
+  '/forecasters': 'Who is forecasting, and how their track record is building.',
+  '/competitions': 'This week\'s forecast competition: points only, no prizes.',
+  '/governance/public': 'Read proposals (read-only).',
+  '/forecast/new': 'Practice: forecast the weather at a station from your 12-word wallet. Forecasts are not paid.',
+  '/coverage': 'Where weather stations are scarce, from the chain data-scarcity map.',
+  '/wallet': 'View your own mainnet address and balance.',
+  '/wallet/passkey': 'A wallet unlocked with your fingerprint, face or a YubiKey.',
+  '/connect-station': 'Link your weather station to your wallet. Testnet stations register again here.',
+  '/mainnet': 'Launch status, how WRF is earned, and launch documents. No sale.',
+};
+
 /** Menu entries for a build, with the passkey wallet inserted after 'Wallet' when its flag is on. */
-export function publicNavEntriesFor(passkeyWalletEnabled: boolean): PublicNavEntry[] {
+export function publicNavEntriesFor(passkeyWalletEnabled: boolean, mainnet = IS_MAINNET): PublicNavEntry[] {
+  if (mainnet) {
+    return publicNavEntriesFor(passkeyWalletEnabled, false)
+      .map(entry => ({ ...entry, description: MAINNET_NAV_DESCRIPTIONS[entry.path] ?? entry.description }));
+  }
   if (!passkeyWalletEnabled) return [...PUBLIC_NAV_ENTRIES];
   const at = PUBLIC_NAV_ENTRIES.findIndex(e => e.path === '/wallet') + 1;
   return [...PUBLIC_NAV_ENTRIES.slice(0, at), PASSKEY_WALLET_NAV_ENTRY, ...PUBLIC_NAV_ENTRIES.slice(at)];
@@ -109,6 +135,7 @@ export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/proof/:commitId': 'proof card for one station reading, opened from a station page or a shared link, not a destination',
   '/challenges/:code': 'one friend challenge board, opened from a shared invite link, not a destination',
   '/duels/:id': 'one duel, opened from the duel board or a shared link, not a destination',
+  '/forecast/daily-high': 'daily high bucket forecasts (VITE_ENABLE_BUCKET_FORECASTS, default off): reached from a link until it is switched on, not a menu destination yet',
   '/status': 'network status, linked from the home page next to the live chain numbers and the policy links (VITE_ENABLE_STATUS_PAGE, default off), not a menu destination',
   '/wallet/passkey': 'flagged preview (VITE_ENABLE_PASSKEY_WALLET, default off): with the flag on it is a menu entry instead',
   '/wallet/passkey/bond-payout': 'node bond payout approval, linked from the passkey wallet (VITE_ENABLE_PASSKEY_BOND_PAYOUT, default off), not a destination',
@@ -139,5 +166,6 @@ export function allPublicPolicyPaths(): string[] {
     '/api-terms',
     '/security',
     '/downloads',
+    '/mainnet',
   ];
 }

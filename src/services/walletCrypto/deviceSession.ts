@@ -12,11 +12,10 @@
  * Every relay goes to the same-origin backend, like vaultTransfer.ts.
  */
 import { ApiClient } from '../apiClient/client';
-import { requireExactBaseUnits } from '../apiClient/number';
-import { WRFCOIN_CHAIN_ID } from '../../config/network';
+import { WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../../config/network';
 import { readVault, unlockVault } from '../walletVault';
 import { deriveAccount, bytesToHex } from './firstPartyKeys';
-import { nativeAddress, validatePreview, type TransferPreview } from './vaultTransfer';
+import { assertReviewedQuoteStillHolds, nativeAddress, validatePreview, type TransferPreview } from './vaultTransfer';
 import { getOrCreateDeviceKey, loadDeviceKey, forgetDeviceKey, type DeviceKey } from './deviceKeyStore';
 import {
   checkDeviceSend,
@@ -92,6 +91,8 @@ export async function registerThisDevice(input: {
   const owner = nativeAddress(input.owner.toLowerCase());
   const list = await fetchSessionKeys(owner);
   if (!list.feature_active) throw new Error(FEATURE_OFF_MESSAGE);
+  // The node's chain must be this build's own (session-key messages carry the chain id only).
+  assertSigningNetwork(String(list.chain_id), WRFCOIN_NETWORK_ID);
   const device = await getOrCreateDeviceKey(owner);
   const grant = defaultGrant({ publicKey: device.publicKeyHex, nextHeight: list.next_height, recipients: input.recipients });
   const base = { chainId: list.chain_id, owner, registrationNonce: list.next_registration_nonce, grant };
@@ -107,6 +108,8 @@ export async function revokeThisDevice(input: { owner: string; password: string;
   const owner = nativeAddress(input.owner.toLowerCase());
   const list = await fetchSessionKeys(owner);
   if (!list.feature_active) throw new Error(FEATURE_OFF_MESSAGE);
+  // The node's chain must be this build's own (session-key messages carry the chain id only).
+  assertSigningNetwork(String(list.chain_id), WRFCOIN_NETWORK_ID);
   const body = await withOwnerKey(owner, input.password, account => revokeActionBody({
     chainId: list.chain_id, owner, sessionKey: input.record.session_key.toLowerCase(),
     registrationNonce: input.record.registration_nonce,
@@ -149,11 +152,6 @@ export function deviceFallbackMessage(decision: DeviceSendDecision | null): stri
   }
 }
 
-async function nonceOf(from: string): Promise<string> {
-  const response = await client.get<{ nonce: unknown }>(`/wallet/${nativeAddress(from)}/nonce`);
-  return requireExactBaseUnits(response.nonce, 'wallet nonce');
-}
-
 /** The app-level allowlist (address book, frontend#42) refused this recipient; nothing was signed. */
 export class DeviceSendRefusedError extends Error {
   constructor(message: string) { super(message); this.name = 'DeviceSendRefusedError'; }
@@ -173,10 +171,11 @@ export async function submitDeviceTransfer(
   const refusal = recipientRefusal(p.to);
   if (refusal) throw new DeviceSendRefusedError(refusal);
   validatePreview(p);
-  if (!WRFCOIN_CHAIN_ID || p.chainId !== WRFCOIN_CHAIN_ID) throw new Error('Wrong signing network');
+  assertSigningNetwork(p.chainId, p.networkId);
   const device = await loadDeviceKey(p.from);
   if (!device) throw new Error('This device has no key');
-  if (await nonceOf(p.from) !== p.nonce) throw new Error('Nonce changed. Review the transfer again.');
+  // The nonce, the network fee and the balance must still be what was reviewed (fresh review otherwise).
+  await assertReviewedQuoteStillHolds(p);
   const message = sessionKeyTransferMessage({
     chainId: p.chainId, networkId: p.networkId, from: p.from, to: p.to,
     amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce), sessionPublicKey: device.publicKeyHex,

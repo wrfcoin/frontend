@@ -6,8 +6,11 @@ import DeprecatedRedirect from '../components/common/DeprecatedRedirect';
 import FEATURES from '../config/features';
 import PublicTestnetLandingPage from '../pages/PublicTestnetLandingPage';
 import { isFullStudioEnabled } from '../config/contractSurfacePolicy';
+import { IS_MAINNET } from '../config/network';
 
 const NewDashboard = lazy(() => import('../components/Dashboard/NewDashboard'));
+// The mainnet build (chain 111) has its own home page; the testnet build keeps the testnet one.
+const PublicMainnetHomePage = lazy(() => import('../pages/PublicMainnetHomePage'));
 const WeatherContributorHome = lazy(() => import('../pages/WeatherContributorHome'));
 const InfrastructureCapacityDashboard = lazy(() => import('../components/Dashboard/InfrastructureCapacityDashboard'));
 const SmartContractsPage = lazy(() => import('../pages/SmartContractsPage'));
@@ -18,6 +21,7 @@ const TransparencyLedgerDashboardPage = lazy(() => import('../pages/Transparency
 const AlertRemediationDashboard = lazy(() => import('../pages/AlertRemediationDashboard'));
 
 export default function dashboardRoutes() {
+  const PublicHome = IS_MAINNET ? PublicMainnetHomePage : PublicTestnetLandingPage;
   const showWeatherContributorHome = isFullStudioEnabled(
     import.meta.env?.VITE_ENABLE_FULL_STUDIO,
   );
@@ -27,7 +31,7 @@ export default function dashboardRoutes() {
       path="/"
       element={
         <PageWrapper tabType="weather">
-          {showWeatherContributorHome ? <WeatherContributorHome /> : <PublicTestnetLandingPage />}
+          {showWeatherContributorHome ? <WeatherContributorHome /> : <PublicHome />}
         </PageWrapper>
       }
     />

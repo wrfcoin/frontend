@@ -22,10 +22,10 @@ import { withOwnerKey } from '../../services/walletCrypto/deviceSession';
 import { loadStoredPasskey } from '../../services/walletCrypto/passkeySend';
 import { passkeyRecordAddress } from '../../services/walletCrypto/passkey';
 import { readVault } from '../../services/walletVault';
-import { WRFCOIN_CHAIN_ID } from '../../config/network';
+import { NETWORK_CONFIG_ERROR, WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../../config/network';
 
 /** The chain's network name this site is built for (the ownership message names it). */
-export const STATION_NETWORK_ID = 'testnet';
+export const STATION_NETWORK_ID = WRFCOIN_NETWORK_ID;
 
 /**
  * A wallet that is still in memory and can sign for a station: the brand-new wallet made on the connect
@@ -112,7 +112,8 @@ export function StationChainRegistrationNotice({
     }
   }, [owner]);
   const siteChainId = WRFCOIN_CHAIN_ID ?? '';
-  const chainMatches = siteChainId === registration.chainId && STATION_NETWORK_ID === registration.networkId;
+  // A build whose network settings disagree never signs (NETWORK_CONFIG_ERROR).
+  const chainMatches = !NETWORK_CONFIG_ERROR && siteChainId === registration.chainId && STATION_NETWORK_ID === registration.networkId;
   const chain = useMemo(
     () => ({ chainId: registration.chainId, networkId: registration.networkId }),
     [registration.chainId, registration.networkId],

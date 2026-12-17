@@ -66,6 +66,8 @@ const PUBLIC_TESTNET_CORE_PATHS = new Set([
   // frontend#574: what to install and how to verify it; reads only the static
   // /downloads/manifest.json on this origin, never /api.
   '/downloads',
+  // Mainnet launch status (2026-12-15 mainnet sprint): static copy bundled with the build, never /api.
+  '/mainnet',
 ]);
 
 // Exact route patterns, never prefixes: a concrete path such as
@@ -153,6 +155,16 @@ export const PUBLIC_READONLY_PATHS = new Set([
   //                    a checksum-pinned copy of the wrfcomp results file bundled with the build.
   // Exact entry.
   '/forecast-skill',
+  // Epic 17 (fill the gap): where a new station is paid more.
+  //   /coverage  reads GET /api/weather/coverage-zones (public edge matcher weather_coverage_zones), the backend's
+  //              proxy of core4 GET /network/scarcity: ~2 degree cell centres and station counts only.
+  // Exact entry.
+  '/coverage',
+  // Epic 14 daily high bucket forecasts (Tony 2026-12-10), points only.
+  //   /forecast/daily-high  reads GET /api/bucket-forecasts/{status,questions,leaderboard} (public) and, as the
+  //                         signed-in wallet, GET /mine and POST /forecast. Exact entry. The route itself exists
+  //                         only with VITE_ENABLE_BUCKET_FORECASTS=true.
+  '/forecast/daily-high',
 ]);
 
 // Owner ruling 2026-10-02 FULL WEB JOIN PATH, frontend#437: admit the exact

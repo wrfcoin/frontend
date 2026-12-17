@@ -3,12 +3,13 @@ import { useLocation, useNavigate } from 'react-router';
 import { Stepper, Step, StepLabel, Box, Typography, CircularProgress, Collapse } from '@mui/material';
 import { ExpandMore, ExpandLess } from '@mui/icons-material';
 import { WrfButton, WrfCard, WrfAlert, WrfInput } from '../components/DesignSystem';
-import { useOnboardingState } from '../hooks/useOnboardingState';
+import { ONBOARDING_STEPS, onboardingStepIndex, useOnboardingState } from '../hooks/useOnboardingState';
 import { FAUCET_DISCLAIMER } from '../services/apiClient';
 // @ts-ignore - SocialLoginButton is a .jsx file
 import { SocialLoginButton } from '../components/auth/SocialLoginButton';
 import FEATURES from '../config/features';
-import { WRFCOIN_CHAIN_ID } from '../config/network';
+import { IS_MAINNET, NETWORK_NAME, WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, faucetOpenFrom } from '../config/network';
+import { MAINNET_FACTS, MAINNET_STATUS_PATH } from '../config/mainnetFacts';
 import WebWalletSetup from '../components/wallet/WebWalletSetup';
 import { unlockReturnPath } from './unlockReturn';
 
@@ -57,7 +58,8 @@ function isPublicBuild(): boolean {
  * offering a claim that cannot succeed. Only the exact string `true` opens it.
  */
 function isFaucetOpen(): boolean {
-  return import.meta.env?.VITE_FAUCET_OPEN === 'true';
+  // Never on mainnet: zero balances at genesis, coins come from rewards only.
+  return faucetOpenFrom(WRFCOIN_NETWORK_ID, import.meta.env?.VITE_FAUCET_OPEN);
 }
 
 /**
@@ -93,6 +95,22 @@ function FaucetTermsNotice() {
   );
 }
 
+/** The mainnet build's counterpart of the faucet terms: what to know before making a wallet there. */
+function MainnetFactsNotice() {
+  return (
+    <section data-testid="onboarding-mainnet-facts" aria-label="Before you begin on mainnet" style={{ marginBottom: 16 }}>
+      <WrfAlert severity="info" title="Before you begin">
+        <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+          {MAINNET_FACTS.map(fact => <li key={fact}>{fact}</li>)}
+        </Box>
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          <a href={MAINNET_STATUS_PATH} style={{ color: 'inherit' }}>Launch status and ways to earn</a>
+        </Typography>
+      </WrfAlert>
+    </section>
+  );
+}
+
 /** Headline and copy for the passkey path, exported so tests and the wallet page say the same thing. */
 export const PASSKEY_PRIMARY_TITLE = 'Create your wallet with Face ID, fingerprint or a security key';
 export const PASSKEY_PRIMARY_POINTS = [
@@ -101,7 +119,16 @@ export const PASSKEY_PRIMARY_POINTS = [
   'WRFCoin never sees the passkey, and we never ask for your email or name. The wallet is the account.',
 ] as const;
 export const PASSKEY_PRIMARY_NOTE =
-  'This browser keeps the link to your wallet address. In another browser, open it with "Use an existing passkey" on the passkey wallet page. There is no recovery yet if the passkey is lost: keep test-sized amounts on it.';
+  'This browser keeps the link to your wallet address. In another browser, open it with "Use an existing passkey" on the passkey wallet page. There is no recovery yet if the passkey is lost: '
+  + (IS_MAINNET ? 'keep only small amounts on it.' : 'keep test-sized amounts on it.');
+/**
+ * Under the passkey create buttons: what a passkey wallet can't do yet, so a newcomer who wants to earn picks the
+ * 12-word wallet up front instead of finding out later. The chain can't register a passkey-owned station or take a
+ * passkey-signed forecast yet; remove this line when it can.
+ */
+export const PASSKEY_EARNING_NOTE = IS_MAINNET
+  ? 'To register a weather station on chain, or to make a practice forecast, choose the 12-word wallet below: passkey wallets can\'t do those yet.'
+  : 'To connect a weather station that earns rewards, or to make a forecast, choose the 12-word wallet below: passkey wallets can\'t do those yet.';
 /** Shown when the visitor came from /forecast/new: forecasts need the 12-word wallet, so its section starts open. */
 export const FORECAST_NEEDS_PHRASE =
   'To make a forecast you need a wallet with 12 recovery words: passkey wallets can\'t sign a forecast yet. '
@@ -164,8 +191,11 @@ function PasskeyWalletPrimary() {
             {busy === 'security-key' ? 'Touch your security key…' : 'Use a security key (YubiKey)'}
           </WrfButton>
         </Box>
+        <Typography variant="body2" sx={{ mb: 1 }} data-testid="onboarding-passkey-earning-note">
+          {PASSKEY_EARNING_NOTE}
+        </Typography>
         <Typography variant="body2" color="text.secondary" data-testid="onboarding-passkey-note">
-          {PASSKEY_PRIMARY_NOTE} The passkey page has its own Get test coins button.
+          {PASSKEY_PRIMARY_NOTE}{IS_MAINNET ? '' : ' The passkey page has its own Get test coins button.'}
         </Typography>
         {error && <WrfAlert severity="error" sx={{ mt: 1.5 }}>{error}</WrfAlert>}
       </WrfCard>
@@ -373,8 +403,8 @@ function WalletSetupStep({ completeStep }: WalletSetupStepProps) {
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }} data-testid="onboarding-public-wallet-setup">
         <Typography variant="h6" component="h2">Your wallet lives in the WRFCoin app</Typography>
         <Typography variant="body2" color="text.secondary">
-          Create or restore your WRFCoin wallet in the WRFCoin phone app. The testnet is
-          invite-only for now, and your invitation includes the app.
+          Create or restore your WRFCoin wallet in the WRFCoin phone app.
+          {IS_MAINNET ? '' : ' The testnet is invite-only for now, and your invitation includes the app.'}
         </Typography>
         <WrfAlert severity="info">
           This site never creates a wallet and never asks for your recovery phrase. If a page
@@ -782,12 +812,12 @@ function HardwareWalletStep({ completeStep, skipStep }: HardwareWalletStepProps)
 
   const handleSkip = useCallback(() => {
     console.info('[onboarding]', 'onboarding_hardware_skipped');
-    skipStep(2);
+    skipStep(onboardingStepIndex('hardware'));
   }, [skipStep]);
 
   const handleConnected = useCallback(() => {
     console.info('[onboarding]', 'onboarding_hardware_connected');
-    completeStep(2, { hardwareConnected: true });
+    completeStep(onboardingStepIndex('hardware'), { hardwareConnected: true });
   }, [completeStep]);
 
   return (
@@ -801,7 +831,7 @@ function HardwareWalletStep({ completeStep, skipStep }: HardwareWalletStepProps)
 
       {isPublicBuild() ? (
         <WrfAlert severity="info" data-testid="hardware-unsupported">
-          Hardware wallets are not supported on the WRFCoin testnet yet. You can skip this step.
+          Hardware wallets are not supported on {IS_MAINNET ? NETWORK_NAME : 'the WRFCoin testnet'} yet. You can skip this step.
         </WrfAlert>
       ) : !supportsWebUSB ? (
         <WrfAlert severity="info">
@@ -837,7 +867,7 @@ function CompleteStep({ completedSteps, completeStep }: CompleteStepProps) {
   // Mark onboarding complete on mount
   useEffect(() => {
     console.info('[onboarding]', 'onboarding_completed');
-    completeStep(3, {});
+    completeStep(onboardingStepIndex('complete'), {});
     // Only run once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -864,11 +894,14 @@ function CompleteStep({ completedSteps, completeStep }: CompleteStepProps) {
     return 'Unknown';
   })();
 
-  const tokensClaimed = !!completedSteps[1]?.txHash;
-  const faucetUnavailable = !!completedSteps[1]?.faucetUnavailable;
-  const faucetPending = !!completedSteps[1]?.faucetPending;
-  const hardwareSkipped = !!completedSteps[2]?.skipped;
-  const hardwareConnected = !!completedSteps[2]?.hardwareConnected;
+  // Undefined on mainnet, which has no Fund step.
+  const fund = completedSteps[onboardingStepIndex('fund')];
+  const tokensClaimed = !!fund?.txHash;
+  const faucetUnavailable = !!fund?.faucetUnavailable;
+  const faucetPending = !!fund?.faucetPending;
+  const hardware = completedSteps[onboardingStepIndex('hardware')];
+  const hardwareSkipped = !!hardware?.skipped;
+  const hardwareConnected = !!hardware?.hardwareConnected;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, textAlign: 'center' }}>
@@ -888,7 +921,9 @@ function CompleteStep({ completedSteps, completeStep }: CompleteStepProps) {
           </li>
           <li>
             <Typography variant="body2">
-              Tokens: {tokensClaimed ? 'Claimed' : faucetPending ? 'Claim awaiting confirmation (check your wallet)' : faucetUnavailable ? 'Faucet not funded yet' : 'Skipped'}
+              {IS_MAINNET
+                ? 'Balance: a new mainnet wallet starts at zero'
+                : `Tokens: ${tokensClaimed ? 'Claimed' : faucetPending ? 'Claim awaiting confirmation (check your wallet)' : faucetUnavailable ? 'Faucet not funded yet' : 'Skipped'}`}
             </Typography>
           </li>
           <li>
@@ -961,7 +996,7 @@ function CompleteStep({ completedSteps, completeStep }: CompleteStepProps) {
             Connect Weather Sensor
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Start earning rewards by contributing weather data.
+            {IS_MAINNET ? 'Register your station and contribute weather data.' : 'Start earning rewards by contributing weather data.'}
           </Typography>
           <WrfButton variant="outline" onClick={() => navigate('/weather/onboarding')} fullWidth>
             Connect Weather Sensor
@@ -1057,14 +1092,14 @@ export default function OnboardingPage() {
         if (returnTo) navigate(returnTo);
       }} />;
     }
-    switch (currentStep) {
-    case 0:
+    switch (ONBOARDING_STEPS[currentStep]?.key) {
+    case 'wallet':
       return <WalletSetupStep completeStep={completeStep} />;
-    case 1:
+    case 'fund':
       return <FundWalletStep walletAddress={walletAddress} completeStep={completeStep} />;
-    case 2:
+    case 'hardware':
       return <HardwareWalletStep completeStep={completeStep} skipStep={skipStep} />;
-    case 3:
+    case 'complete':
       return <CompleteStep completedSteps={completedSteps} completeStep={completeStep} />;
     default:
       return null;
@@ -1077,7 +1112,9 @@ export default function OnboardingPage() {
         Welcome to WRFCoin
       </Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 4, textAlign: 'center' }}>
-        Let's get your testnet wallet set up. Testnet WRF has no monetary value.
+        {IS_MAINNET
+          ? `Set up your wallet for ${NETWORK_NAME}. This is not the testnet: a new wallet here starts at zero.`
+          : 'Let\'s get your testnet wallet set up. Testnet WRF has no monetary value.'}
       </Typography>
 
       {/* Network mismatch warning */}
@@ -1104,7 +1141,8 @@ export default function OnboardingPage() {
         ))}
       </Stepper>
 
-      {/* Before a wallet exists: the passkey wallet first (owner 2026-11-01), then the faucet's terms. */}
+      {/* Before a wallet exists: the passkey wallet first (owner 2026-11-01), then the faucet's terms
+          (or, on mainnet, what is different there). */}
       {walletStep && forForecast && (
         <WrfAlert severity="info" sx={{ mb: 3 }} data-testid="onboarding-forecast-needs-phrase">{FORECAST_NEEDS_PHRASE}</WrfAlert>
       )}
@@ -1112,7 +1150,7 @@ export default function OnboardingPage() {
       {walletStep && (
         <>
           {forForecast ? null : <PasskeyWalletPrimary />}
-          <FaucetTermsNotice />
+          {IS_MAINNET ? <MainnetFactsNotice /> : <FaucetTermsNotice />}
         </>
       )}
 
