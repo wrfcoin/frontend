@@ -6,6 +6,8 @@
 // explanation and a way to ask for help instead.
 import { jest } from '@jest/globals';
 import React from 'react';
+import { normalizeMyStations } from '../../../services/apiClient/stationRegistrationService';
+import { ownsServerStation } from '../../../services/myStationsCheck';
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
@@ -120,6 +122,32 @@ describe('PostQuantumCard station notice', () => {
     await mount({ hasPhoneStation: never, hasServerStation: never });
     expect(screen.getByTestId('pq-station-checking-notice')).toHaveTextContent(PQ_STATION_CHECKING_NOTICE);
     expect(screen.queryByRole('button', { name: /Upgrade to Post-Quantum/ })).toBeNull();
+  });
+
+  it.each([{}, { truncated: 'true' }, { truncated: null }])(
+    'waits when the station list lacks a completeness answer (%j)', async fields => {
+      await mount({
+        hasPhoneStation: async () => false,
+        hasServerStation: async () => ownsServerStation(normalizeMyStations({ success: true, stations: [], ...fields })),
+      });
+      expect(screen.getByTestId('pq-station-unknown-notice')).toBeInTheDocument();
+      expectDeferred();
+    },
+  );
+
+  it('requires a complete answer again at confirmation', async () => {
+    let list: unknown = { success: true, stations: [], truncated: false };
+    await mount({
+      hasPhoneStation: async () => false,
+      hasServerStation: async () => ownsServerStation(normalizeMyStations(list)),
+    });
+    await openConfirm();
+    typePassword();
+    await tickAccountNotices();
+    list = { success: true, stations: [] };
+    await act(async () => { fireEvent.click(submit()); });
+    expect(screen.getByTestId('pq-station-unknown-notice')).toBeInTheDocument();
+    expectDeferred();
   });
 
   it('checks again right before signing: a station registered meanwhile stops the upgrade', async () => {
