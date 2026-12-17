@@ -25,29 +25,35 @@ async function getNonceAndFee(from: string): Promise<{ nonce: string; feeBaseUni
 
 /** Confirmation needs a fresh review: the quote (nonce, fee) moved or can no longer be read. */
 export const QUOTE_CHANGED_MESSAGE = 'The network fee or nonce changed. Review the transfer again.';
-/** Confirmation stops: amount + fee no longer fits the latest balance, or the balance cannot be read. */
-export const BALANCE_CHANGED_MESSAGE = 'Your available balance no longer covers the amount plus the network fee. Review the transfer again.';
+/** Even a change that leaves the transfer affordable would change the displayed remainder. */
+export const BALANCE_CHANGED_MESSAGE = 'Your available balance changed or could not be read. Refresh the wallet and review the transfer again.';
 
 /** The spendable balance the backend reads from the node now, exact base units. */
 async function getAvailable(from: string): Promise<bigint> {
-  const response = await client.get<{ balance?: unknown; available?: unknown }>(`/wallet/${nativeAddress(from)}`);
-  return BigInt(requireExactBaseUnits(response.balance ?? response.available, 'wallet balance'));
+  try {
+    const response = await client.get<{ balance?: unknown; available?: unknown }>(`/wallet/${nativeAddress(from)}`);
+    const units = requireExactBaseUnits(response.balance ?? response.available, 'wallet balance');
+    if (!/^\d+$/.test(units)) throw new Error();
+    return BigInt(units);
+  } catch {
+    throw new Error(BALANCE_CHANGED_MESSAGE);
+  }
 }
 
 /**
- * Checked right before a reviewed transfer is submitted (password and device paths): the nonce and the
- * network fee read now must be exactly what the user reviewed, and the latest balance must cover amount +
- * fee. Any difference, or anything that cannot be read, needs a fresh review. The fee is never signed;
- * this only stops a send the chain would charge differently or refuse.
+ * Before submission the nonce, fee and spendable balance must match the review.
+ * Neither the balance nor the fee is part of the transfer authorization.
  */
 export async function assertReviewedQuoteStillHolds(p: TransferPreview): Promise<void> {
   if (p.feeBaseUnits === undefined) throw new Error(QUOTE_CHANGED_MESSAGE);
   let now: { nonce: string; feeBaseUnits?: string };
   try { now = await getNonceAndFee(p.from); } catch { throw new Error(QUOTE_CHANGED_MESSAGE); }
   if (now.nonce !== p.nonce || now.feeBaseUnits !== p.feeBaseUnits) throw new Error(QUOTE_CHANGED_MESSAGE);
-  let available: bigint;
-  try { available = await getAvailable(p.from); } catch { throw new Error(BALANCE_CHANGED_MESSAGE); }
-  if (BigInt(p.amountBaseUnits) + BigInt(p.feeBaseUnits) > available) throw new Error(BALANCE_CHANGED_MESSAGE);
+  const available = await getAvailable(p.from);
+  if (p.reviewedBalanceBaseUnits !== available.toString()
+    || BigInt(p.amountBaseUnits) + BigInt(p.feeBaseUnits) > available) {
+    throw new Error(BALANCE_CHANGED_MESSAGE);
+  }
 }
 
 /**
@@ -78,6 +84,8 @@ export interface TransferPreview {
   readonly networkId: NetworkId;
   /** The burned network fee the node will charge, in base units, when the network reported it ("0": none). */
   readonly feeBaseUnits?: string;
+  /** Spendable balance for this review only. Absent when the fee is unavailable. */
+  readonly reviewedBalanceBaseUnits?: string;
 }
 
 // Native addresses have no mixed-case checksum; accept the canonical format
@@ -111,7 +119,10 @@ export async function previewVaultTransfer(fromInput: string, to: string, amount
   const { nonce, feeBaseUnits } = await getNonceAndFee(from);
   const p = Object.freeze({
     from, to, amountBaseUnits, nonce, chainId: WRFCOIN_CHAIN_ID, networkId: WRFCOIN_NETWORK_ID,
-    ...(feeBaseUnits === undefined ? {} : { feeBaseUnits }),
+    ...(feeBaseUnits === undefined ? {} : {
+      feeBaseUnits,
+      reviewedBalanceBaseUnits: (await getAvailable(from)).toString(),
+    }),
   } as const);
   validatePreview(p);
   return p;

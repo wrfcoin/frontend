@@ -172,6 +172,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
       // covers both, or the block refuses the transfer after it was "submitted".
       if (next.feeBaseUnits === undefined) { setError(FEE_UNAVAILABLE_MESSAGE); return; }
       if (availableBase === null) { setError(BALANCE_UNKNOWN_MESSAGE); return; }
+      if (next.reviewedBalanceBaseUnits !== availableBase.toString()) { setError(BALANCE_CHANGED_MESSAGE); return; }
       if (BigInt(next.amountBaseUnits) + BigInt(next.feeBaseUnits) > availableBase) {
         setError(exceedsWithFeeMessage(decimal(next.feeBaseUnits)));
         return;
@@ -179,14 +180,25 @@ export default function VaultSend({ address, availableUnits }: { address: string
       setDevice(await checkThisDeviceCanSend(next).catch(() => null));
       setPreview(next);
     }
-    catch { setError(PREPARE_FAILED_MESSAGE); }
+    catch (e) {
+      setError(e instanceof Error && e.message === BALANCE_CHANGED_MESSAGE ? BALANCE_UNKNOWN_MESSAGE : PREPARE_FAILED_MESSAGE);
+    }
     finally { inFlight.current = false; setBusy(false); }
   };
-  // Confirmation only for a review with a valid fee quote that the known balance covers (both paths).
-  const reviewAffordable = (p: TransferPreview) => p.feeBaseUnits !== undefined && availableBase !== null
-    && BigInt(p.amountBaseUnits) + BigInt(p.feeBaseUnits) <= availableBase;
+  // A refreshed panel must never silently change the amount left on an open review.
+  const remaining = preview?.feeBaseUnits !== undefined && availableBase !== null
+    && preview.reviewedBalanceBaseUnits === availableBase.toString()
+    ? availableBase - BigInt(preview.amountBaseUnits) - BigInt(preview.feeBaseUnits)
+    : null;
+  const stale = preview !== null && (remaining === null || remaining < 0n);
+  useEffect(() => {
+    if (!stale) return;
+    setPreview(null);
+    setError(availableBase === null ? BALANCE_UNKNOWN_MESSAGE : BALANCE_CHANGED_MESSAGE);
+  }, [stale, availableBase]);
+
   const confirmWithDevice = async () => {
-    if (!preview || inFlight.current || !reviewAffordable(preview)) return;
+    if (!preview || inFlight.current || stale) return;
     inFlight.current = true; setBusy(true); setError('');
     try { setHash((await submitDeviceTransfer(preview, to => guard.refusal(to, Date.now()))).txHash); setPreview(null); }
     catch (e) {
@@ -203,8 +215,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
     } finally { inFlight.current = false; setBusy(false); }
   };
   const confirm = async () => {
-    if (!preview || inFlight.current) return;
-    if (!reviewAffordable(preview)) { if (password.current) password.current.value = ''; setPreview(null); setError(FEE_UNAVAILABLE_MESSAGE); return; }
+    if (!preview || inFlight.current || stale) return;
     // Checked again at the moment of signing (device key or password): the allowlist may have been turned on since the review.
     const refusal = guard.refusal(preview.to, Date.now()) ?? chainCheck(preview.to);
     if (refusal) { if (password.current) password.current.value = ''; setPreview(null); setError(refusal); return; }
@@ -234,7 +245,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
   const deviceSigns = device?.ok === true && guard.ready && !keyRequired && hybridPqSuite === null;
   const fallbackNote = deviceFallbackMessage(device);
 
-  const stage: 'form' | 'review' | 'submitted' = hash ? 'submitted' : preview ? 'review' : 'form';
+  const stage: 'form' | 'review' | 'submitted' = hash ? 'submitted' : preview && !stale ? 'review' : 'form';
   const title = stage === 'submitted' ? 'Transfer submitted' : stage === 'review' ? 'Review transfer' : 'Send WRF';
   const available = availableUnits != null && /^\d+$/.test(availableUnits) ? decimal(availableUnits) : null;
 
@@ -296,7 +307,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
           </Box>
         )}
 
-        {stage === 'review' && preview && (
+        {stage === 'review' && preview && remaining !== null && (
           <Box>
             <Box sx={{ textAlign: 'center', mb: 2 }}>
               <Typography sx={{ fontSize: '0.6875rem', fontWeight: 600, color: palette.text.muted, textTransform: 'uppercase', letterSpacing: '0.08em' }}>You are sending</Typography>
@@ -319,6 +330,10 @@ export default function VaultSend({ address, availableUnits }: { address: string
               <Typography component="dd" sx={ddSx}>{UNKNOWN_RECIPIENT_MESSAGE}</Typography>
               <Typography component="dt" sx={dtSx}>Network fee</Typography>
               <Typography component="dd" sx={ddSx} data-testid="send-review-fee">{networkFeeLabel(preview.feeBaseUnits, decimal)}</Typography>
+              <Typography component="dt" sx={dtSx}>Balance after</Typography>
+              <Typography component="dd" sx={{ ...ddSx, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }} data-testid="send-review-remaining">
+                {decimal(remaining.toString())} WRF
+              </Typography>
               <Typography component="dt" sx={dtSx}>Base units</Typography>
               <Typography component="dd" sx={{ ...ddSx, fontFamily: mono }}>{preview.amountBaseUnits}</Typography>
               <Typography component="dt" sx={dtSx}>Nonce</Typography>

@@ -20,7 +20,7 @@ const FEE0 = '"transfer_fee":{"active":false,"scheduled":false,"base_units":"0"}
 const NONCE7 = `{"nonce":"7",${FEE0}}`;
 const BALANCE = '{"balance":"100000000000"}';
 const answer = (url: unknown) => String(url).endsWith('/send') ? '{"hash":"h"}' : String(url).endsWith('/nonce') ? NONCE7 : BALANCE;
-const p = { ...pNoFee, feeBaseUnits: '0' } as const;
+const p = { ...pNoFee, feeBaseUnits: '0', reviewedBalanceBaseUnits: '100000000000' } as const;
 beforeEach(async () => {
   localStorage.clear(); sessionStorage.clear(); features.walletSend = true;
   await saveVault(vector.signer.mnemonic, p.from, 'public test password');
@@ -47,17 +47,18 @@ it('released signers cannot sign again', () => {
   account.destroy!();
   expect(() => account.sign(new Uint8Array([1]))).toThrow('released');
 });
-it('reads only the exact same-origin nonce and submits only the signed body once', async () => {
+it('reads the same-origin quote and balance and submits only the signed body once', async () => {
   const fetch = jest.fn<typeof globalThis.fetch>();
   globalThis.fetch = fetch;
   fetch.mockResolvedValueOnce(new Response(NONCE7, { status: 200 }));
+  fetch.mockResolvedValueOnce(new Response(BALANCE, { status: 200 }));
   expect(await previewVaultTransfer(p.from, p.to, '1.50000000')).toEqual(p);
   fetch.mockResolvedValueOnce(new Response(NONCE7, { status: 200 }));
   fetch.mockResolvedValueOnce(new Response(BALANCE, { status: 200 }));
   fetch.mockResolvedValueOnce(new Response('{"hash":"test-submission","settled":false}', { status: 202 }));
   expect(await submitVaultTransfer(p, 'public test password')).toEqual({ txHash: 'test-submission', status: 'submitted' });
-  expect(fetch.mock.calls.map(([url]) => url)).toEqual([`/api/wallet/${p.from}/nonce`, `/api/wallet/${p.from}/nonce`, `/api/wallet/${p.from}`, '/api/wallet/send']);
-  expect(JSON.parse(fetch.mock.calls[3][1]!.body as string)).toEqual({ from: p.from, to: p.to, amount: p.amountBaseUnits, nonce: p.nonce,
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([`/api/wallet/${p.from}/nonce`, `/api/wallet/${p.from}`, `/api/wallet/${p.from}/nonce`, `/api/wallet/${p.from}`, '/api/wallet/send']);
+  expect(JSON.parse(fetch.mock.calls[4][1]!.body as string)).toEqual({ from: p.from, to: p.to, amount: p.amountBaseUnits, nonce: p.nonce,
     auth_pubkey: vector.signer.ed25519_public_key_hex, auth_signature: vector.case.signature_hex });
 }, 30000);
 it('changed nonce (rechecked after the KDF, before submit) and gate-off never post', async () => {
@@ -119,7 +120,7 @@ it('POST /api/wallet/send carries exactly Content-Type: application/json (edge 4
   expect(headers.get('content-type')).not.toMatch(/charset/i);
 }, 30000);
 it('mixed-case own address is lowercased: nonce URL is canonical and signing matches lowercase', async () => {
-  const fetch = jest.fn<typeof globalThis.fetch>(async () => new Response(NONCE7, { status: 200 }));
+  const fetch = jest.fn<typeof globalThis.fetch>(async url => new Response(answer(url), { status: 200 }));
   globalThis.fetch = fetch;
   const mixed = '0x' + p.from.slice(2).split('').map((c, i) => (i % 2 ? c.toUpperCase() : c)).join('');
   expect(mixed).not.toBe(p.from);
@@ -136,6 +137,7 @@ it('network fee: carries the burned fee from the nonce answer into the preview, 
   fetch.mockResolvedValueOnce(new Response(JSON.stringify({
     nonce: '7', transfer_fee: { active: true, scheduled: true, base_units: '5000', wrf: '0.00005', burned: true },
   }), { status: 200 }));
+  fetch.mockResolvedValueOnce(new Response(BALANCE, { status: 200 }));
   const preview = await previewVaultTransfer(p.from, p.to, '1.50000000');
   expect(preview).toEqual({ ...p, feeBaseUnits: '5000' });
   // The signed body is the same with or without a fee: the node declares and charges it.
@@ -182,7 +184,7 @@ it('Codex repro 3: a fee that activates during the security-key prompt stops the
       : String(url).endsWith('/send') ? '{"hash":"h"}' : '{"balance":"150000000"}',
     { status: 200 }));
   globalThis.fetch = fetch;
-  const reviewed = { ...p, feeBaseUnits: '0' };
+  const reviewed = { ...p, feeBaseUnits: '0', reviewedBalanceBaseUnits: '150000000' };
   const coSign = jest.fn(async () => { fee = '5000'; return { assertion: 'x' }; });
   await expect(submitVaultTransfer(reviewed, 'public test password', coSign)).rejects.toThrow(QUOTE_CHANGED_MESSAGE);
   expect(coSign).toHaveBeenCalledTimes(1);

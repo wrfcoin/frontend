@@ -183,6 +183,7 @@ describe('Stage 2D PQ wallet client & hybrid vault transfer', () => {
       chainId: '888',
       networkId: 'testnet' as const,
       feeBaseUnits: '0',
+      reviewedBalanceBaseUnits: '1000000000',
     };
     const res = await submitVaultTransfer(preview, 'correct-password', undefined, {
       hybridPqSuite: CryptoSuiteId.HybridEd25519MlDsa65,

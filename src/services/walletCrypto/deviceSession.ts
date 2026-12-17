@@ -181,6 +181,8 @@ export async function submitDeviceTransfer(
     amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce), sessionPublicKey: device.publicKeyHex,
   });
   const signature = bytesToHex(await device.sign(message));
+  // A balance or quote change while the device was signing invalidates the review.
+  await assertReviewedQuoteStillHolds(p);
   const response = await client.post<{ hash?: string }>('/wallet/send', {
     from: p.from, to: p.to, amount: p.amountBaseUnits, nonce: p.nonce,
     session_key_auth: { session_public_key: device.publicKeyHex, signature },
