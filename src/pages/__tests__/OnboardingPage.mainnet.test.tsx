@@ -8,7 +8,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 // VITE_FAUCET_OPEN is set by mistake on purpose: a mainnet build must ignore it.
 Reflect.set(globalThis, '__VITE_ENV__', {
   VITE_WRFCOIN_CHAIN_ID: '111', VITE_WRFCOIN_NETWORK_ID: 'mainnet', VITE_FAUCET_OPEN: 'true',
-  VITE_PUBLIC_READONLY_PATHS: 'true', VITE_ENABLE_PASSKEY_WALLET: 'true',
+  VITE_PUBLIC_READONLY_PATHS: 'true', VITE_ENABLE_PASSKEY_WALLET: 'true', VITE_ENABLE_CHAIN_PROTECTIONS: 'true',
 });
 
 await jest.unstable_mockModule('../../contexts/WalletContext.jsx', () => ({
@@ -45,7 +45,8 @@ it('the wallet step says what is different on mainnet and offers no test coins',
 
 it('finishing the wallet goes past any funding to the end, without one faucet request', async () => {
   render(<OnboardingPage />);
-  fireEvent.click(screen.getByRole('button', { name: /recovery phrase/ }));
+  expect(screen.queryByTestId('onboarding-passkey-primary')).toBeNull();
+  expect(screen.queryByTestId('onboarding-phrase-toggle')).toBeNull();
   fireEvent.click(screen.getByText('Finish 12-word setup'));
   expect(await screen.findByTestId('hardware-unsupported')).toHaveTextContent('not supported on WRFCoin Mainnet yet');
   expect(text()).not.toMatch(/Fund|faucet/i);
@@ -53,6 +54,7 @@ it('finishing the wallet goes past any funding to the end, without one faucet re
   await waitFor(() => expect(text()).toContain('You\'re All Set!'));
   expect(text()).toContain('Balance: a new mainnet wallet starts at zero');
   expect(text()).toContain('Hardware Wallet: Skipped');
+  expect(screen.getByText('Review security key options')).toBeInTheDocument();
   expect(text()).not.toMatch(/Tokens:|testnet wallet|WRFCoin testnet|faucet/i);
   expect(fetchMock).not.toHaveBeenCalled();
 });

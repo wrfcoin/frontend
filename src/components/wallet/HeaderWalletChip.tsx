@@ -1,3 +1,4 @@
+import { IS_MAINNET } from '../../config/network';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Menu from '@mui/material/Menu';
@@ -80,7 +81,7 @@ export default function HeaderWalletChip() {
         <RowIcon fontSize="small" aria-hidden />
         <span className="wallet-chip-row-text">
           <span className="wallet-chip-row-title">
-            {address ? `${WALLET_KIND_LABEL[kind]} wallet` : `Add a ${WALLET_KIND_NAME[kind]}`}
+            {address ? `${WALLET_KIND_LABEL[kind]} wallet` : IS_MAINNET && kind === 'passkey' ? 'Use an existing passkey' : `Add a ${WALLET_KIND_NAME[kind]}`}
           </span>
           {address && (
             <span className="wallet-chip-row-sub">

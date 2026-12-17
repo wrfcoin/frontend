@@ -1,3 +1,4 @@
+import { IS_MAINNET } from '../../config/network';
 import React, { useEffect, useState } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
@@ -63,7 +64,7 @@ interface TabProps {
 function WalletTab({ kind, selected, address, status, href, onSelect }: TabProps) {
   const label = kind === 'passkey' ? 'Passkey wallet' : 'Phrase wallet';
   const Icon = kind === 'passkey' ? FingerprintIcon : KeyOutlinedIcon;
-  const detail = address ? shortAddress(address) : 'Add';
+  const detail = address ? shortAddress(address) : IS_MAINNET && kind === 'passkey' ? 'Open existing' : 'Add';
   return (
     <ButtonBase
       component="a"

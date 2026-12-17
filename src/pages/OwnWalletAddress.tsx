@@ -1,3 +1,4 @@
+import { IS_MAINNET } from '../config/network';
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
@@ -199,12 +200,12 @@ export default function OwnWalletAddress() {
           data-testid="wallet-locked"
         >
           <WrfEmptyState
-            icon={FEATURES.passkeyWallet ? FingerprintIcon : LockOutlinedIcon}
-            title={FEATURES.passkeyWallet ? PASSKEY_LOCKED_TITLE : LOCKED_TITLE}
-            description={FEATURES.passkeyWallet ? PASSKEY_LOCKED_DESCRIPTION : LOCKED_DESCRIPTION}
+            icon={FEATURES.passkeyWallet && !IS_MAINNET ? FingerprintIcon : LockOutlinedIcon}
+            title={FEATURES.passkeyWallet && !IS_MAINNET ? PASSKEY_LOCKED_TITLE : LOCKED_TITLE}
+            description={FEATURES.passkeyWallet && !IS_MAINNET ? PASSKEY_LOCKED_DESCRIPTION : LOCKED_DESCRIPTION}
             sx={{ pb: 3, background: 'transparent' }}
           />
-          {FEATURES.passkeyWallet ? (
+          {FEATURES.passkeyWallet && !IS_MAINNET ? (
             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', justifyContent: 'center', pt: 0, pb: 5, px: 3 }} data-testid="wallet-locked-passkey-first">
               <WrfButton variant="primary" startIcon={<FingerprintIcon fontSize="small" />} onClick={() => navigate(PASSKEY_WALLET_PATH)}>
                 {hasPasskey ? 'Open my passkey wallet' : 'Create with Face ID or fingerprint'}
@@ -215,9 +216,15 @@ export default function OwnWalletAddress() {
             </Box>
           ) : (
             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', justifyContent: 'center', pt: 0, pb: 5, px: 3 }}>
-              <WrfButton variant="primary" onClick={openSetup}>Unlock wallet</WrfButton>
-              <WrfButton variant="outline" onClick={openSetup}>Create new wallet</WrfButton>
-              <WrfButton variant="outline" onClick={openSetup}>Import recovery phrase</WrfButton>
+              <WrfButton variant="primary" onClick={openSetup}>
+                {IS_MAINNET && !hasVault ? 'Set up a wallet with recovery words' : 'Unlock wallet'}
+              </WrfButton>
+              {IS_MAINNET && FEATURES.passkeyWallet && (
+                <WrfButton variant="ghost" onClick={() => navigate(PASSKEY_WALLET_PATH)}>Use an existing passkey</WrfButton>
+              )}
+              {IS_MAINNET && hasVault && removeWallet}
+              {!IS_MAINNET && <WrfButton variant="outline" onClick={openSetup}>Create new wallet</WrfButton>}
+              {!IS_MAINNET && <WrfButton variant="outline" onClick={openSetup}>Import recovery phrase</WrfButton>}
             </Box>
           )}
         </Box>
