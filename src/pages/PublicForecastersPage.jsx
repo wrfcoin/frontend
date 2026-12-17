@@ -7,6 +7,7 @@ import {
   CopyButton, FORECASTING_GUIDE_HREF, GuideLink, NOT_YET_LABEL, PERIODS, PeriodTabs, useForecasterThemeVars, Unavailable, When,
   count, splitBaseUnits,
 } from './publicForecastersShared';
+import { IS_MAINNET } from '../config/network';
 import './PublicForecastersPage.css';
 
 /**
@@ -106,7 +107,7 @@ export default function PublicForecastersPage() {
         <div>
           <h1>Forecasters</h1>
           <p className="fc-lede">
-            Who is forecasting on the testnet and how their track record is building. Forecasts are scored for skill
+            Who is forecasting on {IS_MAINNET ? 'mainnet' : 'the testnet'} and how their track record is building. Forecasts are scored for skill
             against later observations; anyone with a wallet can take part.
           </p>
           <p className="fc-note" data-testid="practice-score-note">
