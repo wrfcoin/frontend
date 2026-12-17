@@ -88,7 +88,7 @@ describe('ConnectStationPage with a passkey owner (Phase 1)', () => {
     expect(screen.getByText('Use your passkey wallet')).toBeInTheDocument();
     expect(screen.getByText(PASSKEY_ADDRESS)).toBeInTheDocument();
     expect(screen.getByText(/not earning yet/)).toBeInTheDocument();
-    expect(screen.queryByText('Stations need a 12-word wallet')).toBeNull();
+    expect(screen.queryByText('Stations need a phrase wallet')).toBeNull();
     expect(screen.queryByText('Set up or unlock your wallet first')).toBeNull();
   });
 
@@ -128,7 +128,7 @@ describe('ConnectStationPage with a passkey owner (Phase 1)', () => {
     savePasskey();
     const { container } = render(<ConnectStationPage />);
     const text = container.textContent ?? '';
-    expect(screen.getByText('Use your 12-word wallet')).toBeInTheDocument();
+    expect(screen.getByText('Use your phrase wallet')).toBeInTheDocument();
     expect(screen.queryByText('Use your signed-in wallet')).toBeNull();
     expect(screen.getByText(/earns rewards once it is registered on chain/)).toBeInTheDocument();
     expect(text.indexOf(OWNED)).toBeGreaterThan(-1);
@@ -144,15 +144,15 @@ describe('ConnectStationPage with a passkey owner (Phase 1)', () => {
     }));
     const { container } = render(<ConnectStationPage />);
     const text = container.textContent ?? '';
-    expect(text.indexOf('Unlock your 12-word wallet')).toBeGreaterThan(-1);
-    expect(text.indexOf('Unlock your 12-word wallet')).toBeLessThan(text.indexOf('Use your passkey wallet'));
+    expect(text.indexOf('Unlock your phrase wallet')).toBeGreaterThan(-1);
+    expect(text.indexOf('Unlock your phrase wallet')).toBeLessThan(text.indexOf('Use your passkey wallet'));
   });
 
   it('passkey only: the passkey card is the only wallet offered (no 12-word card, no earning line)', () => {
     savePasskey();
     render(<ConnectStationPage />);
     expect(screen.getByText('Use your passkey wallet')).toBeInTheDocument();
-    expect(screen.queryByText('Use your 12-word wallet')).toBeNull();
+    expect(screen.queryByText('Use your phrase wallet')).toBeNull();
     expect(screen.queryByText(/earns rewards once it is registered on chain/)).toBeNull();
   });
 
@@ -161,7 +161,7 @@ describe('ConnectStationPage with a passkey owner (Phase 1)', () => {
     savePasskey();
     render(<ConnectStationPage />);
     expect(screen.queryByText('Use your passkey wallet')).toBeNull();
-    expect(screen.getByText('Stations need a 12-word wallet')).toBeInTheDocument();
+    expect(screen.getByText('Stations need a phrase wallet')).toBeInTheDocument();
   });
 
   it('confirm and success screens mark a passkey owner as not earning yet, with no reward progress panel', async () => {

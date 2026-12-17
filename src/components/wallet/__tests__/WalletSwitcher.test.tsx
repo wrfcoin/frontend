@@ -48,10 +48,11 @@ describe('WalletSwitcher', () => {
     const passkeyTab = screen.getByTestId('wallet-switcher-passkey');
     const phraseTab = screen.getByTestId('wallet-switcher-phrase');
     expect(passkeyTab).toHaveAttribute('aria-current', 'page');
+    expect(phraseTab).toHaveTextContent("Phrase wallet");
     expect(phraseTab).not.toHaveAttribute('aria-current');
     expect(passkeyTab).toHaveTextContent(shortAddress(passkeyAddress));
     expect(phraseTab).toHaveTextContent(`${shortAddress(VAULT_ADDRESS)}Locked`);
-    expect(screen.getByTestId('wallet-switcher-note')).toHaveTextContent('Weather stations join with the 12-word wallet');
+    expect(screen.getByTestId('wallet-switcher-note')).toHaveTextContent('Weather stations join with the phrase wallet');
   });
 
   it('switching opens the other page in the app', () => {

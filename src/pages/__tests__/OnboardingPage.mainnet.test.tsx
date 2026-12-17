@@ -45,7 +45,7 @@ it('the wallet step says what is different on mainnet and offers no test coins',
 
 it('finishing the wallet goes past any funding to the end, without one faucet request', async () => {
   render(<OnboardingPage />);
-  fireEvent.click(screen.getByRole('button', { name: /12-word recovery phrase/ }));
+  fireEvent.click(screen.getByRole('button', { name: /recovery phrase/ }));
   fireEvent.click(screen.getByText('Finish 12-word setup'));
   expect(await screen.findByTestId('hardware-unsupported')).toHaveTextContent('not supported on WRFCoin Mainnet yet');
   expect(text()).not.toMatch(/Fund|faucet/i);

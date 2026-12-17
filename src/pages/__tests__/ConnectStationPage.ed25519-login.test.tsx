@@ -202,7 +202,7 @@ describe('ConnectStationPage first-party ed25519 wallet', () => {
   it('tells the user the wallet is not saved in the app and the phrase is the only recovery', async () => {
     render(<ConnectStationPage />);
     expect(
-      screen.getByText(/This wallet is not saved in this app or in your browser\. After you leave this page, your 12-word recovery phrase is the only way to recover it\./),
+      screen.getByText(/This wallet is not saved in this app or in your browser\. After you leave this page, your recovery phrase is the only way to recover it\./),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Create a new wallet' }));

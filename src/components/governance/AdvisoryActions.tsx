@@ -190,7 +190,7 @@ export function AdvisoryActionsProvider({ children, credentials }: { children: R
         {choices.length === 0 ? (
           <WrfAlert severity="info" data-testid="advisory-no-wallet">
             To propose or vote, open a wallet on this device: a <RouterLink to={PASSKEY_WALLET_PATH}>passkey wallet</RouterLink> or
-            your <RouterLink to={PHRASE_WALLET_PATH}>12-word wallet</RouterLink>.
+            your <RouterLink to={PHRASE_WALLET_PATH}>phrase wallet</RouterLink>.
           </WrfAlert>
         ) : (
           <Box role="radiogroup" aria-label="Sign with" sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -206,7 +206,7 @@ export function AdvisoryActionsProvider({ children, credentials }: { children: R
                 disabled={busy}
                 onClick={() => setChosen(c.kind)}
               >
-                {c.kind === 'passkey' ? 'Passkey wallet' : '12-word wallet'} · {shortAddress(c.address)}
+                {c.kind === 'passkey' ? 'Passkey wallet' : 'phrase wallet'} · {shortAddress(c.address)}
               </WrfButton>
             ))}
           </Box>

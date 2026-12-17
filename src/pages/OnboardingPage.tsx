@@ -1,3 +1,4 @@
+import RecoveryLength, { type PhraseStrength } from '../components/wallet/RecoveryLength';
 import React, { useState, useEffect, lazy, Suspense, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Stepper, Step, StepLabel, Box, Typography, CircularProgress, Collapse } from '@mui/material';
@@ -123,23 +124,23 @@ export const PASSKEY_PRIMARY_NOTE =
   + (IS_MAINNET ? 'keep only small amounts on it.' : 'keep test-sized amounts on it.');
 /**
  * Under the passkey create buttons: what a passkey wallet can't do yet, so a newcomer who wants to earn picks the
- * 12-word wallet up front instead of finding out later. The chain can't register a passkey-owned station or take a
+ * phrase wallet up front instead of finding out later. The chain can't register a passkey-owned station or take a
  * passkey-signed forecast yet; remove this line when it can.
  */
 export const PASSKEY_EARNING_NOTE = IS_MAINNET
-  ? 'To register a weather station on chain, or to make a practice forecast, choose the 12-word wallet below: passkey wallets can\'t do those yet.'
-  : 'To connect a weather station that earns rewards, or to make a forecast, choose the 12-word wallet below: passkey wallets can\'t do those yet.';
-/** Shown when the visitor came from /forecast/new: forecasts need the 12-word wallet, so its section starts open. */
+  ? 'To register a weather station on chain, or to make a practice forecast, choose the phrase wallet below: passkey wallets can\'t do those yet.'
+  : 'To connect a weather station that earns rewards, or to make a forecast, choose the phrase wallet below: passkey wallets can\'t do those yet.';
+/** Shown when the visitor came from /forecast/new: forecasts need the phrase wallet, so its section starts open. */
 export const FORECAST_NEEDS_PHRASE =
-  'To make a forecast you need a wallet with 12 recovery words: passkey wallets can\'t sign a forecast yet. '
+  'To make a forecast you need a wallet with recovery words: passkey wallets can\'t sign a forecast yet. '
   + 'Create or open one below and you come straight back to your forecast.';
-export const PHRASE_ADVANCED_LABEL = 'Advanced: a wallet with a 12-word recovery phrase';
+export const PHRASE_ADVANCED_LABEL = 'Advanced: a wallet with a recovery phrase';
 export const PHRASE_ADVANCED_HINT =
-  'For people who want a written backup they control, or who already have 12 words. You will have to keep the words safe yourself.';
+  'For people who want a written backup they control, or who already have recovery words. You will have to keep the words safe yourself.';
 
 /**
  * The passkey wallet, offered first (owner GO 2026-11-01): a new person creates it here with one tap, and the
- * 12-word wallet moves to the Advanced section below. The click itself calls WebAuthn so the browser still
+ * phrase wallet moves to the Advanced section below. The click itself calls WebAuthn so the browser still
  * sees the user's gesture; the public credential record is saved and the passkey page takes over.
  * Only offered when the build serves /wallet/passkey (FEATURES.passkeyWallet).
  */
@@ -271,18 +272,19 @@ function WalletSetupStep({ completeStep }: WalletSetupStepProps) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [mnemonic, setMnemonic] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [strength, setStrength] = useState<PhraseStrength>(256);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
 
   const handleGenerateMnemonic = useCallback(async () => {
     try {
       const { walletManager } = await import('../utils/walletUtils.ts');
-      const phrase = await walletManager.generateNewMnemonic(128);
+      const phrase = await walletManager.generateNewMnemonic(strength);
       setMnemonic(phrase);
     } catch (err) {
       setCreateError('Failed to generate mnemonic. Please try again.');
     }
-  }, []);
+  }, [strength]);
 
   const handleCreateWallet = useCallback(async () => {
     setCreateError('');
@@ -316,7 +318,7 @@ function WalletSetupStep({ completeStep }: WalletSetupStepProps) {
 
     setCreating(true);
     try {
-      // frontend#438: the 12 words alone are the wallet (empty BIP-39 passphrase, the shared cross-wallet
+      // frontend#438: the recovery words alone are the wallet (empty BIP-39 passphrase, the shared cross-wallet
       // scheme). The password only encrypts this browser's copy of the words; it never enters the key.
       const { walletManager } = await import('../utils/walletUtils.ts');
       const info = await walletManager.createWalletFromMnemonic(mnemonic);
@@ -519,13 +521,16 @@ function WalletSetupStep({ completeStep }: WalletSetupStepProps) {
         />
         <Typography variant="body2" color="text.secondary" data-testid="create-password-scope">
           This password only locks this browser&apos;s copy of your wallet. It is not part of your recovery
-          phrase: the 12 words alone restore your wallet anywhere.
+          phrase: the recovery words alone restore your wallet anywhere.
         </Typography>
 
         {!mnemonic ? (
-          <WrfButton variant="secondary" onClick={handleGenerateMnemonic}>
-            Generate Mnemonic
-          </WrfButton>
+          <>
+            <RecoveryLength strength={strength} onChange={setStrength} disabled={creating} />
+            <WrfButton variant="secondary" onClick={handleGenerateMnemonic}>
+              Generate Mnemonic
+            </WrfButton>
+          </>
         ) : (
           <Box>
             <Typography variant="subtitle2" sx={{ mb: 1 }}>
@@ -1038,10 +1043,10 @@ export default function OnboardingPage() {
   const { isConnected, account, chainId } = useWallet();
   const [webWalletReady, setWebWalletReady] = useState(false);
   const navigate = useNavigate();
-  // A page that sent the visitor here to unlock the 12-word wallet (e.g. /connect-station) gets them back after.
+  // A page that sent the visitor here to unlock the phrase wallet (e.g. /connect-station) gets them back after.
   const returnTo = unlockReturnPath(useLocation()?.state);
-  // The 12-word wallet is Advanced when the passkey wallet is served; open at once if this browser holds one.
-  // Forecasts can only be signed by the 12-word wallet, so a visitor sent here from /forecast/new sees it open.
+  // The phrase wallet is Advanced when the passkey wallet is served; open at once if this browser holds one.
+  // Forecasts can only be signed by the phrase wallet, so a visitor sent here from /forecast/new sees it open.
   const forForecast = returnTo === '/forecast/new';
   const [phraseOpen, setPhraseOpen] = useState(() => !FEATURES.passkeyWallet || forForecast || Boolean(readSavedVaultAddress()));
   const walletStep = (isPublicBuild() && !webWalletReady) || currentStep === 0;
@@ -1154,7 +1159,7 @@ export default function OnboardingPage() {
         </>
       )}
 
-      {/* Step content. With the passkey wallet on, the 12-word wallet is the Advanced path; it starts open
+      {/* Step content. With the passkey wallet on, the phrase wallet is the Advanced path; it starts open
           only when this browser already holds one (so its owner can unlock it without hunting). */}
       {walletStep && FEATURES.passkeyWallet ? (
         <Box sx={{ mt: 2 }} data-testid="onboarding-phrase-advanced">

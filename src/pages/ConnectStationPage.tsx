@@ -1,3 +1,4 @@
+import RecoveryLength, { type PhraseStrength } from '../components/wallet/RecoveryLength';
 /**
  * ConnectStationPage — self-service weather-station registration.
  *
@@ -103,14 +104,14 @@ interface SessionWallet {
   publicKeyHex: string;
   /** First-party ed25519 account; its key signs login challenges only. */
   account: FirstPartyAccount;
-  /** 12-word mnemonic, present only for freshly created wallets. */
+  /** BIP-39 mnemonic, present only for freshly created wallets. */
   mnemonic?: string;
   imported: boolean;
 }
 
 /** Create a fresh first-party ed25519 session wallet from a new mnemonic. */
-export async function createFirstPartySessionWallet(): Promise<SessionWallet> {
-  const phrase = await walletManager.generateNewMnemonic(128);
+export async function createFirstPartySessionWallet(strength: PhraseStrength = 256): Promise<SessionWallet> {
+  const phrase = await walletManager.generateNewMnemonic(strength);
   if (!phrase) {
     throw new Error('Mnemonic generation failed.');
   }
@@ -149,8 +150,8 @@ interface WalletStepProps {
 
 /** Under the 12-word card when a passkey card is offered too: why this is the one to pick for earning now. */
 export const PHRASE_OWNER_EARNS = IS_MAINNET
-  ? 'Recommended: a station owned by your 12-word wallet can be registered on chain. The Mainnet page lists which activities currently earn WRF.'
-  : 'Recommended: a station owned by your 12-word wallet earns rewards once it is registered on chain.';
+  ? 'Recommended: a station owned by your phrase wallet can be registered on chain. The Mainnet page lists which activities currently earn WRF.'
+  : 'Recommended: a station owned by your phrase wallet earns rewards once it is registered on chain.';
 
 /** Which wallet owns the station: the 12-word (ed25519) wallet, or a passkey wallet (Phase 1, not earning yet). */
 export type OwnerKind = 'phrase' | 'passkey';
@@ -210,7 +211,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
   const publicBuild = isPublicBuild();
   // A passkey wallet saved in this browser (public material only). With FEATURES.passkeyStationOwner it can
   // sign in and own the station (owner decision 2026-11-09, Phase 1; it earns once core4 accepts passkey
-  // owners). Without the flag, such a visitor is told to make a 12-word wallet instead.
+  // owners). Without the flag, such a visitor is told to make a phrase wallet instead.
   const storedPasskey = useMemo(() => loadStoredPasskey(), []);
   const hasPasskeyWallet = storedPasskey !== null;
   const passkeyOwner = FEATURES.passkeyStationOwner ? storedPasskey : null;
@@ -220,7 +221,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
   );
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const [passkeyError, setPasskeyError] = useState('');
-  // A 12-word wallet saved in this browser but not unlocked (its public address only). With both kinds saved,
+  // A phrase wallet saved in this browser but not unlocked (its public address only). With both kinds saved,
   // the station always joins with this one, so the page offers to unlock it rather than to make another.
   const savedPhraseAddress = useMemo(() => readVault()?.address.toLowerCase() ?? null, []);
 
@@ -231,6 +232,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
   const [verifyIndices, setVerifyIndices] = useState<number[]>([]);
   const [verifyInputs, setVerifyInputs] = useState<Record<number, string>>({});
   const [createError, setCreateError] = useState('');
+  const [strength, setStrength] = useState<PhraseStrength>(256);
   const [creating, setCreating] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
 
@@ -241,7 +243,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
     try {
       // Client-side, non-custodial generation: BIP-39 mnemonic, then the
       // first-party ed25519/SLIP-0010 account derived from it.
-      const created = await createFirstPartySessionWallet();
+      const created = await createFirstPartySessionWallet(strength);
       const phrase = created.mnemonic ?? '';
       setCreateWallet(created);
       // Pick three distinct word positions for the backup challenge.
@@ -258,7 +260,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
     } finally {
       setCreating(false);
     }
-  }, []);
+  }, [strength]);
 
   const verificationPassed = useMemo(() => {
     if (!createWallet?.mnemonic) return false;
@@ -334,9 +336,9 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
       </WrfButton>
     </WrfCard>
   ) : null;
-  // A passkey that can own a station makes the "12-word wallet only" notices below wrong, so they hide.
+  // A passkey that can own a station makes the "phrase wallet only" notices below wrong, so they hide.
   const showPhraseOnlyNotice = hasPasskeyWallet && !passkeyCard;
-  // With both kinds in this browser, the 12-word wallet (signed in or saved) comes first: a station it owns earns
+  // With both kinds in this browser, the phrase wallet (signed in or saved) comes first: a station it owns earns
   // now, while a passkey-owned one is connected for good but not earning yet. The passkey card follows it.
   const phraseFirst = Boolean(passkeyCard && (ownedAddress || savedPhraseAddress));
 
@@ -351,7 +353,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
         {ownedAddress ? (
           <WrfCard
             variant="outlined"
-            headerTitle={passkeyCard ? 'Use your 12-word wallet' : 'Use your signed-in wallet'}
+            headerTitle={passkeyCard ? 'Use your phrase wallet' : 'Use your signed-in wallet'}
             data-testid="connect-station-phrase-owner"
           >
             <Typography variant="body2" sx={{ fontFamily: 'monospace', wordBreak: 'break-all', mb: 1.5 }}>
@@ -367,29 +369,29 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
             </WrfButton>
             {showPhraseOnlyNotice && (
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }} data-testid="connect-station-phrase-not-passkey">
-                This is your 12-word wallet. Your passkey wallet can't own a weather station yet, so the station and
+                This is your phrase wallet. Your passkey wallet can't own a weather station yet, so the station and
                 its rewards stay with this one.
               </Typography>
             )}
           </WrfCard>
         ) : savedPhraseAddress ? (
-          <WrfCard variant="outlined" headerTitle="Unlock your 12-word wallet" data-testid="connect-station-phrase-unlock">
+          <WrfCard variant="outlined" headerTitle="Unlock your phrase wallet" data-testid="connect-station-phrase-unlock">
             <Typography variant="body2" sx={{ fontFamily: 'monospace', wordBreak: 'break-all', mb: 1 }}>
               {savedPhraseAddress}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
               {showPhraseOnlyNotice
-                ? 'Stations join with your 12-word wallet, not your passkey wallet. Unlock it with the password you set in this browser, then you come back here.'
+                ? 'Stations join with your phrase wallet, not your passkey wallet. Unlock it with the password you set in this browser, then you come back here.'
                 : 'Unlock it with the password you set in this browser, then you come back here.'}
             </Typography>
             <WrfButton variant="primary" onClick={() => navigate('/onboarding', { state: UNLOCK_RETURN_STATE.connectStation })}>
-              Unlock 12-word wallet
+              Unlock phrase wallet
             </WrfButton>
           </WrfCard>
         ) : passkeyCard ? null : hasPasskeyWallet ? (
-          <WrfAlert severity="info" title="Stations need a 12-word wallet">
+          <WrfAlert severity="info" title="Stations need a phrase wallet">
             <Typography variant="body2" sx={{ mb: 1.5 }}>
-              Your passkey wallet can't own a weather station yet. Create a 12-word wallet in wallet setup (write
+              Your passkey wallet can't own a weather station yet. Create a phrase wallet in wallet setup (write
               the words down), then come back here. Station rewards go to that wallet, and you can send them to
               your passkey wallet any time.
             </Typography>
@@ -425,7 +427,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
         </Typography>
         <Typography variant="body2" color="text.secondary">
           This wallet is not saved in this app or in your browser. After you
-          leave this page, your 12-word recovery phrase is the only way to
+          leave this page, your recovery phrase is the only way to
           recover it.
         </Typography>
         <WrfCard
@@ -435,7 +437,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
           onClick={() => setMode('create')}
         >
           <Typography variant="body2" color="text.secondary">
-            Generate a brand-new 12-word recovery phrase in your browser.
+            Generate a brand-new recovery phrase in your browser.
           </Typography>
         </WrfCard>
         <Typography variant="caption" color="text.secondary">
@@ -458,13 +460,16 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
         {createError && <WrfAlert severity="error">{createError}</WrfAlert>}
 
         {!createWallet ? (
-          <WrfButton variant="primary" onClick={generateWallet} loading={creating}>
-            Generate Wallet
-          </WrfButton>
+          <>
+            <RecoveryLength strength={strength} onChange={setStrength} disabled={creating} />
+            <WrfButton variant="primary" onClick={generateWallet} loading={creating}>
+              Generate Wallet
+            </WrfButton>
+          </>
         ) : (
           <>
             <WrfAlert severity="warning" title="Back up your recovery phrase">
-              Write these 12 words down and store them somewhere safe and
+              Write all {createWallet.mnemonic?.split(' ').length} words down and store them somewhere safe and
               offline. <strong>This wallet is not saved in this app or in your
               browser: the recovery phrase is the only way to recover it.</strong>{' '}
               If you lose it, you lose access to your wallet and any funds. We
@@ -480,7 +485,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
                 onChange={(e) => setBackupConfirmed(e.target.checked)}
               />
               <label htmlFor="backup-confirm" style={{ fontSize: '0.875rem' }}>
-                I have securely backed up my 12-word recovery phrase.
+                I have securely backed up my recovery phrase.
               </label>
             </Box>
 
@@ -1579,7 +1584,7 @@ export default function ConnectStationPage() {
             setWalletAddress(address);
             setOwnerKind(kind);
             holdOwnershipSigner(signer);
-            // The faucet step claims for the 12-word wallet; a passkey wallet has its own faucet button on
+            // The faucet step claims for the phrase wallet; a passkey wallet has its own faucet button on
             // /wallet/passkey and needs no WRF to register, so it goes straight to the station. On mainnet there
             // is no faucet, so every wallet does.
             setActiveStep(kind === 'passkey' || IS_MAINNET ? STATION_STEP : FUND_STEP);

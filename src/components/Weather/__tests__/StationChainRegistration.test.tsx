@@ -180,7 +180,7 @@ describe('one step left: the owner signs', () => {
     notice(reg('needs_owner_signature'));
     fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'nope' } });
     fireEvent.click(screen.getByText('Sign for my station'));
-    expect(await screen.findByText('That password did not unlock your 12-word wallet. Nothing was signed.')).toBeInTheDocument();
+    expect(await screen.findByText('That password did not unlock your phrase wallet. Nothing was signed.')).toBeInTheDocument();
     expect(submitStationOwnershipProof).not.toHaveBeenCalled();
   });
 
@@ -261,7 +261,7 @@ describe('one step left: the owner signs', () => {
     notice(reg('needs_owner_signature'), wallet);
     const failure = await screen.findByTestId('station-chain-failure');
     expect(failure).toHaveTextContent('nothing was saved');
-    expect(failure).toHaveTextContent('restore it on the Wallet page with your 12 words');
+    expect(failure).toHaveTextContent('restore it on the Wallet page with your recovery words');
   });
 
   it('no saved wallet for this owner in this browser: points to this station\'s page, offers no button', () => {
@@ -279,7 +279,7 @@ describe('one step left: the owner signs', () => {
     expect(el).toHaveTextContent(/Passkey-owned stations can.t be registered on chain yet/);
     expect(el).toHaveTextContent(/you don.t need to do anything/);
     expect(screen.queryByTestId('station-chain-no-wallet-here')).toBeNull();
-    expect(screen.queryByText(/12 words/)).toBeNull();
+    expect(screen.queryByText(/recovery words/)).toBeNull();
     expect(screen.queryByText('Sign for my station')).toBeNull();
   });
 

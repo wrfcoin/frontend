@@ -269,12 +269,12 @@ export default function ForecastNewPage() {
       {open === 'open' && !you && !noticeReplaces ? (
         <WrfCard component="section" aria-label="Sign in" className="fc-section" noPadding>
           <div className="ch-signin">
-            <p><strong>Sign in with a 12-word wallet</strong> to make a forecast. Your wallet is your account: no email or name is asked for.</p>
+            <p><strong>Sign in with a phrase wallet</strong> to make a forecast. Your wallet is your account: no email or name is asked for.</p>
             <Link className="ch-action" to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Open your wallet</Link>
           </div>
           <div className="ch-signin ch-signin--code">
-            <p>No wallet yet? Create one with 12 recovery words. It is free and takes about a minute, and you come straight back here. Passkey wallets can't sign a forecast yet.</p>
-            <Link className="ch-action ch-action--ghost" to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Create a 12-word wallet</Link>
+            <p>No wallet yet? Create one with recovery words. It is free and takes about a minute, and you come straight back here. Passkey wallets can't sign a forecast yet.</p>
+            <Link className="ch-action ch-action--ghost" to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Create a phrase wallet</Link>
           </div>
         </WrfCard>
       ) : null}
@@ -283,7 +283,7 @@ export default function ForecastNewPage() {
         <>
           {!canSign && !noticeReplaces ? (
             <WrfAlert severity="info" role="status" className="ch-notice">
-              Forecasts are signed with your 12-word wallet on this device. This browser has no 12-word wallet for the signed-in address. <Link to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Set one up or open it</Link>. Passkeys can't sign a forecast yet.
+              Forecasts are signed with your phrase wallet on this device. This browser has no phrase wallet for the signed-in address. <Link to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Set one up or open it</Link>. Passkeys can't sign a forecast yet.
             </WrfAlert>
           ) : null}
           <WrfCard component="section" aria-label="New forecast" className="fc-section" header={<div className="fc-section-head"><h2>New forecast</h2></div>} noPadding>

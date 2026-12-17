@@ -73,10 +73,10 @@ describe('HeaderWalletChip', () => {
   it('12-word wallet signed in: kind badge and short address; the menu marks it Signed in and the passkey On this device', () => {
     savePasskey(); saveVaultRecord(); setAuthToken(tokenFor(VAULT_ADDRESS));
     mount();
-    expect(screen.getByTestId('wallet-chip-kind')).toHaveTextContent('12-word');
+    expect(screen.getByTestId('wallet-chip-kind')).toHaveTextContent('Phrase');
     expect(screen.getByTestId('wallet-chip-text')).toHaveTextContent(shortAddress(VAULT_ADDRESS));
     fireEvent.click(screen.getByTestId('wallet-chip'));
-    expect(screen.getByTestId('wallet-chip-row-phrase')).toHaveTextContent(`12-word wallet${shortAddress(VAULT_ADDRESS)} · Signed in`);
+    expect(screen.getByTestId('wallet-chip-row-phrase')).toHaveTextContent(`Phrase wallet${shortAddress(VAULT_ADDRESS)} · Signed in`);
     expect(screen.getByTestId('wallet-chip-row-passkey')).toHaveTextContent(`Passkey wallet${shortAddress(PASSKEY_ADDRESS)} · On this device`);
   });
 
@@ -93,7 +93,7 @@ describe('HeaderWalletChip', () => {
   it('the button follows the session: a new login for the other wallet renames it at once', () => {
     savePasskey(); saveVaultRecord(); setAuthToken(tokenFor(VAULT_ADDRESS));
     mount();
-    expect(screen.getByTestId('wallet-chip-kind')).toHaveTextContent('12-word');
+    expect(screen.getByTestId('wallet-chip-kind')).toHaveTextContent('Phrase');
     act(() => setAuthToken(tokenFor(PASSKEY_ADDRESS)));
     expect(screen.getByTestId('wallet-chip-kind')).toHaveTextContent('Passkey');
     expect(screen.getByTestId('wallet-chip-text')).toHaveTextContent(shortAddress(PASSKEY_ADDRESS));
@@ -105,7 +105,7 @@ describe('HeaderWalletChip', () => {
     mount();
     fireEvent.click(screen.getByTestId('wallet-chip'));
     const add = screen.getByTestId('wallet-chip-row-phrase');
-    expect(add).toHaveTextContent('Add a 12-word wallet');
+    expect(add).toHaveTextContent('Add a phrase wallet');
     fireEvent.click(add);
     expect(screen.getByText('setup page')).toBeInTheDocument();
     expect(localStorage.getItem('wrfcoin.passkey.credential.v1')).toBe(before);

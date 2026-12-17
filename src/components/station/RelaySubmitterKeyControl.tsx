@@ -15,7 +15,7 @@ export const RELAY_KEY_NOT_ACTIVE_MESSAGE =
   + 'this network yet. Nothing can be signed here until the chain turns it on.';
 export const RELAY_KEY_FROZEN_MESSAGE = 'A frozen or deactivated station cannot approve a relay key.';
 export const RELAY_KEY_NO_VAULT_MESSAGE =
-  'To sign, unlock the 12-word wallet that owns this station in this browser first. A phone key is approved from the phone app.';
+  'To sign, unlock the phrase wallet that owns this station in this browser first. A phone key is approved from the phone app.';
 export const RELAY_KEY_PENDING_MESSAGE =
   'Sent. The chain has not applied it yet: it can still refuse it when the block is made. Check again in a few minutes.';
 

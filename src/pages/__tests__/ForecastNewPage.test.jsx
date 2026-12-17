@@ -71,8 +71,8 @@ it('server switch off: calm notice, no form, nothing else requested', async () =
 it('signed out: asks for a 12-word wallet', async () => {
   api();
   renderPage();
-  expect(await screen.findByText(/Sign in with a 12-word wallet/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Create a 12-word wallet' })).toHaveAttribute('href', '/onboarding');
+  expect(await screen.findByText(/Sign in with a phrase wallet/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Create a phrase wallet' })).toHaveAttribute('href', '/onboarding');
   // Both links go through wallet setup, which comes back here once the wallet is open and signed in.
   expect(screen.getByRole('link', { name: 'Open your wallet' })).toHaveAttribute('href', '/onboarding');
 });
@@ -152,7 +152,7 @@ it('signed in without this wallet in the browser: explains, cannot sign', async 
   vault = null;
   setAuthToken(tokenFor(A));
   renderPage();
-  expect(await screen.findByText(/This browser has no 12-word wallet/)).toBeInTheDocument();
+  expect(await screen.findByText(/This browser has no phrase wallet/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Sign and submit' })).toBeDisabled();
 });
 

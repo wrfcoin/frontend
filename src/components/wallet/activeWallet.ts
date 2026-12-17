@@ -2,8 +2,8 @@ import { tokenWallet } from '../../services/walletApi';
 import type { SavedWallets, WalletKind } from './WalletSwitcher';
 
 /** What a person calls each kind of wallet, everywhere the site names one. */
-export const WALLET_KIND_LABEL: Record<WalletKind, string> = { passkey: 'Passkey', phrase: '12-word' };
-export const WALLET_KIND_NAME: Record<WalletKind, string> = { passkey: 'passkey wallet', phrase: '12-word wallet' };
+export const WALLET_KIND_LABEL: Record<WalletKind, string> = { passkey: 'Passkey', phrase: 'Phrase' };
+export const WALLET_KIND_NAME: Record<WalletKind, string> = { passkey: 'passkey wallet', phrase: 'phrase wallet' };
 
 export interface ActiveWallet {
   address: string;

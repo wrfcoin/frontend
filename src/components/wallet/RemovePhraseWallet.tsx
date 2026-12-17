@@ -14,12 +14,12 @@ const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 export const REMOVE_WALLET_LABEL = 'Remove from this browser';
 /** Owner rule 2026-11-10: the first thing the dialog says, before any other warning. */
-export const KEEP_WORDS_TITLE = 'Keep your 12 words';
+export const KEEP_WORDS_TITLE = 'Keep your recovery words';
 export const KEEP_WORDS_NOTE =
   'Write them down and keep them somewhere safe before you remove this wallet. They are the only way to open it again, here or anywhere else.';
 export const REMOVE_WARNINGS = [
-  'This deletes the saved copy of your 12 words from this browser. The wallet and its coins stay on the network.',
-  'Only your 12 words bring it back. WRFCoin does not have them and cannot recover them.',
+  'This deletes the saved copy of your recovery words from this browser. The wallet and its coins stay on the network.',
+  'Only your recovery words bring it back. WRFCoin does not have them and cannot recover them.',
 ] as const;
 export const REMOVE_STATION_BOUND =
   'This wallet owns a weather station, so it cannot be removed from this browser. The station and its rewards stay with this wallet.';
@@ -27,7 +27,7 @@ export const REMOVE_CHECK_FAILED =
   'Could not check whether this wallet owns a station, so nothing was removed. Try again in a minute.';
 /** Always shown: what the station check covers, signed in or not. */
 export const REMOVE_CHECK_CAVEAT =
-  'Only stations connected in this browser, and a phone station, were checked. A station connected elsewhere keeps paying this address: keep your 12 words.';
+  'Only stations connected in this browser, and a phone station, were checked. A station connected elsewhere keeps paying this address: keep your recovery words.';
 /** Signed in with "my stations" on: the server was asked for every station this wallet owns. */
 export const REMOVE_CHECK_ALL =
   'Every station this wallet owns was checked, wherever it was connected, and none was found.';
@@ -143,7 +143,7 @@ export default function RemovePhraseWallet({ address, signedIn, hasPhoneStation,
         onClose={close}
         maxWidth="sm"
         fullWidth
-        title="Remove this 12-word wallet from this browser?"
+        title="Remove this phrase wallet from this browser?"
         actions={(
           <>
             <WrfButton variant="ghost" onClick={close}>Keep it</WrfButton>
@@ -174,7 +174,7 @@ export default function RemovePhraseWallet({ address, signedIn, hasPhoneStation,
             </WrfAlert>
             <FormControlLabel
               control={<Checkbox checked={written} onChange={e => setWritten(e.target.checked)} inputProps={{ 'data-testid': 'remove-wallet-written' } as React.InputHTMLAttributes<HTMLInputElement>} />}
-              label="I have my 12 words written down"
+              label="I have my recovery words written down"
             />
             <Typography sx={{ my: 1.5 }}>
               To confirm, type the last 4 characters of the address: <strong data-testid="remove-wallet-hint" style={{ fontFamily: mono }}>{addressTail(address)}</strong>
