@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { WrfAlert, WrfCard, WrfEmptyState } from '../components/DesignSystem';
 import { fontFamily, infoLight, radii } from '../components/DesignSystem/tokens';
-import { explorerTxUrl } from '../config/network';
+import { IS_MAINNET, explorerTxUrl } from '../config/network';
 import { useIsDarkTheme } from '../theme/ThemeProvider';
 import { publicPageSurfaceVars } from '../theme/publicPageTheme';
 import { BOND_GRANTS_PATH, publicGet } from '../services/publicReadonlyApi';
@@ -124,7 +124,18 @@ function Unavailable({ result, onRetry }) {
   );
 }
 
-export default function PublicBondGrantsPage() {
+/** Grants come from the testnet faucet. Mainnet has no faucet, so there is no list to read there. */
+function NoMainnetGrants() {
+  const themeVars = useThemeVars();
+  return (
+    <div className="public-read-page bga-page" data-testid="public-bond-grants" style={themeVars}>
+      <header className="bga-head"><h1>Bond grants</h1></header>
+      <WrfEmptyState title="No bond grants on mainnet" description="Mainnet has no faucet, so nobody is given a node bond here." />
+    </div>
+  );
+}
+
+function TestnetBondGrants() {
   const themeVars = useThemeVars();
   const [state, setState] = useState({ loading: true, result: null });
   const load = useCallback(() => {
@@ -198,4 +209,8 @@ export default function PublicBondGrantsPage() {
       </WrfCard>
     </div>
   );
+}
+
+export default function PublicBondGrantsPage() {
+  return IS_MAINNET ? <NoMainnetGrants /> : <TestnetBondGrants />;
 }

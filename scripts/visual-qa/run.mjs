@@ -154,8 +154,8 @@ async function dismissBanner(page) {
 }
 async function createWallet(page, errors) {
   await loadRoute(page, '/onboarding', errors);
-  // With the passkey wallet on, the 12-word wallet sits behind the Advanced toggle (owner 2026-11-01).
-  const advanced = page.getByRole('button', { name: /^Advanced: a wallet with a 12-word recovery phrase/ });
+  // Some builds place the recovery phrase form behind the Advanced toggle.
+  const advanced = page.getByTestId('onboarding-phrase-toggle');
   const createNew = page.getByRole('button', { name: 'Create New Wallet' });
   await advanced.or(createNew).first().waitFor({ timeout: 30_000 });
   if (await advanced.count() && !(await createNew.count())) await advanced.click();
@@ -498,7 +498,7 @@ async function runViewport(browser, vp, tall, theme) {
     if (want('onboarding-advanced')) {
       try {
         await loadRoute(page, '/onboarding', errors);
-        const advanced = page.getByRole('button', { name: /^Advanced: a wallet with a 12-word recovery phrase/ });
+        const advanced = page.getByTestId('onboarding-phrase-toggle');
         await advanced.waitFor({ timeout: 30_000 }).catch(() => undefined);
         if (await advanced.count()) await advanced.click();
         await page.waitForTimeout(800);
@@ -657,7 +657,7 @@ async function runViewport(browser, vp, tall, theme) {
         await loadRoute(page, '/connect-station', errors);
         await page.evaluate((r) => { try { window.localStorage.setItem('wrfcoin.passkey.credential.v1', r); } catch { /* storage blocked */ } }, rec);
         await loadRoute(page, '/connect-station', errors);
-        await page.getByText('Stations need a 12-word wallet').waitFor({ timeout: 15_000 });
+        await page.getByText(/Stations need a (?:12-word|phrase) wallet/).waitFor({ timeout: 15_000 });
         await capture(page, errors, 'connect-station-passkey', '/connect-station (passkey wallet only)', suffix);
         await page.evaluate(() => { try { window.localStorage.removeItem('wrfcoin.passkey.credential.v1'); } catch { /* storage blocked */ } });
       } catch (e) { console.log('FAIL connect-station-passkey', suffix, String(e).slice(0, 160)); report.push({ name: 'connect-station-passkey', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
@@ -722,7 +722,7 @@ async function runViewport(browser, vp, tall, theme) {
           await page.waitForTimeout(400);
           await capture(page, errors, 'wallet-my-stations', '/wallet (Your stations)', suffix);
         }
-        // Post-quantum upgrade card: the station-owner notice and its extra confirmation, then no station (no phone
+        // Post-quantum upgrade card: the station-owner notice (no upgrade offered), then no station (no phone
         // station, empty "my stations" list). With "my stations" off the card cannot rule a station out, so the
         // second capture shows the "could not check" notice instead of the general one.
         for (const [name, noStation] of [['wallet-pq-upgrade-station', false], ['wallet-pq-upgrade', true]]) {
@@ -734,8 +734,9 @@ async function runViewport(browser, vp, tall, theme) {
           await goClientSide(page, '/wallet');
           const notice = page.getByTestId(noStation ? (myStationsOn ? 'pq-station-notice' : 'pq-station-unknown-notice') : 'pq-station-owner-notice');
           await notice.first().waitFor({ timeout: 20_000 });
-          await page.getByRole('button', { name: /Upgrade to Post-Quantum/ }).click();
-          await page.evaluate(() => { const el = document.querySelector('.page-content'); const c = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,span,div')).find(e => e.childElementCount === 0 && e.textContent === 'Post-Quantum Security'); if (el && c) el.scrollTop += c.getBoundingClientRect().top - el.getBoundingClientRect().top - 24; });
+          // Only an account known to have no station is offered the upgrade.
+          if (noStation && myStationsOn) await page.getByRole('button', { name: /Upgrade to Post-Quantum/ }).click();
+          await page.evaluate(() => { const el = document.querySelector('.page-content'); const c = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,span,div')).find(e => e.childElementCount === 0 && e.textContent === 'Post-quantum hybrid signatures'); if (el && c) el.scrollTop += c.getBoundingClientRect().top - el.getBoundingClientRect().top - 24; });
           await page.waitForTimeout(400);
           await capture(page, errors, name, noStation ? '/wallet (post-quantum upgrade, no station)' : '/wallet (post-quantum upgrade, owns a station)', suffix);
           if (noStation) { await page.unroute(() => true); await installRoutes(page, fx); }

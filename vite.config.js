@@ -1,9 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { networkMetadata } from './scripts/lib/network-metadata.mjs';
+import { networkIdFrom } from './src/config/network.ts';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  // networkMetadata fills in index.html's %SITE_…% placeholders and the web manifest for the build's network.
+  plugins: [react(), networkMetadata({ networkIdFrom })],
   resolve: {
     dedupe: ['react', 'react-dom', '@emotion/react', '@emotion/styled', '@mui/material', '@mui/private-theming'],
   },
