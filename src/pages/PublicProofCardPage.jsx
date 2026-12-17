@@ -4,6 +4,7 @@ import { WrfAlert, WrfCard, WrfEmptyState } from '../components/DesignSystem';
 import { proofCardPath, proofPagePath, publicGet } from '../services/publicReadonlyApi';
 import { CopyButton, When, splitBaseUnits, useForecasterThemeVars } from './publicForecastersShared';
 import ReadingUnusualCheck from '../components/Wolfram/ReadingUnusualCheck';
+import { IS_MAINNET } from '../config/network';
 import './PublicForecastersPage.css';
 import './PublicProofCardPage.css';
 
@@ -64,7 +65,7 @@ function ShareBar({ url }) {
   const [shared, setShared] = useState('');
   const canShare = typeof globalThis.navigator?.share === 'function';
   const share = () => {
-    globalThis.navigator.share({ title: 'WRFCoin station reading', text: 'A weather reading recorded on the WRFCoin testnet', url })
+    globalThis.navigator.share({ title: 'WRFCoin station reading', text: `A weather reading recorded on ${IS_MAINNET ? 'WRFCoin Mainnet' : 'the WRFCoin testnet'}`, url })
       .then(() => setShared('Shared'), () => {});
   };
   return (
@@ -97,7 +98,7 @@ export default function PublicProofCardPage() {
 
   const shell = children => (
     <div className="public-read-page fc-page pc-page" data-testid="public-proof-card" style={themeVars}>
-      <Link className="fc-back" to="/explore">← Explore the testnet</Link>
+      <Link className="fc-back" to="/explore">← {IS_MAINNET ? 'Explore blocks' : 'Explore the testnet'}</Link>
       {children}
     </div>
   );
@@ -134,7 +135,7 @@ export default function PublicProofCardPage() {
         <div>
           <h1>Station reading on chain</h1>
           <p className="fc-lede">
-            A weather station sent this reading to the WRFCoin testnet. Everything on this card is read from the chain node:
+            A weather station sent this reading to {IS_MAINNET ? 'WRFCoin Mainnet' : 'the WRFCoin testnet'}. Everything on this card is read from the chain node:
             the reading from its transaction, the block it landed in, and the attesters&apos; and reward decisions.
           </p>
         </div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { WrfCard } from '../components/DesignSystem';
 import { useForecasterThemeVars } from './publicForecastersShared';
+import { IS_MAINNET } from '../config/network';
 import './PublicForecastersPage.css';
 import './PublicMainnetLaunchPage.css';
 
@@ -155,7 +156,7 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
 
       <div className="fc-grid-2 ml-grid">
         <WrfCard component="section" aria-label="How to join" className="fc-section" header={<div className="fc-section-head"><h2>How to join</h2></div>}>
-          <p className="ml-text" data-testid="mainnet-join-testnet">
+          <p className="ml-text" data-testid="mainnet-join-testnet" data-network-note="testnet">
             <strong>Today, on the testnet.</strong> You can try WRFCoin now on the test network (chain 888), with test coins
             that have no value. <Link className="fc-guide" to="/downloads">Downloads</Link> lists what you can install and how
             ready each platform is.
@@ -174,12 +175,12 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
         </WrfCard>
       </div>
 
-      <section className="ml-testnet" role="note" aria-label="About the testnet" data-testid="mainnet-testnet-label">
+      <section className="ml-testnet" role="note" aria-label="About the testnet" data-testid="mainnet-testnet-label" data-network-note="testnet">
         <h2>Testnet</h2>
         <p>
           Chain 888 is the test network and keeps running after launch. Testnet WRF has no value and does not carry over to
-          mainnet: mainnet is planned to start with every balance at zero, and stations register again on mainnet. Numbers you see elsewhere
-          on this site today are testnet numbers.
+          mainnet: mainnet is planned to start with every balance at zero, and stations register again on mainnet.
+          {IS_MAINNET ? null : ' Numbers you see elsewhere on this site today are testnet numbers.'}
         </p>
       </section>
 

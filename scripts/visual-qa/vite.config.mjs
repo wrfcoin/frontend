@@ -5,14 +5,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadConfigFromFile } from 'vite';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PORT = Number(process.env.VISUAL_QA_PORT || 5199);
 
-const mod = await import(path.join(ROOT, 'vite.config.js'));
-const base = typeof mod.default === 'function'
-  ? await mod.default({ command: 'serve', mode: 'development' })
-  : mod.default;
+// Through Vite, not import(): vite.config.js imports a TypeScript file, which only newer Node versions load directly.
+const { config: base } = await loadConfigFromFile({ command: 'serve', mode: 'development' }, path.join(ROOT, 'vite.config.js'), ROOT);
 
 // Worktrees often share one install through symlinks (node_modules itself, or
 // every package inside it): allow the real location of each linked package.
