@@ -48,3 +48,11 @@
 .cp-catalog .fa-attribution dd { font-size: .8125rem; }
 .cp-catalog .fa-accepting { color: var(--fc-info-light); }
 .cp-catalog a.fc-guide { display: inline-block; margin-top: 6px; text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 680px) {
+  .cp-page > .cp-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cp-page > .cp-views button { min-height: 44px; }
+}
+@media (max-width: 350px) {
+  .cp-page .fc-stats { grid-template-columns: minmax(0, 1fr); }
+}
