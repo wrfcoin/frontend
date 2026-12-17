@@ -9,6 +9,7 @@ import { CopyButton, FORECASTING_GUIDE_HREF, GuideLink, Unavailable, When, count
 import { IS_MAINNET } from '../config/network';
 import './PublicForecastersPage.css';
 import './PublicCompetitionsPage.css';
+import ForecastAccuracyReport from './ForecastAccuracyReport';
 
 /**
  * Weekly forecast competition (/competitions; backend#251, points only).
@@ -162,6 +163,21 @@ function Rules({ rule }) {
 
 export default function PublicCompetitionsPage() {
   const themeVars = useForecasterThemeVars();
+  const [accuracy, setAccuracy] = useState(false);
+
+  return (
+    <div className="public-read-page fc-page cp-page" data-testid="public-competitions" style={themeVars}>
+      <div role="group" aria-label="Forecast view" className="fc-tabbar cp-views">
+        <button type="button" className="fc-tab" aria-pressed={!accuracy} onClick={() => setAccuracy(false)}>Weekly activity</button>
+        <button type="button" className="fc-tab" aria-pressed={accuracy} onClick={() => setAccuracy(true)}>Forecast accuracy</button>
+      </div>
+      <WeeklyActivity active={!accuracy} />
+      {accuracy && <ForecastAccuracyReport />}
+    </div>
+  );
+}
+
+function WeeklyActivity({ active }) {
   const [week, setWeek] = useState(null); // null = this week
   const [list, setList] = useState({ loading: true, result: null });
   const [state, setState] = useState({ loading: true, result: null });
@@ -182,6 +198,7 @@ export default function PublicCompetitionsPage() {
   }, [week]);
   useEffect(() => loadList(), [loadList]);
   useEffect(() => load(), [load]);
+  if (!active) return null;
 
   const listOk = list.result?.kind === 'ok';
   const weeks = listOk && Array.isArray(list.result.data?.weeks) ? list.result.data.weeks : [];
@@ -194,12 +211,12 @@ export default function PublicCompetitionsPage() {
   const isThisWeek = week === null;
 
   return (
-    <div className="public-read-page fc-page cp-page" data-testid="public-competitions" style={themeVars}>
+    <>
       <header className="fc-head">
         <div>
           <h1>Weekly forecast competition</h1>
           <p className="fc-lede">
-            Every forecast the chain scores this week earns a point. No entry form and nothing to stake: if you
+            Each scored forecast counts for one activity point, regardless of accuracy. If you
             forecast on {IS_MAINNET ? 'mainnet' : 'the testnet'}, you are in. Points only, no prizes.
           </p>
         </div>
@@ -234,7 +251,7 @@ export default function PublicCompetitionsPage() {
             <WrfEmptyState
               title={isThisWeek ? 'No points yet this week' : 'No scored forecasts that week'}
               description={isThisWeek
-                ? 'The first forecast the chain scores this week takes the lead. Forecasting is open to anyone with a wallet.'
+                ? 'The first forecast the chain scores this week takes the lead. Browser practice requires a phrase wallet when forecasts are open.'
                 : 'Nobody had a forecast scored in that week.'}
               actionLabel="Learn how"
               onAction={() => globalThis.open?.(FORECASTING_GUIDE_HREF, '_blank', 'noopener,noreferrer')}
@@ -274,6 +291,6 @@ export default function PublicCompetitionsPage() {
         <PastWeeks weeks={weeks} current={current} onPick={setWeek} />
         <Rules rule={data?.competition?.rule} />
       </div>
-    </div>
+    </>
   );
 }
