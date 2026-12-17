@@ -132,7 +132,7 @@ export const PASSKEY_EARNING_NOTE = IS_MAINNET
   : 'To connect a weather station that earns rewards, or to make a forecast, choose the phrase wallet below: passkey wallets can\'t do those yet.';
 /** Shown when the visitor came from /forecast/new: forecasts need the phrase wallet, so its section starts open. */
 export const FORECAST_NEEDS_PHRASE =
-  'To make a forecast you need a wallet with recovery words: passkey wallets can\'t sign a forecast yet. '
+  'Practice forecasts are unpaid. Use a wallet with 12 or 24 recovery words. Passkey wallets can\'t sign a forecast yet. '
   + 'Create or open one below and you come straight back to your forecast.';
 export const PHRASE_ADVANCED_LABEL = 'Advanced: a wallet with a recovery phrase';
 export const PHRASE_ADVANCED_HINT =

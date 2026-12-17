@@ -128,3 +128,101 @@ test('every path the page requests is admitted by the public edge allowlist (GET
     expect(edge.get.some(r => new RegExp(r.path).test(path) && r.query.includes(''))).toBe(true);
   }
 });
+
+const { default: sample } = await import('../../data/forecastAccuracy/report-v1.json', { with: { type: 'json' } });
+const button = name => screen.getByRole('button', { name });
+const openAccuracy = async () => {
+  answer = () => ({ status: 503, body: {} });
+  mount();
+  await screen.findByRole('alert');
+  fireEvent.click(button('Forecast accuracy'));
+};
+const loadFile = report => fireEvent.change(screen.getByLabelText('Open report'), {
+  target: { files: [{ size: 1000, text: async () => JSON.stringify(report) }] },
+});
+
+test('accuracy starts empty, separate from weekly activity, with no fallback to invented results', async () => {
+  await openAccuracy();
+  expect(screen.getByRole('status')).toHaveTextContent('No report loaded');
+  expect(document.body.textContent).not.toContain('iris');
+  fireEvent.click(button('View synthetic example'));
+  expect(await screen.findByText('Synthetic example')).toBeInTheDocument();
+  expect(document.body).toHaveTextContent('No WRF is paid');
+  expect(document.body).toHaveTextContent(sample.manifest_sha256);
+  expect(document.body).toHaveTextContent(sample.rounds[0].truth_sha256);
+  expect(document.body).toHaveTextContent('Deadline · 2024-02-01 06:00 UTC');
+  const west = screen.getByRole('article', { name: 'west' });
+  expect(west).toHaveTextContent(/fern.*breeze 1.0.*Manual edit.*Yes/);
+  expect(west).toHaveTextContent(/2 matched cases.*MAE2 °C.*Matched baseline5 °C.*Signed bias-2 °C.*Skill60%/);
+  expect(west).toHaveTextContent(/Best0.*Individual2,727.*Contribution5,000/);
+  expect(screen.getByRole('article', { name: 'north' })).toHaveTextContent('Signed bias+1 °C');
+  expect(document.body).toHaveTextContent(/Unallocated.*Individual1/);
+  fireEvent.click(button('Weekly activity'));
+  expect(screen.getByRole('alert')).toHaveTextContent('Forecast competitions');
+  expect(document.body.textContent).not.toContain('iris');
+  expect(calls).toHaveLength(2);
+});
+
+test('held and missed invitations stay unscored and separate from people and unedited model summaries', async () => {
+  await openAccuracy();
+  fireEvent.click(button('View synthetic example'));
+  fireEvent.change(await screen.findByLabelText('Round'), { target: { value: 'demo-2' } });
+  expect(document.body).toHaveTextContent('missing-observations');
+  expect(screen.getByRole('article', { name: 'hill' })).toHaveTextContent(/Held.*unavailable/i);
+  expect(screen.getByRole('article', { name: 'vale' })).toHaveTextContent(/Missed.*unavailable/i);
+  expect(document.body).not.toHaveTextContent('°C');
+  fireEvent.click(button('People'));
+  expect(screen.getByRole('article', { name: 'iris' })).toHaveTextContent(/1 scored.*1 held.*Best5,000/);
+  fireEvent.click(button('Models'));
+  expect(screen.getByRole('article', { name: 'breeze 1.0' })).toHaveTextContent(/2 matched cases.*Best10,000/);
+  expect(screen.getByRole('article', { name: 'breeze 2.0' })).toHaveTextContent(/0 scored.*1 held.*unavailable/i);
+  expect(document.body).not.toHaveTextContent('iris');
+});
+
+test('local reports preserve reported values, zero, unknown attribution and null skill without uploading', async () => {
+  await openAccuracy();
+  const report = JSON.parse(JSON.stringify(sample));
+  const row = report.rounds[0].entries[0];
+  Object.assign(row, { person: null, method: null, manual_edit: null });
+  Object.assign(row.metrics, { mae_c: 0, baseline_mae_c: 0, bias_c: 0, skill: null });
+  report.rounds[0].entries[1].metrics.skill = -0.125;
+  loadFile(report);
+  const north = await screen.findByRole('article', { name: 'north' });
+  expect(north).toHaveTextContent(/PersonUnavailable.*ModelUnavailable.*Manual editUnavailable/);
+  expect(north).toHaveTextContent(/MAE0 °C.*Matched baseline0 °C.*Signed bias0 °C.*SkillUnavailable/);
+  expect(screen.getByRole('article', { name: 'south' })).toHaveTextContent('Skill-12.5%');
+  expect(screen.getByText('Synthetic example')).toBeInTheDocument();
+  expect(calls).toHaveLength(2);
+});
+
+test.each([
+  ['unsupported version', r => { r.schema = 'v2'; }],
+  ['unknown origin', r => { r.source = 'live'; }],
+  ['missing digest', r => { delete r.manifest_sha256; }],
+  ['wrong deadline', r => { r.rounds[0].deadline_utc = r.rounds[0].target_utc; }],
+  ['rounds out of order', r => { r.rounds.reverse(); }],
+  ['skill for a perfect baseline', r => { r.people[0].metrics.baseline_mae_c = 0; }],
+  ['summary with more scored rounds than available', r => { r.methods[0].scored = 2; }],
+  ['missing award', r => { delete r.people[0].metrics.points.best; }],
+  ['invalid metric', r => { r.methods[0].metrics.bias_c = '1'; }],
+  ['unexpected field', r => { r.rounds[0].entries[0].extra = 'unexpected'; }],
+  ['scores on hold', r => { r.rounds[1].entries[0].metrics = r.people[0].metrics; }],
+  ['missed attribution', r => { r.rounds[1].entries[2].person = 'fern'; }],
+])('rejects %s and clears old results', async (_, change) => {
+  await openAccuracy();
+  fireEvent.click(button('View synthetic example'));
+  await screen.findByText('Synthetic example');
+  const report = JSON.parse(JSON.stringify(sample));
+  change(report);
+  loadFile(report);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not open');
+  expect(screen.queryAllByRole('article')).toHaveLength(0);
+});
+
+test('valid but empty pilot report is explicitly unavailable and unverified', async () => {
+  await openAccuracy();
+  loadFile({ ...sample, source: 'pilot', rounds: [], people: [], methods: [] });
+  expect(await screen.findByText('Pilot report')).toBeInTheDocument();
+  expect(document.body).toHaveTextContent(/not independently verified/i);
+  expect(document.body).toHaveTextContent(/No rounds/i);
+});

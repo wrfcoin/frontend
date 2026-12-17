@@ -16,6 +16,7 @@ import {
   submitTaggedKeyUpgrade,
   type TaggedKeyStatus,
 } from '../../services/walletCrypto/pqWalletClient';
+import { IS_MAINNET } from '../../config/network';
 import { stationBound } from '../../services/stationBoundWallets';
 
 export const PQ_UPGRADE_WARNING =
@@ -231,8 +232,9 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
               {stationCheck === 'owns' ? PQ_STATION_OWNER_NOTICE : PQ_STATION_UNKNOWN_NOTICE}
               <Typography sx={{ fontSize: '0.875rem', m: 0, mt: 1 }}>{PQ_STATION_NOTHING_TO_DO}</Typography>
               <Typography sx={{ fontSize: '0.875rem', m: 0, mt: 1 }}>
-                Questions? <a href={PQ_HELP_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>Ask for help</a>.
-                That page is public: never post your recovery words, a password or a station&apos;s location there.
+                {IS_MAINNET ? 'Mainnet support is unconfirmed. Leave your account unchanged.' : (
+                  <>Testnet only · <a href={PQ_HELP_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>Ask for help</a> on the public tracker.</>
+                )} Keep wallet addresses, station details, recovery words and passwords private.
               </Typography>
             </WrfAlert>
           )

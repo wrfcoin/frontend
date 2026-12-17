@@ -23,7 +23,7 @@ import './ForecastNewPage.css';
 /**
  * Make a forecast from the website (/forecast/new; design 2026-11-05, epic 7, demo week of 12-07).
  *
- * A 12-word wallet picks a station, a variable and a lead, edits the suggested value (the station's last
+ * A phrase wallet picks a station, a variable and a lead, edits the suggested value (the station's last
  * reading), unlocks the wallet and submits. The browser checks the backend's draft and signs only the commit;
  * the backend relays it and reveals in the next block, so closing the tab after Submit loses nothing.
  * Passkeys cannot sign a forecast yet (the chain's commit takes an ed25519 key only).
@@ -255,8 +255,9 @@ export default function ForecastNewPage() {
       <header className="fc-head">
         <div>
           <h1>Make a forecast</h1>
-          <p className="fc-lede">Forecast the weather at a real station. Your forecast goes on chain in a few minutes, and it is scored against what the station measures.</p>
+          <p className="fc-lede">Predict a station reading and compare it with what the station measures.</p>
           <p className="fc-note">{PRACTICE_NOTE}</p>
+          {open === 'open' && canSign && <p className="fc-note">Wallets with 12 or 24 recovery words work here. Enter only your wallet password.</p>}
         </div>
       </header>
 
@@ -269,11 +270,11 @@ export default function ForecastNewPage() {
       {open === 'open' && !you && !noticeReplaces ? (
         <WrfCard component="section" aria-label="Sign in" className="fc-section" noPadding>
           <div className="ch-signin">
-            <p><strong>Sign in with a phrase wallet</strong> to make a forecast. Your wallet is your account: no email or name is asked for.</p>
+            <p><strong>Sign in with a phrase wallet</strong> with 12 or 24 recovery words. Passkey wallets can't sign a forecast yet.</p>
             <Link className="ch-action" to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Open your wallet</Link>
           </div>
           <div className="ch-signin ch-signin--code">
-            <p>No wallet yet? Create one with recovery words. It is free and takes about a minute, and you come straight back here. Passkey wallets can't sign a forecast yet.</p>
+            <p>New wallets default to 24 words. Keep them offline and private. Setup brings you back here.</p>
             <Link className="ch-action ch-action--ghost" to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Create a phrase wallet</Link>
           </div>
         </WrfCard>
@@ -283,7 +284,7 @@ export default function ForecastNewPage() {
         <>
           {!canSign && !noticeReplaces ? (
             <WrfAlert severity="info" role="status" className="ch-notice">
-              Forecasts are signed with your phrase wallet on this device. This browser has no phrase wallet for the signed-in address. <Link to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Set one up or open it</Link>. Passkeys can't sign a forecast yet.
+              Use a wallet with 12 or 24 recovery words on this device. This browser has no phrase wallet for the signed-in address. <Link to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Set one up or open it</Link>. Passkeys can't sign a forecast yet.
             </WrfAlert>
           ) : null}
           <WrfCard component="section" aria-label="New forecast" className="fc-section" header={<div className="fc-section-head"><h2>New forecast</h2></div>} noPadding>

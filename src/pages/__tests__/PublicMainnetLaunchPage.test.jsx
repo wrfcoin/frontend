@@ -162,3 +162,14 @@ describe('PublicMainnetLaunchPage', () => {
     }
   });
 });
+
+it('separates public Testnet help from Mainnet and explains unresolved and failed actions', () => {
+  renderPage();
+  const help = screen.getByRole('region', { name: 'Before asking for help' });
+  expect(help).toHaveTextContent(/network label/i);
+  expect(help).toHaveTextContent(/missing receipt.*do not send again/i);
+  expect(help).toHaveTextContent(/pending upload.*failed/i);
+  expect(help).toHaveTextContent(/Mainnet support.*unconfirmed/i);
+  expect(within(help).getByRole('link', { name: 'Public Testnet issues' })).toHaveAttribute('href', 'https://github.com/wrfcoin/testnet-support/issues');
+  expect(help).toHaveTextContent(/wallet addresses.*station IDs/);
+});

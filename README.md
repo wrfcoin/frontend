@@ -8,7 +8,7 @@ Public launch: **2026-10-22**. This is a test network. It may be reset without n
 
 - [WRFCoin website](https://wrfcoin.com)
 - [Start with the quickstart](https://github.com/wrfcoin/docs/blob/main/testnet/quickstart.md)
-- [Help and bug reports](https://github.com/wrfcoin/testnet-support)
+- [Public Testnet help and bug reports](https://github.com/wrfcoin/testnet-support)
 - [Security reporting](SECURITY.md)
 
 [Read the facts page](https://github.com/wrfcoin/docs/blob/main/testnet/facts.md).
@@ -26,7 +26,8 @@ The public build includes the pages below. Live values depend on the configured 
 | `/leaderboard/contributors`, `/contributor/:key` | API-reported contribution ranking and contributor profiles. |
 | `/governance/public`, `/governance/public/:proposalId` | Testnet proposals. Advisory propose and vote controls appear once the build flag is on and the node reports `advisory_governance` active; otherwise the page is read-only. It shows no treasury. |
 | `/weather/forecast` | Current conditions and forecast display with source/availability labels. |
-| `/forecast/new` | Browser practice forecast, signed with a 12-word wallet when the backend reports forecasts open. Practice score only; nothing is paid. |
+| `/forecast/new` | Unpaid browser practice when forecasts are open. Use a wallet with 12 or 24 recovery words (24 by default). Passkey wallets cannot sign forecasts yet. |
+| `/competitions` | Weekly activity counts scored station forecasts. **Forecast accuracy** reads a local public WRFComp `wrfcomp-accuracy-v1` report or an [opt-in synthetic example](src/data/forecastAccuracy/report-v1.json). The viewer checks the report format and displays the supplied scores and evidence hashes without verifying their origin. Simulated points have no payout. |
 | `/forecast-skill` | Published forecast-skill test result for one candidate (station-corrected NOAA GEFS), formatted from a checksum-pinned copy of the `wrfcoin/wrfcomp` results file. Static; payouts are a paper ledger only. |
 | `/connect-station` | Station connection flow; `/earn` is an alias. |
 | `/downloads` | Software catalog (`public/downloads/manifest.json`): the Android APK, the Windows node preview and source, with checksums and verification guidance. |

@@ -55,6 +55,7 @@ const expectDeferred = () => {
   expect(document.body.textContent).not.toMatch(/Upgrade available/);
   expect(screen.getByText(PQ_STATION_NOTHING_TO_DO)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Ask for help' })).toHaveAttribute('href', PQ_HELP_URL);
+  expect(document.body.textContent).toContain('Testnet only');
   expect(submitTaggedKeyUpgrade).not.toHaveBeenCalled();
 };
 
