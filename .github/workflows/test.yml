@@ -54,6 +54,7 @@ on:
       # broader than typecheck.yml, which only matches .ts/.tsx.
       - "src/**"
       - "jest.config.cjs"
+      - "scripts/test-jest-discovery.mjs"
       - "package.json"
       - "package-lock.json"
       - "tsconfig.json"
@@ -86,6 +87,8 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+      - name: Check discovery in sibling and nested checkouts
+        run: node --test scripts/test-jest-discovery.mjs
 
       # `tee`, never `tail`. Piping a gate through `tail` has twice reported a
       # RED run as exit 0 in this workspace because the summary got clipped;

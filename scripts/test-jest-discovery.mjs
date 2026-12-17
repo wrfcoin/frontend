@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const project = fileURLToPath(new URL('../../', import.meta.url));
+const project = fileURLToPath(new URL('../', import.meta.url));
 const modules = realpathSync(join(project, 'node_modules'));
 
 for (const parent of ['worktrees', '.claude', '.claude/worktrees']) {
