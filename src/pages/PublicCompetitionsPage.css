@@ -41,3 +41,10 @@
   .cp-past li { grid-template-columns: 1fr auto; padding: 12px 16px; }
   .cp-past-winner { grid-column: 1 / -1; grid-row: 2; }
 }
+
+.cp-catalog .fa-results { margin-bottom: 20px; }
+.cp-catalog .fa-attribution { margin: 16px 0; }
+.cp-catalog .fa-attribution div { flex-wrap: wrap; gap: 2px 8px; padding: 3px 0; }
+.cp-catalog .fa-attribution dd { font-size: .8125rem; }
+.cp-catalog .fa-accepting { color: var(--fc-info-light); }
+.cp-catalog a.fc-guide { display: inline-block; margin-top: 6px; text-decoration: underline; text-underline-offset: 3px; }

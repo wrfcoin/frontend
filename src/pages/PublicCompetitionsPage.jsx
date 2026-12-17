@@ -9,6 +9,7 @@ import { CopyButton, FORECASTING_GUIDE_HREF, GuideLink, Unavailable, When, count
 import { IS_MAINNET } from '../config/network';
 import './PublicForecastersPage.css';
 import './PublicCompetitionsPage.css';
+import ForecastCatalog from './ForecastCatalog';
 import ForecastAccuracyReport from './ForecastAccuracyReport';
 
 /**
@@ -163,16 +164,18 @@ function Rules({ rule }) {
 
 export default function PublicCompetitionsPage() {
   const themeVars = useForecasterThemeVars();
-  const [accuracy, setAccuracy] = useState(false);
+  const [view, setView] = useState('Weekly activity');
 
   return (
     <div className="public-read-page fc-page cp-page" data-testid="public-competitions" style={themeVars}>
       <div role="group" aria-label="Forecast view" className="fc-tabbar cp-views">
-        <button type="button" className="fc-tab" aria-pressed={!accuracy} onClick={() => setAccuracy(false)}>Weekly activity</button>
-        <button type="button" className="fc-tab" aria-pressed={accuracy} onClick={() => setAccuracy(true)}>Forecast accuracy</button>
+        {['Weekly activity', 'Forecast accuracy', 'Round catalog'].map(name => (
+          <button key={name} type="button" className="fc-tab" aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>
+        ))}
       </div>
-      <WeeklyActivity active={!accuracy} />
-      {accuracy && <ForecastAccuracyReport />}
+      <WeeklyActivity active={view === 'Weekly activity'} />
+      {view === 'Forecast accuracy' && <ForecastAccuracyReport />}
+      {view === 'Round catalog' && <ForecastCatalog />}
     </div>
   );
 }
