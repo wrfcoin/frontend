@@ -7,7 +7,7 @@ const from = `0x${'1'.repeat(40)}`;
 const listed = `0x${'5'.repeat(40)}`;
 const pendingAddr = `0x${'3'.repeat(40)}`;
 const stranger = `0x${'7'.repeat(40)}`;
-const p = { from, to: listed, amountBaseUnits: '100000000', nonce: '3', chainId: '888', networkId: 'testnet', feeBaseUnits: '0' };
+const p = { from, to: listed, amountBaseUnits: '100000000', nonce: '3', chainId: '888', networkId: 'testnet', feeBaseUnits: '0', reviewedBalanceBaseUnits: '100000000000' };
 const prepare = jest.fn<(...args: unknown[]) => Promise<typeof p>>();
 const submit = jest.fn<(...args: unknown[]) => Promise<{ txHash: string }>>();
 await jest.unstable_mockModule('../../../services/walletCrypto/vaultTransfer', () => ({ previewVaultTransfer: prepare, submitVaultTransfer: submit, QUOTE_CHANGED_MESSAGE: 'quote changed', BALANCE_CHANGED_MESSAGE: 'balance changed' }));

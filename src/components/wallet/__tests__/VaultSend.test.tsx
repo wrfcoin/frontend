@@ -3,14 +3,14 @@ import React from 'react';
 import { jest, beforeEach, it, expect } from '@jest/globals';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 // A reviewed transfer always carries the node's fee quote ('0': none in force).
-const p = { from: '0x' + '1'.repeat(40), to: '0x' + '2'.repeat(40), amountBaseUnits: '9007199254740991', nonce: '9007199254740993', chainId: '777', networkId: 'testnet', feeBaseUnits: '0' };
 const PLENTY = '18446744073709551615';
+const p = { from: '0x' + '1'.repeat(40), to: '0x' + '2'.repeat(40), amountBaseUnits: '9007199254740991', nonce: '9007199254740993', chainId: '777', networkId: 'testnet', feeBaseUnits: '0', reviewedBalanceBaseUnits: PLENTY };
 const prepare = jest.fn<() => Promise<Omit<typeof p, 'feeBaseUnits'> & { feeBaseUnits?: string }>>();
 const submit = jest.fn<(...args: unknown[]) => Promise<{ txHash: string }>>();
 const deviceCheck = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const deviceSubmit = jest.fn<(...args: unknown[]) => Promise<{ txHash: string }>>();
 const QUOTE_CHANGED_MESSAGE = 'The network fee or nonce changed. Review the transfer again.';
-const BALANCE_CHANGED_MESSAGE = 'Your available balance no longer covers the amount plus the network fee. Review the transfer again.';
+const BALANCE_CHANGED_MESSAGE = 'Your available balance changed or could not be read. Refresh the wallet and review the transfer again.';
 await jest.unstable_mockModule('../../../services/walletCrypto/vaultTransfer', () => ({ previewVaultTransfer: prepare, submitVaultTransfer: submit, QUOTE_CHANGED_MESSAGE, BALANCE_CHANGED_MESSAGE }));
 const realDeviceSession = { errorCode: (e: any) => (typeof e?.details?.code === 'string' ? e.details.code : null) };
 await jest.unstable_mockModule('../../../services/walletCrypto/deviceSession', () => ({
@@ -218,7 +218,7 @@ it('Codex repro 2: a fee that changed after review sends the user back to review
 });
 
 it('network fee: refuses a send that leaves no room for the fee and says so; one that leaves room reviews', async () => {
-  prepare.mockResolvedValue({ ...p, amountBaseUnits: '250000000', feeBaseUnits: '5000' });
+  prepare.mockResolvedValue({ ...p, amountBaseUnits: '250000000', feeBaseUnits: '5000', reviewedBalanceBaseUnits: '250000000' });
   render(<VaultSend address={p.from} availableUnits="250000000" />);
   fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
   fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: p.to } });
@@ -226,9 +226,61 @@ it('network fee: refuses a send that leaves no room for the fee and says so; one
   fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
   await screen.findByText(/Amount plus the network fee \(0\.00005000 WRF, burned\) exceeds the available balance/);
   expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
-  prepare.mockResolvedValue({ ...p, amountBaseUnits: '249995000', feeBaseUnits: '5000' });
+  prepare.mockResolvedValue({ ...p, amountBaseUnits: '249995000', feeBaseUnits: '5000', reviewedBalanceBaseUnits: '250000000' });
   fireEvent.change(screen.getByLabelText('Amount in WRF'), { target: { value: '2.49995' } });
   fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
   await screen.findByRole('button', { name: 'Confirm & Send' });
   expect(submit).not.toHaveBeenCalled();
+});
+
+async function reviewWithBalance(balance: string, fee: string, device = false) {
+  const view = render(<VaultSend address={p.from} availableUnits={balance} />);
+  const quoted = { ...p, feeBaseUnits: fee, reviewedBalanceBaseUnits: balance };
+  prepare.mockResolvedValue(quoted);
+  deviceCheck.mockResolvedValue({ ok: device });
+  fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
+  fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: p.to } });
+  fireEvent.change(screen.getByLabelText('Amount in WRF'), { target: { value: '90071992.54740991' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Review transfer' }));
+  await screen.findByRole('button', { name: 'Confirm & Send' });
+  return view;
+}
+
+it.each([
+  [PLENTY, '5000', '184377368744.54805624 WRF', false],
+  [PLENTY, '0', '184377368744.54810624 WRF', true],
+  ['9007199254745991', '5000', '0.00000000 WRF', true],
+  ['9007199254745992', '5000', '0.00000001 WRF', false],
+] as const)('shows exact remaining spendable units for %s with fee %s', async (balance, fee, remaining, device) => {
+  await reviewWithBalance(balance, fee, device);
+  expect(screen.getByText('Balance after').tagName).toBe('DT');
+  expect(screen.getByTestId('send-review-remaining').textContent).toBe(remaining);
+  expect(screen.getByTestId('send-review-remaining').tagName).toBe('DD');
+  expect(!!screen.queryByTestId('device-signs')).toBe(device);
+});
+
+it.each([
+  ['18446744073709551614', false],
+  ['18446744073709551616', true],
+  [null, false],
+  ['bad', true],
+] as const)('discards a review if spendable units change to %s', async (next, device) => {
+  const view = await reviewWithBalance(PLENTY, '5000', device);
+  if (!device) fireEvent.change(screen.getByLabelText('Wallet password for this send'), { target: { value: 'pw' } });
+  view.rerender(<VaultSend address={p.from} availableUnits={next} />);
+  expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
+  expect(screen.queryByLabelText('Wallet password for this send')).toBeNull();
+  expect(screen.queryByTestId('send-review-remaining')).toBeNull();
+  expect(screen.getByRole('alert').textContent).toMatch(/available balance/i);
+  expect(submit).not.toHaveBeenCalled();
+  expect(deviceSubmit).not.toHaveBeenCalled();
+});
+
+it('refuses review when the fresh balance differs from the wallet panel', async () => {
+  const quoted = { ...p, reviewedBalanceBaseUnits: '250000001', amountBaseUnits: '250000000' };
+  prepare.mockResolvedValue(quoted);
+  fillFullBalanceSend();
+  await screen.findByText(BALANCE_CHANGED_MESSAGE);
+  expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
+  expect(deviceCheck).not.toHaveBeenCalled();
 });

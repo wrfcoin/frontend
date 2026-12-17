@@ -42,7 +42,7 @@ beforeEach(() => {
   now = T0;
   jest.spyOn(Date, 'now').mockImplementation(() => now);
   __resetAddressBookForTests({ ...memoryStore(), persistent: true });
-  prepare.mockReset().mockResolvedValue({ from, to: MOM, amountBaseUnits: '100000000', nonce: '1', chainId: '888', networkId: 'testnet', feeBaseUnits: '0' });
+  prepare.mockReset().mockResolvedValue({ from, to: MOM, amountBaseUnits: '100000000', nonce: '1', chainId: '888', networkId: 'testnet', feeBaseUnits: '0', reviewedBalanceBaseUnits: '100000000000' });
   submit.mockReset().mockResolvedValue({ txHash: 'h' });
   deviceCheck.mockReset().mockResolvedValue({ ok: false, reason: 'no-key' });
   // Like the real submitDeviceTransfer: the allowlist check runs before anything is signed.
@@ -151,7 +151,7 @@ describe('Send with the allowlist', () => {
 
   it('device key: a send the device could sign alone is still refused once the allowlist is on', async () => {
     deviceCheck.mockResolvedValue({ ok: true });
-    prepare.mockResolvedValue({ from, to: STRANGER, amountBaseUnits: '100000000', nonce: '1', chainId: '888', networkId: 'testnet', feeBaseUnits: '0' });
+    prepare.mockResolvedValue({ from, to: STRANGER, amountBaseUnits: '100000000', nonce: '1', chainId: '888', networkId: 'testnet', feeBaseUnits: '0', reviewedBalanceBaseUnits: '100000000000' });
     render(<><VaultSend address={from} availableUnits="100000000000" /><AddressBookButton /></>);
     fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
     fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: STRANGER } });
