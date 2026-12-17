@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 /**
  * Website forecast (/forecast/new; design 2026-11-05): closed server shows a notice and no form; signed out asks
- * for a 12-word wallet; a signed-in 12-word wallet gets a suggested value, signs only a verified draft, and sees
+ * for a phrase wallet; a signed-in phrase wallet gets a suggested value, signs only a verified draft, and sees
  * the commit plus "reveals in the next block". A draft that does not match what was typed is never signed.
  */
 import { jest } from '@jest/globals';
@@ -13,8 +13,9 @@ import { MemoryRouter } from 'react-router-dom';
 Object.assign(globalThis, { __VITE_ENV__: { VITE_WRFCOIN_CHAIN_ID: '888' } });
 const MNEMONIC = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const { deriveAccount } = await import('../../services/walletCrypto/firstPartyKeys');
-const account = deriveAccount(MNEMONIC);
-const A = account.address;
+const defaultAccount = deriveAccount(MNEMONIC);
+let account = defaultAccount;
+let A = account.address;
 let vault = { address: A };
 const unlock = jest.fn();
 await jest.unstable_mockModule('../../services/walletVault', () => ({ readVault: () => vault }));
@@ -57,7 +58,7 @@ function api({ status = 200, draftBody = draft(), mine = [], open = [ALIAS], lis
 }
 const renderPage = () => render(<MemoryRouter initialEntries={['/forecast/new']}><ForecastNewPage /></MemoryRouter>);
 
-afterEach(() => { cleanup(); clearAuthToken(); unlock.mockReset(); vault = { address: A }; });
+afterEach(() => { cleanup(); clearAuthToken(); unlock.mockReset(); account = defaultAccount; A = account.address; vault = { address: A }; });
 
 it('server switch off: calm notice, no form, nothing else requested', async () => {
   const calls = api({ status: 404 });
@@ -68,10 +69,11 @@ it('server switch off: calm notice, no form, nothing else requested', async () =
   expect(calls.map(c => c.path)).toEqual(['/forecasts/status']);
 });
 
-it('signed out: asks for a 12-word wallet', async () => {
+it('signed out: explains both phrase lengths and the passkey limit', async () => {
   api();
   renderPage();
   expect(await screen.findByText(/Sign in with a phrase wallet/)).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Sign in' })).toHaveTextContent(/12 or 24 recovery words.*Passkey wallets can't sign/);
   expect(screen.getByRole('link', { name: 'Create a phrase wallet' })).toHaveAttribute('href', '/onboarding');
   // Both links go through wallet setup, which comes back here once the wallet is open and signed in.
   expect(screen.getByRole('link', { name: 'Open your wallet' })).toHaveAttribute('href', '/onboarding');
@@ -156,7 +158,11 @@ it('signed in without this wallet in the browser: explains, cannot sign', async 
   expect(screen.getByRole('button', { name: 'Sign and submit' })).toBeDisabled();
 });
 
-it('suggests the last reading, signs the verified draft and shows the commit', async () => {
+// Public zero-entropy BIP-39 test vectors. The vault, session and all HTTP responses are synthetic.
+it.each([12, 24])('%i words: explains eligibility, signs the verified draft and shows the mocked commit', async length => {
+  account = length === 12 ? defaultAccount : deriveAccount('abandon '.repeat(23) + 'art');
+  A = account.address;
+  vault = { address: A };
   const calls = api();
   setAuthToken(tokenFor(A));
   renderPage();
@@ -166,6 +172,7 @@ it('suggests the last reading, signs the verified draft and shows the commit', a
   fireEvent.click(screen.getByRole('button', { name: 'Sign and submit' }));
   expect(await screen.findByTestId('forecast-submitted')).toHaveTextContent(/reveals it in the next block, even if you close this tab/);
   expect(unlock).toHaveBeenCalledWith(A, 'pw');
+  expect(screen.getByTestId('forecast-new')).toHaveTextContent('12 or 24 recovery words');
   const draftCall = calls.find(c => c.path === '/forecasts/draft');
   expect(draftCall.body).toEqual({ stationAlias: ALIAS, variable: 'temperature_c', leadHours: 6, value: 12.3 });
   const submit = calls.find(c => c.path === '/forecasts/submit');

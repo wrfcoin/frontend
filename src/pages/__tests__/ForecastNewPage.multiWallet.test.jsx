@@ -67,6 +67,17 @@ it('signed in with the passkey wallet: offers the switch, and the form cannot si
   expect(screen.getByRole('button', { name: 'Sign and submit' })).toBeDisabled();
 });
 
+it('passkey alone: explains the separate phrase wallet and leaves submission disabled', async () => {
+  vault = null;
+  setAuthToken(tokenFor(PASSKEY_ADDRESS));
+  renderPage();
+  const notice = await screen.findByTestId('forecast-wallet-switch');
+  expect(notice).toHaveTextContent(/Passkeys can't sign a forecast yet.*12 or 24 recovery words/);
+  expect(notice).toHaveTextContent(/signs you out/);
+  expect(screen.getByRole('button', { name: 'Add a phrase wallet' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Sign and submit' })).toBeDisabled();
+});
+
 it('flag off: none of the wallet lines appear', async () => {
   multiWalletOn = false;
   setAuthToken(tokenFor(A));

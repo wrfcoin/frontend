@@ -48,14 +48,14 @@ beforeEach(() => { localStorage.clear(); clearAuthToken(); });
 afterEach(cleanup);
 
 describe('ForecastWalletNotice', () => {
-  it('signed in with the 12-word wallet: names the wallet that signs', () => {
+  it('signed in with the phrase wallet: names the wallet that signs', () => {
     saveVaultRecord(); savePasskey();
     mount(VAULT_ADDRESS, true);
     expect(screen.getByTestId('forecast-wallet-line')).toHaveTextContent(`Forecasting as your phrase wallet ${shortAddress(VAULT_ADDRESS)}.`);
     expect(forecastWalletNoticeReplaces(VAULT_ADDRESS, true, readSavedWallets())).toBe(false);
   });
 
-  it('12-word wallet saved but locked: offers to unlock it and comes back to the forecast', () => {
+  it('phrase wallet saved but locked: offers to unlock it and comes back to the forecast', () => {
     saveVaultRecord(); savePasskey();
     mount(null, false);
     expect(screen.getByTestId('forecast-wallet-unlock')).toHaveTextContent(shortAddress(VAULT_ADDRESS));
@@ -64,18 +64,18 @@ describe('ForecastWalletNotice', () => {
     expect(screen.getByText('setup page, returns to /forecast/new')).toBeInTheDocument();
   });
 
-  it('signed in with the passkey wallet: says forecasts use the 12-word wallet; switching signs the passkey out first', () => {
+  it('signed in with the passkey wallet: says forecasts use the phrase wallet; switching signs the passkey out first', () => {
     saveVaultRecord(); savePasskey(); setAuthToken('header.payload.sig');
     mount(PASSKEY_ADDRESS, false);
     const notice = screen.getByTestId('forecast-wallet-switch');
     expect(notice).toHaveTextContent(`You are signed in with your passkey wallet ${shortAddress(PASSKEY_ADDRESS)}.`);
-    expect(notice).toHaveTextContent(`unlocks your phrase wallet ${shortAddress(VAULT_ADDRESS)}`);
+    expect(notice).toHaveTextContent(`unlock your phrase wallet ${shortAddress(VAULT_ADDRESS)}`);
     fireEvent.click(screen.getByRole('button', { name: 'Switch to phrase wallet' }));
     expect(getAuthToken()).toBe('');
     expect(screen.getByText('setup page, returns to /forecast/new')).toBeInTheDocument();
   });
 
-  it('signed in with the passkey wallet and no 12-word wallet yet: offers to add one next to it', () => {
+  it('signed in with the passkey wallet and no phrase wallet yet: offers to add one next to it', () => {
     savePasskey();
     const before = localStorage.getItem('wrfcoin.passkey.credential.v1');
     mount(PASSKEY_ADDRESS, false);
@@ -85,7 +85,7 @@ describe('ForecastWalletNotice', () => {
     expect(localStorage.getItem('wrfcoin.passkey.credential.v1')).toBe(before);
   });
 
-  it('adds nothing when nobody is signed in and no 12-word wallet is saved, or for an unknown signed-in address', () => {
+  it('adds nothing when nobody is signed in and no phrase wallet is saved, or for an unknown signed-in address', () => {
     savePasskey();
     const first = mount(null, false);
     expect(first.container).toBeEmptyDOMElement();

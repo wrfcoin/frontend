@@ -246,7 +246,7 @@ describe('OnboardingPage', () => {
         (FEATURES as { passkeyWallet: boolean }).passkeyWallet = true;
         mockLocationState = { returnTo: '/forecast/new' };
         renderPage();
-        expect(screen.getByText(FORECAST_NEEDS_PHRASE)).toBeInTheDocument();
+        expect(screen.getByText(FORECAST_NEEDS_PHRASE)).toHaveTextContent(/12 or 24 recovery words.*passkey wallets can't sign/i);
         expect(screen.queryByTestId('onboarding-passkey-primary')).toBeNull();
         // The 12-word section is open without touching its toggle: its setup is already rendered.
         expect(screen.getByRole('button', { name: PHRASE_ADVANCED_LABEL })).toBeInTheDocument();
