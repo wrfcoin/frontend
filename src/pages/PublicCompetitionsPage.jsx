@@ -9,6 +9,7 @@ import { CopyButton, FORECASTING_GUIDE_HREF, GuideLink, Unavailable, When, count
 import { IS_MAINNET } from '../config/network';
 import './PublicForecastersPage.css';
 import './PublicCompetitionsPage.css';
+import ForecastComparison from './ForecastComparison';
 import ForecastCatalog from './ForecastCatalog';
 import ForecastAccuracyReport from './ForecastAccuracyReport';
 
@@ -169,10 +170,11 @@ export default function PublicCompetitionsPage() {
   return (
     <div className="public-read-page fc-page cp-page" data-testid="public-competitions" style={themeVars}>
       <div role="group" aria-label="Forecast view" className="fc-tabbar cp-views">
-        {['Weekly activity', 'Forecast accuracy', 'Round catalog'].map(name => (
+        {['Weekly activity', 'Forecast accuracy', 'Round catalog', 'Compare forecasts'].map(name => (
           <button key={name} type="button" className="fc-tab" aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>
         ))}
       </div>
+      {view === 'Compare forecasts' && <ForecastComparison />}
       <WeeklyActivity active={view === 'Weekly activity'} />
       {view === 'Forecast accuracy' && <ForecastAccuracyReport />}
       {view === 'Round catalog' && <ForecastCatalog />}
