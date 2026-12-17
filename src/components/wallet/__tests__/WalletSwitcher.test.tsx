@@ -48,6 +48,7 @@ describe('WalletSwitcher', () => {
     const passkeyTab = screen.getByTestId('wallet-switcher-passkey');
     const phraseTab = screen.getByTestId('wallet-switcher-phrase');
     expect(passkeyTab).toHaveAttribute('aria-current', 'page');
+    expect(phraseTab).toHaveTextContent("Phrase wallet");
     expect(phraseTab).not.toHaveAttribute('aria-current');
     expect(passkeyTab).toHaveTextContent(shortAddress(passkeyAddress));
     expect(phraseTab).toHaveTextContent(`${shortAddress(VAULT_ADDRESS)}Locked`);
