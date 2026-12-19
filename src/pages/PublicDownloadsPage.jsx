@@ -215,6 +215,7 @@ function WindowsNode({ state, artifact }) {
         </li>
         <li>
           <span className="dl-step-title">Run the setup</span>
+          <span className="dl-step-text">Already running a node? Choose <strong>Stop WRFCoin Node</strong> from the Start menu and use the same Windows account. Update in place without uninstalling. This keeps your blockchain data, keys and settings.</span>
           <span className="dl-step-text">Double-click {file ? <span className="dl-mono">{file}</span> : 'the installer'} and follow the steps.</span>
         </li>
       </ol>
@@ -226,7 +227,7 @@ function WindowsNode({ state, artifact }) {
           Look for at least one peer and a rising block height on the dashboard. Once caught up, the height follows new blocks.
         </p>
         <p className="dl-req">
-          Preview 11 defaults to API 8556 and P2P 9000. If another node uses those ports, configure API 8566
+          The Windows node defaults to API 8556 and P2P 9000. If another node uses those ports, configure API 8566
           and P2P 9010 in <span className="dl-mono">reachable.conf</span>. Restart the app and open{' '}
           <span className="dl-mono">http://127.0.0.1:8566/dashboard</span>.
         </p>

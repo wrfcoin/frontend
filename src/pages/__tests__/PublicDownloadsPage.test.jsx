@@ -242,15 +242,15 @@ const APK_SHIPPED_URL = 'https://wrfcoin.com/downloads/wrfcoin-0.1.5-8-39f698cf2
 const APK_SIGNER_CERT = 'dbd87b38345d8fe967e3e9db112cbfc354ae554de73e01b457799460e59f3578';
 const APK_SIGNED_BY = `WRFCoin release key (certificate SHA-256 ${APK_SIGNER_CERT})`;
 const SHIPPED = JSON.parse(fs.readFileSync(new URL('../../../public/downloads/manifest.json', import.meta.url), 'utf8'));
-const WIN_URL = 'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-11/wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe';
-const WIN_SHA = '0910fc42c8b46751a90ef320e39ac6c19b89e7515c85bc122af547f37815c0ac';
+const WIN_URL = 'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-12/wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe';
+const WIN_SHA = '1957c0622a273be5794aca702c2a1e20eacc3686b9d3c541b60a820835b919c2';
 
 it('ships a manifest whose verifiable published files are the Windows node installer and the signed Android APK', () => {
   expect(Number.isNaN(Date.parse(SHIPPED.generated))).toBe(false);
   const win = SHIPPED.artifacts.find(a => a.id === WINDOWS_NODE_ID);
   expect(win).toEqual({
-    id: 'node-windows-x86_64', kind: 'file', repo: 'wrfcoin/core4', url: WIN_URL, size: 13461279, sha256: WIN_SHA,
-    tag: 'v888-windows-preview-11', commit: '7322babf6c127f4bfa01a71c3f8e1609af63d7dd', signedBy: null, published: true,
+    id: 'node-windows-x86_64', kind: 'file', repo: 'wrfcoin/core4', url: WIN_URL, size: 14512701, sha256: WIN_SHA,
+    tag: 'v888-windows-preview-12', commit: 'f1fc7adb72d0a63e0b96151e3275344cd3cbf1bf', signedBy: null, published: true,
   });
   // The tag and commit in the URL agree with the entry.
   expect(win.url).toContain(`/download/${win.tag}/`);
@@ -286,14 +286,14 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   expect(within(node).queryByText('Not available yet')).toBeNull();
   expect(screen.queryByTestId('windows-node-note')).toBeNull();
 
-  const download = within(win).getByRole('link', { name: 'Download for Windows (12.8 MB)' });
+  const download = within(win).getByRole('link', { name: 'Download for Windows (13.8 MB)' });
   expect(download).toHaveAttribute('href', WIN_URL);
   expect(download).toHaveAttribute('rel', 'noopener noreferrer');
   const facts = within(win).getByTestId(`release-${WINDOWS_NODE_ID}`);
-  expect(facts).toHaveTextContent('wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe · 12.8 MB');
+  expect(facts).toHaveTextContent('wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe · 13.8 MB');
   expect(facts).toHaveTextContent(WIN_SHA);
-  expect(facts).toHaveTextContent('v888-windows-preview-11');
-  expect(facts).toHaveTextContent('7322babf6c…');
+  expect(facts).toHaveTextContent('v888-windows-preview-12');
+  expect(facts).toHaveTextContent('f1fc7adb72…');
   // The hash sits in the same step as the download button.
   expect(download.closest('li')).toContainElement(facts);
 
@@ -301,13 +301,15 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   expect(steps.map(li => li.querySelector('.dl-step-title').textContent)).toEqual([
     'Download the installer', 'Check the file before you run it', 'Run the setup',
   ]);
-  const check = 'certutil -hashfile wrfcoin-node-0.11.0-g7322babf-windows-x86_64-setup.exe SHA256';
+  const check = 'certutil -hashfile wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe SHA256';
   expect(steps[1].querySelector('code').textContent).toBe(check);
   fireEvent.click(within(steps[1]).getByRole('button', { name: 'Copy the Windows check command' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(check));
   expect(steps[1]).toHaveTextContent('must match the SHA-256 above');
 
   const join = screen.getByTestId('windows-node-join');
+  expect(join).toHaveTextContent('The Windows node defaults to API 8556 and P2P 9000.');
+  expect(win).toHaveTextContent('Update in place without uninstalling.');
   expect(join).toHaveTextContent('testnet chain 888');
   expect(join).toHaveTextContent('seed.wrfcoin.com');
   expect(join).toHaveTextContent('at least one peer');
