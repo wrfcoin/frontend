@@ -221,7 +221,7 @@ export default function StationRewardTrailCard({ view, unavailable, limit = REWA
       )}
 
       <Typography variant="caption" sx={{ display: 'block', mt: 2, color: textSecondary }}>
-        Forecasts: not paid yet (future). Skill pay is not switched on on chain.
+        Forecasts are practice. They currently pay no WRF.
       </Typography>
     </Box>
   );

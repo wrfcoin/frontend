@@ -1,0 +1,40 @@
+{
+  "note": "Disposable offline admission. No payment claim.",
+  "pins": {
+    "round": "da8a9cd6d2e349a89ae51bbecb0ec0e9a0024c83f9017ae68330628bea14fe78",
+    "chain": "888",
+    "genesis": "30fe34658239a2463359cea93fe5e99b9073aca41df6b27a66ba00fc171f4c2f",
+    "recorder": "453a9b34011e54aab82b60f535736d9400d88a70407a0b31d64d5087cfdd2204",
+    "anchor": "f0c96dbc7c6ee5355e4f0673fc3a3c241d8c8671a4d5bc6c0debdfc9b06f0b9a",
+    "method": "5b7e6bf2dc4a32a6aa4770cd5639c2c7af890fc86c273b5c8567fe5382086bf3",
+    "selected": 2,
+    "wallet": "0x144e29f13ba7ee0d36164eb79febc760ee682153"
+  },
+  "packet": {
+    "round": {
+      "chain": "888",
+      "genesis": "30fe34658239a2463359cea93fe5e99b9073aca41df6b27a66ba00fc171f4c2f",
+      "issue": 1771200000,
+      "lead": 12,
+      "roster": "9115d54cada715bb59ade811294d3da1c76873cba594140d8daabc906cd3e757",
+      "inputs": "096efde0d10a0ed12dea44d022a95744455e146dd6b35b34f697e896c321fbe5",
+      "baseline": "8e8de31160485bf86ced8fe6ae1af6d34d75388d3d9c62dc9fec58e89ebea872",
+      "rules": "024cde32be4047017b1c0962ac0d703939c906c7331e4e080cabf9f2407c708b",
+      "availability": 1771218000
+    },
+    "forecaster": "821a76ece9589536f236dfe7e0b5a38f850652ac64309e98dd9568330273c250",
+    "method": "5b7e6bf2dc4a32a6aa4770cd5639c2c7af890fc86c273b5c8567fe5382086bf3",
+    "selected": 2,
+    "run": "28c715a12e6e5deb3c356457d2d88171d984aad8f11d749c47606e4a1663b8df",
+    "frozen": 1771218300,
+    "salt": "10012c97cadaf321ccde4fcd7ddfc2f26596f3b8d6423d00efc539f99e439227",
+    "commitment": "6d608f94fb1c0936bd199e41ed1a34a4cf31c1f8636d3e3b69b909c1e082ca3a",
+    "signature": "be6ed30d3d05106075eab67cda4187c3247df641b5873ec67c5d05e11208235897d966f5c5cebb3f7aa6df14ac1468396fdc7d97f1be819157dca3d1d9272002",
+    "received": 1771218360,
+    "anchor": "f0c96dbc7c6ee5355e4f0673fc3a3c241d8c8671a4d5bc6c0debdfc9b06f0b9a",
+    "receipt": "1cddcd0db4dab545d4e44c4c0bce622772a0d4fed3397e22dd52dba20c6fc19ed067905dc1e4030aeb255c296b78a6db53ef4d28c72af9c1117328ca58d4eb02",
+    "opened": 1771221660,
+    "opening": "a6f9f3749b22e534d70bd518054e6fcc5a5151b0bbea60f7f259fdc988c72c2a4b8e7fa2b9d384c9093418b327a732cf0d65c290bc359161ec55caa0b09fc705"
+  },
+  "selected_sha256": "097d3117ea80962b5885f954524aaa6e664c561549efe784315eaaf0717011b5"
+}

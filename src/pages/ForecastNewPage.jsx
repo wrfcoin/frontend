@@ -24,8 +24,8 @@ import './ForecastNewPage.css';
  * Make a forecast from the website (/forecast/new; design 2026-11-05, epic 7, demo week of 12-07).
  *
  * A phrase wallet picks a station, a variable and a lead, edits the suggested value (the station's last
- * reading), unlocks the wallet and submits. The browser checks the backend's draft and signs only the commit;
- * the backend relays it and reveals in the next block, so closing the tab after Submit loses nothing.
+ * reading), unlocks the wallet and submits. The browser checks the draft before signing the commitment.
+ * The backend relays the commitment and attempts the reveal once it is included.
  * Passkeys cannot sign a forecast yet (the chain's commit takes an ed25519 key only).
  */
 
@@ -49,16 +49,22 @@ const REFUSALS = {
 export const failureLine = code => (typeof code === 'string' && code.startsWith('reveal_')
   ? 'Committed, but the reveal didn\'t reach the chain in time. You can try again.'
   : 'Didn\'t reach the chain; you can try again.');
-/**
- * Which leads chain skill pay (core4 feature forecast_late_score_v2) can ever pay: 6 h and 12 h only. 1 h and 24 h
- * stay practice even after it is switched on. It is not switched on yet, so no label may say a forecast earns now.
- * Labels only: every lead stays selectable and what gets submitted does not change.
- */
-export const SKILL_PAY_LEADS = [6, 12];
-export const SKILL_PAY_OFF_NOTE = "Skill pay isn't switched on yet. Today every forecast is practice and builds your record. "
-  + 'Once it is on, only 6 h and 12 h forecasts are paid; 1 h and 24 h stay practice.';
-export function leadPayLabel(hours) {
-  return SKILL_PAY_LEADS.includes(hours) ? 'Can earn WRF once skill pay is on' : 'Practice: not paid';
+// The reviewed station terms remain a proposal. No admission or rank
+// earns WRF while the payment path is unavailable.
+export const SKILL_PAY_OFF_NOTE = 'Forecasts are practice. No WRF is paid today. '
+  + 'Scoring is under review for 6 h and 12 h temperature and 12 h station pressure.';
+export function leadPayLabel(hours, variable) {
+  const underReview = (variable === 'temperature_c' && (hours === 6 || hours === 12))
+    || (variable === 'pressure_hpa' && hours === 12);
+  return underReview ? 'Practice · scoring under review' : 'Practice only';
+}
+
+export function matchesAdmission(receipt, draft) {
+  return !!receipt && receipt.commitId === draft.commitId && receipt.stationAlias === draft.stationAlias
+    && receipt.issuedAt === draft.issuedAt && receipt.validAt === draft.validAt
+    && (receipt.status === 'committed' || receipt.status === 'committing')
+    && (receipt.commitTxHash === null || (receipt.status === 'committed'
+      && typeof receipt.commitTxHash === 'string' && /^(0x)?[a-fA-F0-9]{64}$/.test(receipt.commitTxHash)));
 }
 
 /**
@@ -237,15 +243,20 @@ export default function ForecastNewPage() {
       } catch (err) {
         setNotice({ tone: 'error', message: err instanceof DraftMismatch ? `Not signed: the server's draft did not match your forecast (${err.message}).` : err?.message || 'Could not sign.' });
         return;
-      } finally {
-        setPassword('');
       }
+      setPassword('');
       const result = await submitForecast(signed);
       if (result.kind !== 'ok') { setNotice({ tone: 'warning', message: failure(result) }); return; }
+      if (!matchesAdmission(result.data, draft.data)) {
+        setNotice({ tone: 'warning', message: 'Could not verify the submission receipt. Check My forecasts before sending again.' });
+        void loadMine();
+        return;
+      }
       setDone({ ...result.data, variable, value: intent.value, leadHours: lead });
       setEdited(false);
       void loadMine();
     } finally {
+      setPassword('');
       setBusy(false);
     }
   };
@@ -310,9 +321,9 @@ export default function ForecastNewPage() {
                 </label>
                 <label className="ch-field">How far ahead
                   <select value={lead} onChange={e => setLead(Number(e.target.value))} aria-describedby="fn-lead-pay">
-                    {FORECAST_LEADS.map(h => <option key={h} value={h}>{h} hour{h === 1 ? '' : 's'} · {leadPayLabel(h)}</option>)}
+                    {FORECAST_LEADS.map(h => <option key={h} value={h}>{h} hour{h === 1 ? '' : 's'} · {leadPayLabel(h, variable)}</option>)}
                   </select>
-                  <span id="fn-lead-pay" className="fn-lead-pay" aria-hidden="true" data-testid="forecast-lead-pay">{leadPayLabel(lead)}</span>
+                  <span id="fn-lead-pay" className="fn-lead-pay" aria-hidden="true" data-testid="forecast-lead-pay">{leadPayLabel(lead, variable)}</span>
                 </label>
                 <label className="ch-field">Your forecast ({range.unit})
                   <input inputMode="decimal" value={value} onChange={e => { setValue(e.target.value); setEdited(true); }} aria-describedby="fn-suggest" />
@@ -335,7 +346,11 @@ export default function ForecastNewPage() {
           {notice ? <WrfAlert severity={notice.tone} role="alert" className="ch-notice">{notice.message}</WrfAlert> : null}
           {done ? (
             <WrfAlert severity="success" role="status" className="ch-notice" data-testid="forecast-submitted">
-              <strong>{done.status === 'committing' ? 'Sending to chain.' : 'Committed.'}</strong> Your forecast ({VARIABLES[done.variable].label.toLowerCase()} {fmtValue(done.value, done.variable)}, {done.leadHours} h ahead) {done.status === 'committing' ? 'is on its way to the chain; the server keeps checking.' : <>is in the chain's queue: commit <TxLink hash={done.commitTxHash} />.</>} The server reveals it in the next block, even if you close this tab. After <When value={new Date(done.validAt * 1000).toISOString()} withTime /> it is scored on <Link to="/forecast-check">Forecast check</Link>.
+              <strong>{done.status === 'committing' ? 'Checking submission.' : 'Accepted by the relay.'}</strong>{' '}
+              Your forecast is {fmtValue(done.value, done.variable)}, {done.leadHours} h ahead.{' '}
+              {done.commitTxHash && <>Commit transaction <TxLink hash={done.commitTxHash} />. </>}
+              The server attempts the reveal after the commitment is included. You can close this tab. Check My forecasts for progress.
+              After <When value={new Date(done.validAt * 1000).toISOString()} withTime /> see <Link to="/forecast-check">Forecast check</Link> for available scores.
             </WrfAlert>
           ) : null}
           <ForecastDailyStreak rows={mine.rows} />

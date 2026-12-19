@@ -9,6 +9,9 @@ import { jest } from '@jest/globals';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
+const { windowsReleaseCleared: realApproval } = await import('../../config/windowsRelease');
+const approval = jest.fn(realApproval);
+jest.unstable_mockModule('../../config/windowsRelease', () => ({ windowsReleaseCleared: approval }));
 const { default: PublicDownloadsPage, PLATFORMS, TESTNET_GENESIS_HASH, VERIFY_COMMANDS, NODE_PLATFORMS, WINDOWS_NODE_ID, LINKS } = await import('../PublicDownloadsPage');
 const { parseManifest, formatBytes, fileNameOf } = await import('../../services/downloadsManifest');
 
@@ -49,7 +52,7 @@ function mockManifest(body, status = 200) {
 }
 
 const mount = () => render(<MemoryRouter initialEntries={['/downloads']}><PublicDownloadsPage /></MemoryRouter>);
-afterEach(() => { cleanup(); jest.restoreAllMocks(); });
+afterEach(() => { cleanup(); jest.restoreAllMocks(); approval.mockImplementation(realApproval); });
 
 it('reads only the same-origin manifest and shows every artifact as not yet published, with no hash anywhere', async () => {
   mockManifest(UNPUBLISHED);
@@ -273,7 +276,8 @@ it('ships a manifest whose verifiable published files are the Windows node insta
   expect(parsed.artifacts.filter(a => a.published).map(a => [a.id, a.sha256])).toEqual([['node-source', null], ['android-apk', APK_SHIPPED_SHA], ['cli-source', null], [WINDOWS_NODE_ID, WIN_SHA]]);
 });
 
-it('renders the Windows download from the manifest: link, size, SHA-256 next to it, check, run, use, unsigned note', async () => {
+it('after explicit clearance renders the Windows download from the manifest: link, size, SHA-256 next to it, check, run, use, unsigned note', async () => {
+  approval.mockImplementation(a => a?.published && a.sha256 === WIN_SHA);
   const writeText = jest.fn(async () => undefined);
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
   mockManifest(SHIPPED);
@@ -322,7 +326,7 @@ it('renders the Windows download from the manifest: link, size, SHA-256 next to 
   expect(screen.getByTestId('windows-node-use')).toHaveTextContent('WRFCoin Node starts the node in the background and opens its dashboard at http://127.0.0.1:8556/dashboard. Stop WRFCoin Node stops it.');
   expect(screen.getByTestId('windows-node-use')).toHaveTextContent('%LOCALAPPDATA%\\WRFCoin');
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('testnet preview and the installer is not code-signed yet');
-  expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('If the hash matched, choose More info, then Run anyway.');
+  expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('If Windows warns you, stop before running setup.');
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('Microsoft Defender may flag it');
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('If Defender quarantines it, leave it there: do not add an antivirus exclusion or turn Defender off.');
   expect(within(screen.getByTestId('windows-node-unsigned')).getByRole('link', { name: 'tell us' })).toHaveAttribute('href', LINKS.reportBug);
@@ -367,11 +371,24 @@ it('says the installers are unsigned and SignPath will review again, never that 
   await screen.findByTestId('manifest-json');
   const pending = screen.getByTestId('windows-node-signing-pending');
   expect(within(screen.getByTestId('windows-node')).getByTestId('windows-node-signing-pending')).toBe(pending);
-  expect(pending).toHaveTextContent('The Windows installers are unsigned for now. SignPath Foundation, which offers free code signing for open-source projects, will review us again once the project has more users. Until then, check each installer against SHA256SUMS.');
+  expect(pending).toHaveTextContent('The Windows installers are unsigned for now. SignPath Foundation, which offers free code signing for open-source projects, will review us again once the project has more users. You can compare the file identity against SHA256SUMS.');
   expect(within(pending).getByRole('link', { name: 'SignPath Foundation' })).toHaveAttribute('href', LINKS.signPath);
   expect(LINKS.signPath).toBe('https://signpath.org');
   expect(within(pending).getByRole('link', { name: 'SignPath Foundation' })).toHaveAttribute('rel', 'noopener noreferrer');
   const page = screen.getByTestId('public-downloads').textContent;
   expect(page).not.toMatch(/Free code signing provided by/i);
   expect(page).not.toMatch(/signed by SignPath|SignPath (has )?accepted|code signing provided/i);
+});
+
+it('does not promote the unsigned installer merely because its digest is published', async () => {
+  mockManifest(SHIPPED);
+  mount();
+  await screen.findByTestId('manifest-json');
+  const area = screen.getByTestId('windows-node');
+  expect(area).toHaveTextContent('Windows downloads paused');
+  expect(area).toHaveTextContent('Keep protection enabled');
+  expect(area.textContent).not.toMatch(/run anyway|download again|false alarm/i);
+  expect(screen.queryByRole('link', { name: /Download (testnet node )?for Windows/ })).toBeNull();
+  expect(document.querySelector('a[href$=".exe"]')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Download APK' })).toHaveAttribute('href', APK_SHIPPED_URL);
 });

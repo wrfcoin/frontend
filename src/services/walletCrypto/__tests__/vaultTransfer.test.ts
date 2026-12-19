@@ -190,3 +190,15 @@ it('Codex repro 3: a fee that activates during the security-key prompt stops the
   expect(coSign).toHaveBeenCalledTimes(1);
   expect(fetch.mock.calls.map(([u]) => String(u))).not.toContain('/api/wallet/send');
 }, 30000);
+
+it('retains the large decimal balance stress case with a one-unit recheck',async()=>{
+  let amount='9007199254745992';
+  const fetch=jest.fn<typeof globalThis.fetch>(async url=>new Response(
+      String(url).endsWith('/nonce') ? NONCE7 : JSON.stringify({balance:amount})));
+  globalThis.fetch=fetch;
+  const reviewed=await previewVaultTransfer(p.from,p.to,'1.5');
+  expect(reviewed.reviewedBalanceBaseUnits).toBe(amount);
+  amount='9007199254745993';
+  await expect(submitVaultTransfer(reviewed,'public test password')).rejects.toThrow(BALANCE_CHANGED_MESSAGE);
+  expect(fetch.mock.calls.map(([u])=>String(u))).not.toContain('/api/wallet/send');
+},30000);

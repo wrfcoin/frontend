@@ -52,6 +52,7 @@
  */
 
 import type { ServiceBaseUrls } from './runtime';
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, NETWORK_CONFIG_ERROR } from '../../config/network';
 import { ApiClient } from './client';
 import { ApiError } from '../../utils/apiError';
 import { coarsenCoordinate } from '../../utils/geo';
@@ -222,6 +223,9 @@ export function normalizeStationChainRegistration(raw: unknown): StationChainReg
 
 export interface StationRewardProgress {
   schemaVersion: 1;
+  source?: 'chain-evidence';
+  nodeEvidenceVersion?: 1;
+  nodeTip?: number;
   stationId: string;
   ownerAddress: string;
   state: StationRewardProgressState;
@@ -243,17 +247,17 @@ export interface StationRewardProgress {
   } | null;
   observation: {
     id: string;
-    digest: string;
-    observedAt: string;
-    acceptedAt: string;
+    digest: string | null;
+    observedAt: string | null;
+    acceptedAt: string | null;
   } | null;
   contribution: {
     commitId: string;
-    commitMinedHeight: number;
-    commitMinedHash: string;
-    approvals: number;
-    rejections: number;
-    requiredQuorum: number;
+    commitMinedHeight: number | null;
+    commitMinedHash: string | null;
+    approvals: number | null;
+    rejections: number | null;
+    requiredQuorum: number | null;
     revealMinedHeight: number | null;
     revealMinedHash: string | null;
   } | null;
@@ -382,6 +386,47 @@ function hasExactRewardEvidence(
   );
 }
 
+function hashPin(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^(?:0x)?[a-fA-F0-9]{64}$/.test(value)) return null;
+  const h = value.slice(-64).toLowerCase();
+  return /^0+$/.test(h) ? null : h;
+}
+
+function matchesRelease(raw: Record<string, any>): boolean {
+  const genesis = hashPin(import.meta.env?.VITE_WRFCOIN_GENESIS_HASH);
+  const wallet = readJwtSubject(getAuthToken());
+  return NETWORK_CONFIG_ERROR === null && WRFCOIN_CHAIN_ID !== null && genesis !== null
+    && (WRFCOIN_NETWORK_ID !== 'mainnet' || WRFCOIN_CHAIN_ID === '111')
+    && raw.chain?.chainId === WRFCOIN_CHAIN_ID && raw.chain?.networkId === WRFCOIN_NETWORK_ID
+    && hashPin(raw.chain.genesisHash) === genesis && /^0x[0-9a-fA-F]{40}$/.test(raw.ownerAddress)
+    && wallet?.toLowerCase() === raw.ownerAddress.toLowerCase();
+}
+
+// The authenticated node projection carries a durable decision and raw BFT
+// coverage. It has no ingestion time, per-vote history or finality timestamp.
+// Never manufacture those fields or accept a sparse legacy projection.
+function validNodeProjection(raw: Record<string, any>): boolean {
+  const { observation: obs, contribution: c, reward: r } = raw;
+  if (raw.source !== 'chain-evidence' || raw.nodeEvidenceVersion !== 1 || !raw.evidenceFresh
+      || !matchesRelease(raw) || !isRecord(obs) || !isRecord(c)
+      || !hashPin(c.commitId) || obs.id !== c.commitId
+      || obs.digest !== null || obs.acceptedAt !== null
+      || (obs.observedAt !== null && !isIsoTimestamp(obs.observedAt))
+      || ['commitMinedHeight','commitMinedHash','approvals','rejections','requiredQuorum',
+        'revealMinedHeight','revealMinedHash'].some(k => c[k] !== null)) return false;
+  if (raw.state === 'OBSERVATION_RECEIVED') return r === null;
+  return raw.state === 'REWARDED' && isRecord(r) && raw.diagnostic === null
+    && hasExactRewardEvidence(r, raw.ownerAddress, c, false)
+    && r.provenanceClass === 'real' && r.blockHeight > 0 && hashPin(r.blockHash) !== null
+    && r.accountEarnedAfter.length <= 39 && r.amountBaseUnits.length <= 39
+    && BigInt(r.accountEarnedAfter) >= BigInt(r.amountBaseUnits)
+    && Date.parse(r.blockTime) <= Date.parse(raw.asOf)
+    && r.finalityPolicy === 'BFT' && isUnsignedInteger(raw.nodeTip)
+    && isUnsignedInteger(r.authoritativeFinalizedHeight)
+    && r.authoritativeFinalizedHeight >= r.blockHeight && r.authoritativeFinalizedHeight <= raw.nodeTip
+    && r.canonicalHashCheckedAt === null && r.finalizedAt === null;
+}
+
 /**
  * Treat the backend response as untrusted input. In particular, malformed or
  * incomplete later-stage evidence must never make the browser render a reward.
@@ -406,7 +451,9 @@ export function normalizeStationRewardProgress(
   }
 
   const state = raw.state as StationRewardProgressState;
-  if (state === 'AWAITING_OBSERVATION') {
+  if (raw.nodeEvidenceVersion !== undefined) {
+    if (!validNodeProjection(raw)) throw new Error('Reward progress response failed validation.');
+  } else if (state === 'AWAITING_OBSERVATION') {
     if (raw.observation !== null || raw.contribution !== null || raw.reward !== null) {
       throw new Error('Reward progress response failed validation.');
     }
@@ -422,6 +469,8 @@ export function normalizeStationRewardProgress(
   ) {
     if (
       raw.evidenceFresh !== true ||
+      ((WRFCOIN_NETWORK_ID === 'mainnet' || raw.chain?.chainId === '111')
+        && (!matchesRelease(raw) || (state === 'REWARDED' && raw.reward?.finalityPolicy !== 'BFT'))) ||
       !isChainEvidence(raw.chain) ||
       !isObservationEvidence(raw.observation) ||
       !isContributionEvidence(raw.contribution)

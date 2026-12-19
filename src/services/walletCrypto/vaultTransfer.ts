@@ -16,8 +16,38 @@ import { assertOrdinarySendRecipient } from './recipientStatus';
 // Public transfers always use the same-origin admitted backend relay. The
 // studio's configurable service URLs cannot redirect a signed authorization.
 const client = new ApiClient({ baseUrl: '/api' });
-async function getNonceAndFee(from: string): Promise<{ nonce: string; feeBaseUnits?: string }> {
-  const response = await client.get<{ nonce: unknown; transfer_fee?: unknown }>(`/wallet/${nativeAddress(from)}/nonce`);
+function releaseHash(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !/^(?:0x)?[a-fA-F0-9]{64}$/.test(raw)) return null;
+  const hash = raw.slice(-64).toLowerCase();
+  return /^0+$/.test(hash) ? null : hash;
+}
+
+function sameRelease(raw: unknown): boolean {
+  const chain = raw as Record<string, unknown> | undefined;
+  const pin = releaseHash(import.meta.env?.VITE_WRFCOIN_GENESIS_HASH);
+  return pin !== null && chain?.chainId === '111' && chain.networkId === 'mainnet'
+    && releaseHash(chain.genesisHash) === pin;
+}
+
+type Quote = { nonce: string; feeBaseUnits?: string; spendable?: string; next?: number };
+async function getNonceAndFee(from: string): Promise<Quote> {
+  const response = await client.get<{ nonce: unknown; transfer_fee?: unknown; address?: unknown; chain?: unknown;
+     spendable_base_units?: unknown }>(`/wallet/${nativeAddress(from)}/nonce`);
+  if (WRFCOIN_NETWORK_ID === 'mainnet') {
+    const fee = response.transfer_fee as Record<string, unknown> | undefined;
+    const balance = response.spendable_base_units;
+    if (!sameRelease(response.chain) || response.address !== from
+        || typeof balance !== 'string' || !/^(0|[1-9][0-9]{0,15})$/.test(balance)
+        || BigInt(balance) > 2100000000000000n
+        || typeof response.nonce !== 'string' || !/^(0|[1-9][0-9]{0,19})$/.test(response.nonce)
+        || BigInt(response.nonce) > 18446744073709551615n
+        || !fee || fee.feature !== 'transfer_fee_burn' || fee.burned !== true
+        || typeof fee.next_height !== 'number' || !Number.isSafeInteger(fee.next_height) || fee.next_height < 2
+        || typeof fee.active !== 'boolean' || fee.active !== fee.scheduled || fee.active !== fee.sponsorable
+        || fee.base_units !== (fee.active ? '5000' : '0')) throw new Error(QUOTE_CHANGED_MESSAGE);
+    return { nonce: response.nonce, feeBaseUnits: fee.active ? '5000' : '0',
+      spendable: balance, next: fee.next_height };
+  }
   const nonce = requireExactBaseUnits(response.nonce, 'wallet nonce');
   const feeBaseUnits = transferFeeFrom(response);
   return feeBaseUnits === undefined ? { nonce } : { nonce, feeBaseUnits };
@@ -29,9 +59,11 @@ export const QUOTE_CHANGED_MESSAGE = 'The network fee or nonce changed. Review t
 export const BALANCE_CHANGED_MESSAGE = 'Your available balance changed or could not be read. Refresh the wallet and review the transfer again.';
 
 /** The spendable balance the backend reads from the node now, exact base units. */
-async function getAvailable(from: string): Promise<bigint> {
+async function getAvailable(from: string, quoted?: string): Promise<bigint> {
   try {
-    const response = await client.get<{ balance?: unknown; available?: unknown }>(`/wallet/${nativeAddress(from)}`);
+    const response = await client.get<{ balance?: unknown; available?: unknown; address?: unknown; chain?: unknown }>(`/wallet/${nativeAddress(from)}`);
+    if (WRFCOIN_NETWORK_ID === 'mainnet' && (response.address !== from || !sameRelease(response.chain)
+        || typeof response.balance !== 'string' || response.balance !== quoted)) throw new Error();
     const units = requireExactBaseUnits(response.balance ?? response.available, 'wallet balance');
     if (!/^\d+$/.test(units)) throw new Error();
     return BigInt(units);
@@ -46,10 +78,12 @@ async function getAvailable(from: string): Promise<bigint> {
  */
 export async function assertReviewedQuoteStillHolds(p: TransferPreview): Promise<void> {
   if (p.feeBaseUnits === undefined) throw new Error(QUOTE_CHANGED_MESSAGE);
-  let now: { nonce: string; feeBaseUnits?: string };
+  let now: Quote;
   try { now = await getNonceAndFee(p.from); } catch { throw new Error(QUOTE_CHANGED_MESSAGE); }
   if (now.nonce !== p.nonce || now.feeBaseUnits !== p.feeBaseUnits) throw new Error(QUOTE_CHANGED_MESSAGE);
-  const available = await getAvailable(p.from);
+  if (WRFCOIN_NETWORK_ID === 'mainnet' && (!Number.isSafeInteger(p.reviewedNextHeight)
+      || p.reviewedNextHeight! < 2 || !now.next || now.next < p.reviewedNextHeight!)) throw new Error(QUOTE_CHANGED_MESSAGE);
+  const available = await getAvailable(p.from, now.spendable);
   if (p.reviewedBalanceBaseUnits !== available.toString()
     || BigInt(p.amountBaseUnits) + BigInt(p.feeBaseUnits) > available) {
     throw new Error(BALANCE_CHANGED_MESSAGE);
@@ -69,7 +103,7 @@ export function transferFeeFrom(response: unknown): string | undefined {
   const fee = (response as { transfer_fee?: unknown }).transfer_fee;
   if (!fee || typeof fee !== 'object' || Array.isArray(fee)) return undefined;
   const { active, scheduled, base_units: raw } = fee as Record<string, unknown>;
-  if (typeof active !== 'boolean' || typeof scheduled !== 'boolean') return undefined;
+  if (typeof active !== 'boolean' || typeof scheduled !== 'boolean' || (active && !scheduled)) return undefined;
   if (typeof raw !== 'string' || !/^(0|[1-9][0-9]{0,18})$/.test(raw)) return undefined;
   if (BigInt(raw) > 18446744073709551615n || active !== (BigInt(raw) > 0n)) return undefined;
   return raw;
@@ -86,6 +120,7 @@ export interface TransferPreview {
   readonly feeBaseUnits?: string;
   /** Spendable balance for this review only. Absent when the fee is unavailable. */
   readonly reviewedBalanceBaseUnits?: string;
+  readonly reviewedNextHeight?: number;
 }
 
 // Native addresses have no mixed-case checksum; accept the canonical format
@@ -116,12 +151,13 @@ export async function previewVaultTransfer(fromInput: string, to: string, amount
   const amountBaseUnits = wrfToBaseUnits(amount).toString();
   if (!WRFCOIN_CHAIN_ID) throw new Error('Signing chain is not configured');
   assertSigningNetwork(WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID);
-  const { nonce, feeBaseUnits } = await getNonceAndFee(from);
+  const { nonce, feeBaseUnits, spendable, next } = await getNonceAndFee(from);
   const p = Object.freeze({
     from, to, amountBaseUnits, nonce, chainId: WRFCOIN_CHAIN_ID, networkId: WRFCOIN_NETWORK_ID,
     ...(feeBaseUnits === undefined ? {} : {
       feeBaseUnits,
-      reviewedBalanceBaseUnits: (await getAvailable(from)).toString(),
+      reviewedBalanceBaseUnits: (await getAvailable(from, spendable)).toString(),
+      ...(next ? {reviewedNextHeight: next} : {}),
     }),
   } as const);
   validatePreview(p);
@@ -135,7 +171,9 @@ export interface VaultTransferOptions {
 
 /** Only typed transfers reach this signer. No account/key/words escape. */
 export async function signVaultTransfer(p: TransferPreview, password: string) {
+  p = Object.freeze({ ...p });
   validatePreview(p);
+  if (p.networkId === 'mainnet') await assertReviewedQuoteStillHolds(p);
   if (readVault()?.address.toLowerCase() !== p.from) throw new Error('Wallet changed; review again');
   let words: Awaited<ReturnType<typeof unlockVault>> | null = null;
   let account: ReturnType<typeof deriveAccount> | null = null;
@@ -164,7 +202,9 @@ export async function signHybridVaultTransfer(
   password: string,
   suite: HybridPqSuite,
 ) {
+  p = Object.freeze({ ...p });
   validatePreview(p);
+  if (p.networkId === 'mainnet') await assertReviewedQuoteStillHolds(p);
   if (readVault()?.address.toLowerCase() !== p.from) throw new Error('Wallet changed; review again');
   let words: Awaited<ReturnType<typeof unlockVault>> | null = null;
   let pqAccount: HybridPqAccount | null = null;
@@ -201,7 +241,7 @@ export async function submitVaultTransfer(
   // Snapshot so later mutation of the caller's object (async edits) cannot change what is signed.
   const p: TransferPreview = Object.freeze({ ...input });
   validatePreview(p);
-  // Sign first (PBKDF2 unlock is slow), then recheck nonce, fee and balance immediately before submit:
+  // Mainnet checks the release and reviewed quote before unlocking. Recheck after the slow unlock too.
   // a quote that moved during the KDF discards the signed body and needs a fresh review.
   // `p` is frozen and is the exact object the user confirmed; the body is built only from it.
   const body =

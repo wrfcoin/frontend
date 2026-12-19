@@ -173,7 +173,7 @@ describe('<ForecastDailyStreak>', () => {
     const rows = [row('2026-12-09T10:00:00Z', { status: 'committed' }), row('2026-12-08T10:00:00Z')];
     render(<ForecastDailyStreak rows={rows} now={NOW} />);
     expect(screen.getByRole('status')).toHaveTextContent('Forecast today to keep your 1-day streak.');
-    expect(screen.getByTestId('ds-pending')).toHaveTextContent('counts once the chain reveals it');
+    expect(screen.getByTestId('ds-pending')).toHaveTextContent('counts once the reveal is included on chain');
     cleanup();
     render(<ForecastDailyStreak rows={[row('2026-12-09T10:00:00Z', { status: 'failed' })]} now={NOW} />);
     expect(screen.queryByTestId('ds-pending')).toBeNull();

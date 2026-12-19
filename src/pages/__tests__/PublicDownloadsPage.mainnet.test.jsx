@@ -48,8 +48,13 @@ describe('with the manifest this site ships', () => {
     const files = JSON.parse(shipped).artifacts.filter(a => a.published && a.kind === 'file');
     for (const file of files) {
       const buttons = screen.getAllByRole('link').filter(a => a.getAttribute('href') === file.url && /^Download/.test(a.textContent));
-      expect(buttons).toHaveLength(1);
-      expect(buttons[0]).toHaveTextContent(/^Download testnet/);
+      if (file.id === 'node-windows-x86_64') {
+        expect(buttons).toHaveLength(0);
+        expect(screen.getByTestId('windows-node')).toHaveTextContent('Windows downloads paused');
+      } else {
+        expect(buttons).toHaveLength(1);
+        expect(buttons[0]).toHaveTextContent(/^Download testnet/);
+      }
       expect(screen.getByTestId(`release-${file.id}`)).toHaveTextContent(file.sha256);
     }
   });

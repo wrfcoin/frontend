@@ -19,7 +19,9 @@ import RecoveryLength, { type PhraseStrength } from '../components/wallet/Recove
  *   - The Ambient credentials are stored encrypted server-side; the UI says so.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { getAuthToken, subscribeAuthToken } from '../services/authTokenStore';
+import { readJwtSubject } from '../services/walletJwtSubject';
 import { useNavigate } from 'react-router';
 // No ethers signer: a new station wallet is the canonical first-party
 // ed25519/SLIP-0010 account (core4#3234), the same scheme the wallet page uses.
@@ -1204,9 +1206,9 @@ function presentRewardProgress(
       title: 'Observation received',
       detail: (
         <>
-            A canonical observation was accepted at{' '}
-            <strong>{progress.observation?.acceptedAt}</strong>. This records
-            entry into the verification pipeline, not a reward.
+            {progress.nodeEvidenceVersion === 1
+              ? 'The node recorded your observation. Payment has yet to be confirmed.'
+              : <>Your observation entered verification at <strong>{progress.observation?.acceptedAt}</strong>. This is not a reward receipt.</>}
           </>
       ),
     };
@@ -1248,7 +1250,7 @@ function presentRewardProgress(
       title: 'Rewarded',
       detail: (
         <>
-            Finalized contribution reward:{' '}
+            {progress.nodeEvidenceVersion === 1 ? 'The node reports a finalized contribution reward of ' : 'Finalized contribution reward: '}
             <strong>{progress.reward?.amountBaseUnits} base units</strong> in
             block <strong>{progress.reward?.blockHeight}</strong>, reconciled
             to this station owner under{' '}
@@ -1276,29 +1278,38 @@ export function StationRewardProgressPanel({
   /** A brand-new wallet still in memory, able to sign for its station once. */
   ownershipSigner?: StationOwnershipSigner;
 }) {
+  const activeOwner = useSyncExternalStore(subscribeAuthToken, () => readJwtSubject(getAuthToken()));
+  const request = useRef(0);
   const [progress, setProgress] = useState<StationRewardProgress | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
 
   const refresh = useCallback(async () => {
+    const sequence = ++request.current;
     setLoading(true);
     setLoadError(false);
     try {
-      const next = await stationRegistrationService.getStationRewardProgress(
-        stationId,
-      );
-      setProgress(next);
+      const next = await stationRegistrationService.getStationRewardProgress(stationId);
+      if (sequence === request.current) setProgress(next);
     } catch {
-      setProgress(null);
-      setLoadError(true);
+      if (sequence === request.current) {
+        setProgress(null);
+        setLoadError(true);
+      }
     } finally {
-      setLoading(false);
+      if (sequence === request.current) setLoading(false);
     }
   }, [stationId]);
 
   useEffect(() => {
     void refresh();
-  }, [refresh]);
+    return () => { request.current += 1; };
+  }, [refresh, activeOwner]);
+
+  // Hide the previous owner's card immediately, including during a new
+  // request or a late response from the old authenticated session.
+  const differentOwner = progress?.nodeEvidenceVersion === 1
+    && (!activeOwner || progress.ownerAddress.toLowerCase() !== activeOwner.toLowerCase());
 
   if (loading && !progress) {
     return (
@@ -1308,7 +1319,7 @@ export function StationRewardProgressPanel({
     );
   }
 
-  if (loadError || !progress) {
+  if (loadError || !progress || differentOwner || progress.stationId !== stationId) {
     return (
       <>
         <WrfAlert severity="warning" title="Reward progress unavailable">
