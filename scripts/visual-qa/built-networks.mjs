@@ -27,9 +27,7 @@ const profiles = opt('--profile') ? [opt('--profile')] : Object.keys(PROFILES);
 const keepDist = opt('--dist');
 const distRoot = keepDist ? path.resolve(keepDist) : fs.mkdtempSync(path.join(os.tmpdir(), 'built-networks-'));
 const WIDTHS = [{ name: '390', width: 390, height: 850 }, { name: '1366', width: 1366, height: 850 }];
-// Not here: /terms, /privacy, /api-terms and /security. They are policy texts written for the testnet; a mainnet
-// version needs the project owner's wording first. Add them when it exists.
-const PAGES = ['/', '/onboarding', '/earn', '/connect-station', '/wallet', '/wallet/passkey', '/downloads', '/mainnet', '/map',
+const PAGES = ['/terms', '/privacy', '/api-terms', '/security', '/', '/onboarding', '/earn', '/connect-station', '/wallet', '/wallet/passkey', '/downloads', '/mainnet', '/map',
   '/explore', '/search', '/nodes', '/status', '/forecasters', '/competitions', '/challenges', '/duels',
   '/governance/public', '/weather/forecast', '/forecast/new', '/forecast-check', '/forecast-skill', '/coverage', '/faucet/bond-grants'];
 // With the API down, the leaderboard is not served (it needs the capabilities answer) and a proof card is only a notice.
@@ -42,6 +40,8 @@ function build(name, outDir) {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error'], {
     cwd: ROOT, stdio: 'inherit',
     env: { ...env, NODE_ENV: 'production', VITE_WRFCOIN_NETWORK_ID: p.networkId, VITE_WRFCOIN_CHAIN_ID: p.chainId, VITE_OTHER_NETWORK_URL: p.otherUrl,
+      // Each QA build gets a distinct synthetic block-one pin.
+      VITE_WRFCOIN_GENESIS_HASH: (p.chainId === '111' ? 'ab' : 'cd').repeat(32),
       VITE_ENABLE_BOND_GUIDE: 'true', VITE_ENABLE_MY_STATIONS: 'true',
       VITE_ENABLE_CHAIN_PROTECTIONS: 'true', VITE_ENABLE_STATUS_PAGE: 'true',
       VITE_PUBLIC_READONLY_PATHS: 'true', VITE_ENABLE_PASSKEY_WALLET: 'true', VITE_FAUCET_OPEN: 'true', VITE_WALLET_AUTH_ORIGIN: p.origin },

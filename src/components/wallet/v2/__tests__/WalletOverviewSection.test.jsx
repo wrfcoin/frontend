@@ -15,7 +15,7 @@ await jest.unstable_mockModule('../../../../hooks/useWalletData', () => ({
 // Mock CSS and config imports
 await jest.unstable_mockModule('../WalletOverviewSection.css', () => ({}));
 await jest.unstable_mockModule('../../../../config/network', () => ({
-  networkIdFrom: (r) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, explorerAddressUrl: () => null,
+  networkIdFrom: (r) => (r == null || r === '' ? 'testnet' : r === 'testnet' || r === 'mainnet' ? r : null), networkConfigError: () => null, NETWORK_CONFIG_ERROR: null, WRFCOIN_CHAIN_ID: '888', WRFCOIN_NETWORK_ID: 'testnet', explorerAddressUrl: () => null,
 }));
 
 const { default: WalletOverviewSection } = await import('../WalletOverviewSection.jsx');

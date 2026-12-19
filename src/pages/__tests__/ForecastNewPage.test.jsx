@@ -41,7 +41,7 @@ function draft(value = 12.3, station = STATION) {
 const reply = (status, body) => Promise.resolve({ ok: status >= 200 && status < 300, status, headers: { get: () => null }, json: () => Promise.resolve(body) });
 
 const OTHER = 'st_0123456789ab';
-function api({ status = 200, draftBody = draft(), mine = [], open = [ALIAS], listed = [{ alias: ALIAS, name: 'Harbor station', status: 'live' }] } = {}) {
+function api({ acknowledgement = {}, status = 200, draftBody = draft(), mine = [], open = [ALIAS], listed = [{ alias: ALIAS, name: 'Harbor station', status: 'live' }] } = {}) {
   const calls = [];
   globalThis.fetch = jest.fn((url, init = {}) => {
     const path = String(url).replace(/^.*\/api/, '');
@@ -51,7 +51,7 @@ function api({ status = 200, draftBody = draft(), mine = [], open = [ALIAS], lis
     if (path.startsWith(`/stations/${ALIAS}/observations`)) return reply(200, { observations: [{ timestamp: '2026-11-07T12:00:00.000Z', temperatureC: 12.34, pressureHpa: 1013.2 }] });
     if (path === '/forecasts/mine') return reply(200, { forecasts: mine });
     if (path === '/forecasts/draft') return reply(200, draftBody);
-    if (path === '/forecasts/submit') return reply(202, { commitId: draftBody.commitId, status: 'committed', commitTxHash: 'f'.repeat(64), stationAlias: ALIAS, issuedAt: T, validAt: T + 21600 });
+    if (path === '/forecasts/submit') return reply(202, { commitId: draftBody.commitId, status: 'committed', commitTxHash: 'f'.repeat(64), stationAlias: ALIAS, issuedAt: T, validAt: T + 21600, ...acknowledgement });
     return reply(404, {});
   });
   return calls;
@@ -106,7 +106,7 @@ it('forecastableStations: an older server without a station list keeps the whole
   expect(forecastableStations(null, [ALIAS])).toEqual([]);
 });
 
-it('lead labels: 6 h and 12 h can earn once skill pay is on, 1 h and 24 h are practice; every lead stays', async () => {
+it('every lead remains available and only the proposed temperature leads mention review', async () => {
   api();
   setAuthToken(tokenFor(A));
   renderPage();
@@ -114,26 +114,28 @@ it('lead labels: 6 h and 12 h can earn once skill pay is on, 1 h and 24 h are pr
   const select = screen.getByRole('combobox', { name: 'How far ahead' });
   const options = [...select.querySelectorAll('option')];
   expect(options.map(o => [o.value, o.textContent])).toEqual([
-    ['1', '1 hour · Practice: not paid'],
-    ['6', '6 hours · Can earn WRF once skill pay is on'],
-    ['12', '12 hours · Can earn WRF once skill pay is on'],
-    ['24', '24 hours · Practice: not paid'],
+    ['1', '1 hour · Practice only'],
+    ['6', '6 hours · Practice · scoring under review'],
+    ['12', '12 hours · Practice · scoring under review'],
+    ['24', '24 hours · Practice only'],
   ]);
   expect(select).toHaveValue('6');
-  expect(screen.getByTestId('forecast-lead-pay')).toHaveTextContent('Can earn WRF once skill pay is on');
-  expect(select).toHaveAccessibleDescription('Can earn WRF once skill pay is on');
+  expect(screen.getByTestId('forecast-lead-pay')).toHaveTextContent('Practice · scoring under review');
+  expect(select).toHaveAccessibleDescription('Practice · scoring under review');
   fireEvent.change(select, { target: { value: '24' } });
-  expect(screen.getByTestId('forecast-lead-pay')).toHaveTextContent('Practice: not paid');
+  expect(screen.getByTestId('forecast-lead-pay')).toHaveTextContent('Practice only');
   fireEvent.change(select, { target: { value: '1' } });
-  expect(screen.getByTestId('forecast-lead-pay')).toHaveTextContent('Practice: not paid');
-  expect(screen.getByTestId('forecast-skill-pay-off')).toHaveTextContent("Skill pay isn't switched on yet. Today every forecast is practice and builds your record. Once it is on, only 6 h and 12 h forecasts are paid; 1 h and 24 h stay practice.");
+  expect(screen.getByTestId('forecast-lead-pay')).toHaveTextContent('Practice only');
+  expect(screen.getByTestId('forecast-skill-pay-off')).toHaveTextContent('Forecasts are practice. No WRF is paid today. Scoring is under review for 6 h and 12 h temperature and 12 h station pressure.');
   // Honest: nothing on the form says a forecast earns today.
   const form = screen.getByRole('form', { name: 'New forecast' });
   expect(form.textContent).not.toMatch(/\bearns?\b(?! WRF once)|paid now|earning now/i);
 });
 
-it('leadPayLabel: only 6 h and 12 h can earn', () => {
-  expect([1, 6, 12, 24].map(leadPayLabel)).toEqual(['Practice: not paid', 'Can earn WRF once skill pay is on', 'Can earn WRF once skill pay is on', 'Practice: not paid']);
+it('station pressure at 6 h stays practice only', () => {
+  expect(leadPayLabel(6,'pressure_hpa')).toBe('Practice only');
+  expect(leadPayLabel(12,'pressure_hpa')).toBe('Practice · scoring under review');
+  expect([1, 6, 12, 24].map(hours => leadPayLabel(hours,'temperature_c'))).toEqual(['Practice only', 'Practice · scoring under review', 'Practice · scoring under review', 'Practice only']);
 });
 
 it('a practice lead submits unchanged: 24 h goes to the draft as 24', async () => {
@@ -170,7 +172,7 @@ it.each([12, 24])('%i words: explains eligibility, signs the verified draft and 
   await waitFor(() => expect(input).toHaveValue('12.3'));
   fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pw' } });
   fireEvent.click(screen.getByRole('button', { name: 'Sign and submit' }));
-  expect(await screen.findByTestId('forecast-submitted')).toHaveTextContent(/reveals it in the next block, even if you close this tab/);
+  expect(await screen.findByTestId('forecast-submitted')).toHaveTextContent(/attempts the reveal after the commitment is included/);
   expect(unlock).toHaveBeenCalledWith(A, 'pw');
   expect(screen.getByTestId('forecast-new')).toHaveTextContent('12 or 24 recovery words');
   const draftCall = calls.find(c => c.path === '/forecasts/draft');
@@ -396,3 +398,20 @@ describe('F6: a failed station read is not "no stations"', () => {
     expect(screen.queryByTestId('forecast-stations-failed')).toBeNull();
   });
 });
+
+
+it.each([{commitId:'0'.repeat(64)},{validAt:T+4},{status:'paid'},{stationAlias:OTHER}])(
+  'holds a conflicting submission receipt without a second broadcast', async acknowledgement => {
+    const calls=api({acknowledgement});
+    setAuthToken(tokenFor(A));
+    renderPage();
+    const input=await screen.findByLabelText(/Your forecast/);
+    await waitFor(()=>expect(input).toHaveValue('12.3'));
+    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pw' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign and submit' }));
+    await waitFor(()=>expect(calls.filter(c=>c.path==='/forecasts/submit')).toHaveLength(1));
+    expect(await screen.findByText(/could not verify the submission receipt/i)).toBeInTheDocument();
+    expect(screen.queryByTestId('forecast-submitted')).not.toBeInTheDocument();
+    expect(calls.filter(c=>c.path==='/forecasts/submit')).toHaveLength(1);
+  },
+);

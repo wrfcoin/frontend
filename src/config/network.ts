@@ -70,6 +70,7 @@ export function networkConfigError(networkRaw: unknown, chainId: string | null):
   if (network === null) return 'VITE_WRFCOIN_NETWORK_ID must be "testnet" or "mainnet"';
   if (chainId === null) return null;
   if (network === 'mainnet' && TESTNET_CHAIN_IDS.has(chainId)) return `chain ${chainId} is a testnet chain; this is a mainnet build`;
+  if (network === 'mainnet' && chainId !== '111') return 'Mainnet requires the exact chain ID 111';
   if (network === 'testnet' && !TESTNET_CHAIN_IDS.has(chainId)) return `chain ${chainId} is not a testnet chain; this is a testnet build`;
   return null;
 }

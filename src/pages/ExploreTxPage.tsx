@@ -8,6 +8,7 @@ import { WrfSkeleton } from '../components/DesignSystem/WrfSkeleton';
 import { WrfButton } from '../components/DesignSystem/WrfButton';
 import { palette, borderRadiusScale } from '../components/DesignSystem/tokens';
 import {
+  isFinalBlock,
   lookupPublicTransaction,
   normalizeTxHash,
   txTypeLabel,
@@ -17,7 +18,7 @@ import {
 
 /**
  * /explore/tx/:hash: one transaction on the public site, where the wallet, forecast and bond-grant
- * pages link a hash (VITE_EXPLORER_URL=self). Shows only status, block, type and block time.
+ * pages link a hash (VITE_EXPLORER_URL=self). Shows block evidence only from a matching release.
  */
 
 type View = { kind: 'loading' } | { kind: 'bad' } | PublicTransactionLookup;
@@ -25,11 +26,11 @@ type View = { kind: 'loading' } | { kind: 'bad' } | PublicTransactionLookup;
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 const STATUS_TEXT: Record<PublicTransaction['status'], { title: string; note: string }> = {
-  included: { title: 'Confirmed', note: `This transaction is in a block on ${NETWORK_NAME}.` },
-  pending: { title: 'Waiting', note: 'The node has this transaction and it is waiting for the next block (about 77 seconds).' },
+  included: { title: 'Included', note: `The node found this transaction in a block on ${NETWORK_NAME}. Finality is unverified. Do not resend.` },
+  pending: { title: 'Waiting', note: 'The node is waiting to include this transaction in a block. Do not resend.' },
   unknown: {
     title: 'Not found',
-    note: 'This node has no transaction with this hash. It only keeps recent blocks, so an older transaction can be missing here. A transaction that was just sent can take a few seconds to show.',
+    note: 'This node searches recent blocks. An older or very recent transaction may be missing. Check your wallet before trying again.',
   },
 };
 
@@ -61,7 +62,8 @@ export const TX_POLL_MAX = 5;
 
 /** A view worth looking at again: not in a block yet, not found yet, or the node was busy / did not answer. */
 function mayChange(view: View): boolean {
-  if (view.kind === 'ok') return view.value.status !== 'included';
+  if (view.kind === 'ok') return view.value.status !== 'included' ||
+    (!!view.value.evidence && !isFinalBlock(view.value));
   return view.kind === 'busy' || view.kind === 'unavailable';
 }
 
@@ -136,11 +138,27 @@ function ExploreTxView({ param }: { param: string }) {
           {view.kind === 'ok' && (
             <Box data-testid="explore-tx-result">
               <Typography component="h2" data-testid="explore-tx-status" sx={{ m: 0, fontSize: '1.25rem', fontWeight: 700, color: palette.text.primary }}>
-                {STATUS_TEXT[view.value.status].title}
+                {isFinalBlock(view.value) ? 'Block finalized' : STATUS_TEXT[view.value.status].title}
               </Typography>
               <Typography sx={{ mt: 0.5, mb: 2, fontSize: '0.875rem', color: palette.text.secondary }}>
-                {STATUS_TEXT[view.value.status].note}
+                {isFinalBlock(view.value)
+                  ? `The ${NETWORK_NAME} node reports BFT finality for this block. Check your wallet for the balance change.`
+                  : STATUS_TEXT[view.value.status].note}
               </Typography>
+              {view.value.evidence && (
+                <Box sx={{ mb:2, overflowWrap:'anywhere' }}>
+                  <Typography sx={{ fontSize:'0.875rem' }} data-testid="explore-tx-raw">
+                    Raw BFT height {view.value.evidence.rawBftHeight.toLocaleString()} · Tip {view.value.evidence.tipHeight.toLocaleString()}
+                  </Typography>
+                  <details>
+                    <summary>Compare with your own node</summary>
+                    <Typography component="p" sx={{mt:1}}>Block hash</Typography>
+                    <code>{view.value.evidence.blockHash}</code>
+                    <Typography component="p" sx={{mt:1}}>Committed state root</Typography>
+                    <code>{view.value.evidence.stateRoot}</code>
+                  </details>
+                </Box>
+              )}
               {view.value.status !== 'unknown' && (
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2 }}>
                   <Field label="Type" testId="explore-tx-type">{txTypeLabel(view.value.txType)}</Field>

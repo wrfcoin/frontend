@@ -29,10 +29,11 @@ function renderAt(hash: string) {
 describe('/explore/tx/:hash', () => {
   afterEach(() => cleanup());
 
-  it('shows a confirmed transaction: type, block and time, nothing about who or how much', async () => {
+  it('shows inclusion with finality unverified: type, block and time, nothing about who or how much', async () => {
     answer(200, { success: true, data: { hash: HASH, status: 'included', blockHeight: 4321, txType: 'ForecastCommit', timestamp: '2026-11-08T10:00:00.000Z', windowLimited: true } });
     renderAt('AB'.repeat(32));
-    expect((await screen.findByTestId('explore-tx-status')).textContent).toBe('Confirmed');
+    expect((await screen.findByTestId('explore-tx-status')).textContent).toBe('Included');
+    expect(document.body.textContent).toContain('Finality is unverified');
     expect(screen.getByTestId('explore-tx-type').textContent).toContain('Forecast (sealed)');
     expect(screen.getByTestId('explore-tx-block').textContent).toContain('4,321');
     expect(screen.getByTestId('explore-tx-block-link').getAttribute('href')).toBe('/explore/block/4321');
@@ -91,7 +92,7 @@ describe('F8: a waiting transaction page looks again', () => {
     renderAt(HASH);
     expect((await screen.findByTestId('explore-tx-status')).textContent).toBe('Waiting');
     fireEvent.click(screen.getByTestId('explore-tx-refresh'));
-    expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+    expect(await screen.findByText('Included')).toBeInTheDocument();
     expect(requests).toHaveLength(2);
     // Nothing more to wait for: no Refresh once included.
     expect(screen.queryByTestId('explore-tx-refresh')).toBeNull();
@@ -102,7 +103,7 @@ describe('F8: a waiting transaction page looks again', () => {
     renderAt(HASH);
     expect((await screen.findByTestId('explore-tx-message')).textContent).toContain('Too many lookups');
     fireEvent.click(screen.getByTestId('explore-tx-refresh'));
-    expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+    expect(await screen.findByText('Included')).toBeInTheDocument();
   });
 
   it(`polls every ${TX_POLL_MS / 1000} s while waiting, at most ${TX_POLL_MAX} times, and stops once included`, async () => {
@@ -125,7 +126,7 @@ describe('F8: a waiting transaction page looks again', () => {
     renderAt(HASH);
     await act(async () => { await jest.advanceTimersByTimeAsync(0); });
     await act(async () => { await jest.advanceTimersByTimeAsync(TX_POLL_MS); });
-    expect(screen.getByTestId('explore-tx-status').textContent).toBe('Confirmed');
+    expect(screen.getByTestId('explore-tx-status').textContent).toBe('Included');
     await act(async () => { await jest.advanceTimersByTimeAsync(TX_POLL_MS * 3); });
     expect(requests).toHaveLength(2);
   });

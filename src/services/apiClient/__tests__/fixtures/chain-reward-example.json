@@ -1,0 +1,118 @@
+{
+  "paid": {
+    "schemaVersion": 1,
+    "stationId": "synthetic-barometer",
+    "ownerAddress": "0x1111111111111111111111111111111111111111",
+    "asOf": "2027-01-15T08:02:00.000Z",
+    "registration": {
+      "state": "REGISTERED",
+      "registeredAt": "2027-01-15T08:02:00.000Z"
+    },
+    "chain": {
+      "chainId": "111",
+      "networkId": "mainnet",
+      "genesisHash": "0xabababababababababababababababababababababababababababababababab"
+    },
+    "source": "chain-evidence",
+    "nodeEvidenceVersion": 1,
+    "nodeTip": 848,
+    "state": "REWARDED",
+    "evidenceFresh": true,
+    "observation": {
+      "id": "4545454545454545454545454545454545454545454545454545454545454545",
+      "digest": null,
+      "observedAt": "2027-01-15T08:00:00.000Z",
+      "acceptedAt": null
+    },
+    "contribution": {
+      "commitId": "4545454545454545454545454545454545454545454545454545454545454545",
+      "commitMinedHeight": null,
+      "commitMinedHash": null,
+      "approvals": null,
+      "rejections": null,
+      "requiredQuorum": null,
+      "revealMinedHeight": null,
+      "revealMinedHash": null
+    },
+    "reward": {
+      "amountBaseUnits": "123400",
+      "address": "0x1111111111111111111111111111111111111111",
+      "reason": "contribution:4545454545454545454545454545454545454545454545454545454545454545",
+      "blockHeight": 845,
+      "blockHash": "dededededededededededededededededededededededededededededededede",
+      "blockTime": "2027-01-15T08:01:00.000Z",
+      "accountEarnedAfter": "123400",
+      "provenanceClass": "real",
+      "finalityPolicy": "BFT",
+      "authoritativeFinalizedHeight": 846,
+      "canonicalHashCheckedAt": null,
+      "finalizedAt": null
+    },
+    "diagnostic": null
+  },
+  "pending": {
+    "schemaVersion": 1,
+    "stationId": "synthetic-barometer",
+    "ownerAddress": "0x1111111111111111111111111111111111111111",
+    "asOf": "2027-01-15T08:02:00.000Z",
+    "registration": {
+      "state": "REGISTERED",
+      "registeredAt": "2027-01-15T08:02:00.000Z"
+    },
+    "chain": {
+      "chainId": "111",
+      "networkId": "mainnet",
+      "genesisHash": "0xabababababababababababababababababababababababababababababababab"
+    },
+    "source": "chain-evidence",
+    "nodeEvidenceVersion": 1,
+    "state": "OBSERVATION_RECEIVED",
+    "evidenceFresh": true,
+    "observation": {
+      "id": "4545454545454545454545454545454545454545454545454545454545454545",
+      "digest": null,
+      "observedAt": "2027-01-15T08:00:00.000Z",
+      "acceptedAt": null
+    },
+    "contribution": {
+      "commitId": "4545454545454545454545454545454545454545454545454545454545454545",
+      "commitMinedHeight": null,
+      "commitMinedHash": null,
+      "approvals": null,
+      "rejections": null,
+      "requiredQuorum": null,
+      "revealMinedHeight": null,
+      "revealMinedHash": null
+    },
+    "reward": null,
+    "diagnostic": {
+      "code": "REWARD_NOT_FINALIZED",
+      "observedAt": "2027-01-15T08:02:00.000Z",
+      "stalledSince": null,
+      "retrySafe": true
+    }
+  },
+  "differentOwner": {
+    "schemaVersion": 1,
+    "stationId": "synthetic-barometer",
+    "ownerAddress": "0x1111111111111111111111111111111111111111",
+    "asOf": "2027-01-15T08:02:00.000Z",
+    "registration": {
+      "state": "REGISTERED",
+      "registeredAt": "2027-01-15T08:02:00.000Z"
+    },
+    "chain": null,
+    "source": "chain-evidence",
+    "state": "UNKNOWN",
+    "evidenceFresh": false,
+    "observation": null,
+    "contribution": null,
+    "reward": null,
+    "diagnostic": {
+      "code": "REWARD_BINDING_MISMATCH",
+      "observedAt": "2027-01-15T08:02:00.000Z",
+      "stalledSince": null,
+      "retrySafe": false
+    }
+  }
+}

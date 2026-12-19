@@ -104,7 +104,7 @@ export function verifyForecastDraft(draft: ForecastDraft, intent: ForecastIntent
   const fail = (why: string): never => { throw new DraftMismatch(why); };
   if (!draft || typeof draft !== 'object') fail('no draft');
   if (typeof draft.data !== 'string' || typeof draft.nonce !== 'string' || !Number.isSafeInteger(draft.timestamp)) fail('draft is incomplete');
-  if (!HEX64.test(String(draft.commitId))) fail('commit id is not 64 hex characters');
+  if (typeof draft.commitId !== 'string' || !HEX64.test(draft.commitId)) fail('commit id is not 64 hex characters');
   let parsed: Record<string, unknown>;
   try { parsed = JSON.parse(draft.data); } catch { return fail('data is not JSON'); }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) fail('data is not an object');
@@ -120,6 +120,20 @@ export function verifyForecastDraft(draft: ForecastDraft, intent: ForecastIntent
   if (parsed.issued_at !== draft.timestamp) fail('the commit time differs from the forecast time');
   if (parsed.valid_at !== draft.timestamp + intent.leadHours * 3600) fail('the target time does not match the lead');
   if (!ADDRESS.test(intent.wallet) || String(draft.forecaster).toLowerCase() !== intent.wallet.toLowerCase()) fail('the draft names a different wallet');
+  if (draft.stationAlias !== intent.stationAlias || draft.variable !== intent.variable
+    || draft.value !== roundForecastValue(intent.value) || draft.leadHours !== intent.leadHours
+    || draft.issuedAt !== draft.timestamp || draft.validAt !== parsed.valid_at) fail('display fields and signed values differ');
+  if (!/^[!-~]{1,128}$/.test(draft.nonce) || draft.timestamp <= 0 || !Number.isSafeInteger(draft.validAt)
+    || draft.validAt > 8640000000000) fail('invalid time or nonce');
+  // This is the manual website path. An external model requires its own
+  // reviewed provenance and intent. Match canonical bytes, including the
+  // declared model, before requesting access to a wallet.
+  const expected = JSON.stringify({
+    horizon_hours: intent.leadHours, issued_at: draft.timestamp, model_id: 'website-manual/v1',
+    station_id: stationId, valid_at: draft.timestamp + intent.leadHours * 3600,
+    values: { [intent.variable]: roundForecastValue(intent.value) },
+  });
+  if (draft.data !== expected) fail('the draft changed the model or canonical fields');
   if (forecastCommitId(draft.data, draft.nonce, stationId as string, draft.timestamp) !== draft.commitId) {
     fail('the commit id does not match the forecast');
   }

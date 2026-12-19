@@ -19,8 +19,8 @@ import './PublicMainnetLaunchPage.css';
 export const LAUNCH = {
   target: 'January 1, 2027',
   targetTime: '18:00 UTC (10:00 Pacific)',
-  status: 'Preparing',
-  statusNote: 'Mainnet has not started. This page changes when it does.',
+  status: 'Under review',
+  statusNote: 'Mainnet has not started. There is no confirmed launch date.',
   chainId: '111',
   networkId: 'mainnet',
   maxSupply: 'Planned maximum in existence: 21,000,000 WRF. Tail rewards would only reissue previously burned WRF.',
@@ -33,7 +33,7 @@ export const REWARD_PATHS = [
   {
     key: 'station-ambient',
     name: 'Weather station (Ambient Weather)',
-    how: 'Connect the station from the website with your own Ambient keys. Which readings are paid, and how much, will be set out in the emission schedule.',
+    how: 'A station needs an approved on-chain registration. Connecting a provider account alone does not qualify it for rewards.',
     status: 'tbc',
   },
   {
@@ -45,13 +45,13 @@ export const REWARD_PATHS = [
   {
     key: 'forecast-compute',
     name: 'Forecast compute',
-    how: 'Computers that run forecast jobs and submit the results. How this path is paid at launch is not settled yet.',
+    how: 'The proposed program covers station forecasts and five weather fields at 500 airports. Only verified, timely skill can qualify. Local Desktop runs do not earn WRF today.',
     status: 'tbc',
   },
   {
     key: 'node',
     name: 'Running a node',
-    how: 'Anyone can run a node that follows the chain. Whether a bonded outside node is paid at launch is not decided yet.',
+    how: 'Anyone can run a node that follows the chain. No day-one node income is promised.',
     status: 'tbc',
   },
 ];
@@ -84,10 +84,10 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
     <div className="public-read-page fc-page ml-page" data-testid="public-mainnet-launch" style={themeVars}>
       <header className="fc-head">
         <div>
-          <p className="ml-kicker">Mainnet target {launch.target}</p>
+          <p className="ml-kicker">Mainnet timing under review</p>
           <h1>WRFCoin mainnet</h1>
           <p className="fc-lede">
-            WRFCoin is targeting {launch.target} for the launch of its native mainnet. There is no token sale, offering, or
+            WRFCoin will announce a launch date after independent checks. There is no token sale, offering, or
             fundraising. This page will carry the official launch status, genesis details, and instructions for joining and
             independently verifying the network.
           </p>
@@ -106,7 +106,7 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
       <WrfCard component="section" aria-label="Launch status" className="fc-section" header={<div className="fc-section-head"><h2>Launch status</h2></div>} noPadding>
         <dl className="fc-kv ml-kv" data-testid="mainnet-status">
           <dt>Status</dt><dd><strong>{launch.status}</strong>. {launch.statusNote}</dd>
-          <dt>Target</dt><dd>{launch.target}, {launch.targetTime}</dd>
+          <dt>Original target</dt><dd>{launch.target}, {launch.targetTime} · unconfirmed</dd>
           <dt>Supply</dt><dd data-testid="mainnet-max-supply">{launch.maxSupply}</dd>
           <dt>Circulating supply</dt><dd data-testid="mainnet-circulating-supply">{launch.circulatingSupply}</dd>
           <dt>Chain ID</dt><dd><span className="ml-mono">{launch.chainId}</span> (network id <span className="ml-mono">{launch.networkId}</span>)</dd>
