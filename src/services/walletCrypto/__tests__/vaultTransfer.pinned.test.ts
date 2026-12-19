@@ -82,7 +82,7 @@ it.each([{chain:null}, {chain:{...chain,genesisHash:'a'.repeat(64)}},{address:to
 
 it.each(exchange)('consumes the compiled relay response for a locked account %j',async record=>{
   const address=record.nonceView.address;
-  const mixed='0x'+address.slice(2).replaceAll('a','A');
+  const mixed='0x'+address.slice(2).replace(/a/g,'A');
   fetcher.mockResolvedValueOnce(Response.json(record.nonceView));
   fetcher.mockResolvedValueOnce(Response.json(record.accountView));
   const p=await previewVaultTransfer(mixed,to,'1');

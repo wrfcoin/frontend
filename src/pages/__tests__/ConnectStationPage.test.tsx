@@ -83,7 +83,7 @@ const { ConfirmStep, FundStep, StationRewardProgressPanel } = await import('../C
 // W28 (frontend#437): the Fund step follows the build's VITE_FAUCET_OPEN like /onboarding. Only the exact
 // string `true` opens the claim; the amount comes from the service, never a hard-coded number.
 const withFaucetEnv = (value: string | undefined, run: () => void) => {
-  const g = globalThis as { __VITE_ENV__?: Record<string, string> };
+  const g = globalThis as { __VITE_ENV__?: Record<string, unknown> };
   const previous = g.__VITE_ENV__;
   g.__VITE_ENV__ = { ...(previous ?? {}) };
   if (value === undefined) delete g.__VITE_ENV__.VITE_FAUCET_OPEN;
@@ -110,7 +110,7 @@ describe('ConnectStationPage faucet step', () => {
   it('after a claim, the amount shown is exactly the one the faucet reported', async () => {
     requestFaucetChallengeMock.mockResolvedValue({ challengeId: 'c1', question: 'What is 2 + 3?' });
     claimFaucetMock.mockResolvedValue({ success: true, amount: '10', txHash: '0x' + 'ab'.repeat(32) });
-    const g = globalThis as { __VITE_ENV__?: Record<string, string> };
+    const g = globalThis as { __VITE_ENV__?: Record<string, unknown> };
     const previous = g.__VITE_ENV__;
     g.__VITE_ENV__ = { ...(previous ?? {}), VITE_FAUCET_OPEN: 'true' };
     try {
