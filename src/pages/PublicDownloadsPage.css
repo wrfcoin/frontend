@@ -113,6 +113,10 @@ body.light-mode .dl-hero { background: linear-gradient(135deg, #EFF6FF 0%, var(-
 .dl-card p { margin: 0 0 12px; font-size: 0.9375rem; }
 .dl-req { font-size: 0.8125rem; color: var(--dl-text-secondary); }
 .dl-req strong { color: var(--dl-text); font-weight: 600; margin-right: 4px; }
+.dl-quickstart { margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.dl-quickstart dt { color: var(--dl-text-secondary); margin: 0 0 2px; }
+.dl-quickstart dd { margin: 0; }
+.dl-quickstart .dl-cmd { margin: 0; }
 
 .dl-plat { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .dl-plat li {

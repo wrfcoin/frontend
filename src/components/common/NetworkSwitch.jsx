@@ -2,7 +2,7 @@ import { IS_MAINNET, NETWORK_LABEL, NETWORK_NAME, OTHER_NETWORK_LABEL, OTHER_NET
 import './NetworkSwitch.css';
 
 /**
- * Mainnet/Testnet switch in the taskbar (mainnet launch 2027-01-01). This site serves ONE network;
+ * Mainnet/Testnet switch in the taskbar (mainnet launch 2027-01-16). This site serves ONE network;
  * the current one is marked, and the other is a plain link to that network's own site
  * (VITE_OTHER_NETWORK_URL). Nothing signed here can reach the other network: its site has its own
  * relay, and every signature binds this build's chain id and network id.
