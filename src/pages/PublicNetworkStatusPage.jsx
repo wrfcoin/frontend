@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { WrfAlert, WrfCard, WrfEmptyState } from '../components/DesignSystem';
 import { NETWORK_NAME, WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID } from '../config/network';
 import { NETWORK_STATUS_PATH, publicGet } from '../services/publicReadonlyApi';
+import { SYNC_EXPLAINER } from '../utils/networkDiagnosis';
 import { When, useForecasterThemeVars } from './publicForecastersShared';
 import './PublicForecastersPage.css';
 import './PublicNetworkStatusPage.css';
@@ -314,6 +315,14 @@ export default function PublicNetworkStatusPage() {
       <WrfCard component="section" aria-label="Features and upgrades" className="fc-section" header={<div className="fc-section-head"><h2>Features and upgrades</h2><span className="fc-count">features the chain turns on at a set block</span></div>} noPadding>
         <Upgrades u={d.upgrades} target={b?.targetBlockSeconds ?? 77} />
       </WrfCard>
+      <details className="fc-note ns-feature-note" data-testid="status-explainer">
+        <summary>How to read network and sync states</summary>
+        <ul>
+          {SYNC_EXPLAINER.map(row => (
+            <li key={row.label}><strong>{row.label}:</strong> {row.detail}</li>
+          ))}
+        </ul>
+      </details>
       <p className="fc-note">
         {d.network?.networkId ? `${d.network.networkId} · ` : ''}Checked <When value={d.checkedAt} withTime />. Numbers come from one chain node;
         the counts are what that node holds.
