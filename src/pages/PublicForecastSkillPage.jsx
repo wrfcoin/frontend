@@ -193,6 +193,48 @@ export function ForecastSkillView({ summary, source }) {
 
       {years.map(y => <YearSection key={y.year} y={y} />)}
 
+      <WrfCard
+        component="section"
+        aria-label="Recent airport observation checks"
+        className="fc-section"
+        data-testid="forecast-skill-recent-checks"
+        header={<div className="fc-section-head"><h2>Recent airport checks (Dec 2026)</h2><span className="fc-count">2 registered targets · read-only</span></div>}
+        noPadding
+      >
+        <div className="fs-scroll">
+          <table className="fc-table fs-table">
+            <thead>
+              <tr>
+                <th>Target (UTC)</th>
+                <th>Scope</th>
+                <th>Metric</th>
+                <th className="fc-num">vs seasonal</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>2026-12-18 00:00Z</strong></td>
+                <td>Southern Plains airports</td>
+                <td>Wind error</td>
+                <td className="fc-num">+8.70%</td>
+                <td>Verified on CPU, GPU, observations, and WRFComp.</td>
+              </tr>
+              <tr>
+                <td><strong>2026-12-20 00:00Z</strong></td>
+                <td>73 Southern Plains / 500 all airports</td>
+                <td>Wind error (1.512 vs 1.581 m/s)</td>
+                <td className="fc-num">+4.37% / +4.52%</td>
+                <td>Captured 17 h 50 min late (within allowed 7-day window).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div className="fc-foot">
+          <span>Two registered targets are not proof of lasting skill. Above zero means lower wind error than the seasonal baseline.</span>
+        </div>
+      </WrfCard>
+
       <div className="fc-grid-2">
         <WrfCard component="section" aria-label="The rules" className="fc-section" header={<div className="fc-section-head"><h2>The rules</h2></div>}>
           <ol className="fs-list">
