@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import './PublicPolicyPage.css';
+import { IS_MAINNET } from '../config/network';
 
 type PolicySection = {
   heading: string;
@@ -158,15 +159,31 @@ const policies: Record<string, Policy> = {
   },
 };
 
+function pendingPolicy(title: string): Policy {
+  return {
+    title,
+    summary: 'The Mainnet policy is pending review. No effective date has been set.',
+    sections: [],
+  };
+}
+
+const mainnetPolicies: Record<string, Policy> = {
+  '/terms': pendingPolicy('Mainnet Terms of Use'),
+  '/privacy': pendingPolicy('Mainnet Privacy Notice'),
+  '/api-terms': pendingPolicy('Mainnet API Terms'),
+  '/security': pendingPolicy('Mainnet Security and Reporting'),
+};
+
 export default function PublicPolicyPage() {
   const { pathname } = useLocation();
-  const policy = policies[pathname] ?? policies['/terms'];
+  const texts: Record<string, Policy> = IS_MAINNET ? mainnetPolicies : policies;
+  const policy = texts[pathname] ?? texts['/terms'];
 
   return (
     <article className="public-policy" aria-labelledby="policy-title">
-      <p className="public-policy__eyebrow">WRFCoin public testnet</p>
+      <p className="public-policy__eyebrow">{IS_MAINNET ? 'Mainnet · Chain 111' : 'WRFCoin public testnet'}</p>
       <h1 id="policy-title">{policy.title}</h1>
-      <p className="public-policy__effective">Effective {effectiveDate}</p>
+      <p className="public-policy__effective">{IS_MAINNET ? 'Pending review' : `Effective ${effectiveDate}`}</p>
       <p className="public-policy__summary">{policy.summary}</p>
 
       {policy.sections.map(section => (

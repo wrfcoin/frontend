@@ -50,8 +50,13 @@ describe('mainnet wallet login', () => {
     expect(loginPurposeFor('mainnet')).toBe('Sign in to WRFCoin Mainnet.');
   });
 
-  it('a leading zero is part of the id: "001" stays "001" (never 1)', () => {
-    const expected = resolveEd25519LoginExpectations(ADDRESS, {}, { ...mainnetEnv, VITE_WRFCOIN_CHAIN_ID: '001' });
-    expect(expected.chainId).toBe('001');
+  it('requires exactly 111 for the native build and never coerces an opaque id', () => {
+    const expected = resolveEd25519LoginExpectations(ADDRESS, {}, mainnetEnv);
+    for (const chain of ['001','1','0111','111.0','112']) {
+      expect(() => resolveEd25519LoginExpectations(ADDRESS, {}, { ...mainnetEnv, VITE_WRFCOIN_CHAIN_ID: chain })).toThrow();
+      expect(() => assertEd25519LoginChallenge(challenge({ chain }), expected)).toThrow();
+    }
+    // A raw legacy comparison must not convert the unrelated id "001" to "1".
+    expect(() => assertEd25519LoginChallenge(challenge({chain:'1'}), {...expected, chainId:'001'})).toThrow();
   });
 });

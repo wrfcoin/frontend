@@ -29,7 +29,9 @@ describe('network settings must agree (domain separation)', () => {
   });
 
   it('compares chain ids as strings: "001" is not "1", and "1" is not mainnet\'s id', () => {
-    expect(networkConfigError('mainnet', '1')).toBeNull();
+    for (const id of ['1','001','0111','111.0','112']) {
+      expect(networkConfigError('mainnet', id)).toMatch(/111/);
+    }
     expect(networkConfigError('testnet', '888.0')).toMatch(/not a testnet chain/);
   });
 

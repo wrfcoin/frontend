@@ -107,3 +107,21 @@ describe('signForecastCommit', () => {
     expect(`0x${bytesToHex(sha3_256(account.publicKey).slice(0, 20))}`).toBe(account.address);
   });
 });
+
+describe('the typed website forecast is exactly the intent', () => {
+  it.each([
+    ['the model attribution', (data: string) => data.replace('website-manual/v1', 'gfs-station-bias/v0')],
+    ['an extra input', (data: string) => data.replace('{"horizon_hours"', '{"different":1,"horizon_hours"')],
+    ['noncanonical duplicate keys', (data: string) => data.replace('{"horizon_hours"', '{"horizon_hours":6,"horizon_hours"')],
+  ] as const)('refuses %s even with a consistent commitment', (_reason, edit) => {
+    const d = draftFor();
+    const data = edit(d.data);
+    expect(() => verifyForecastDraft({ ...d, data, commitId: forecastCommitId(data,d.nonce,STATION,T) },intent())).toThrow(DraftMismatch);
+  });
+
+  it.each([{issuedAt:T+1}, {validAt:T}, {variable:'pressure_hpa'}, {leadHours:12}, {value:11.8}, {stationAlias:'different'}])(
+    'refuses inconsistent presentation fields', (change) => {
+      expect(() => verifyForecastDraft({...draftFor(), ...change},intent())).toThrow(DraftMismatch);
+    },
+  );
+});

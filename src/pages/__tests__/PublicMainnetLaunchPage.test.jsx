@@ -31,9 +31,9 @@ describe('PublicMainnetLaunchPage', () => {
   it('states the target date and that there is no sale, offering or fundraising', () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('WRFCoin mainnet');
-    expect(screen.getByText(/Mainnet target January 1, 2027/)).toBeInTheDocument();
+    expect(screen.getByText(/Mainnet timing under review/)).toBeInTheDocument();
     expect(screen.getByText(
-      'WRFCoin is targeting January 1, 2027 for the launch of its native mainnet. There is no token sale, offering, or fundraising.',
+      'WRFCoin will announce a launch date after independent checks. There is no token sale, offering, or fundraising.',
       { exact: false },
     )).toBeInTheDocument();
     const noSale = screen.getByTestId('mainnet-no-sale');
@@ -49,6 +49,8 @@ describe('PublicMainnetLaunchPage', () => {
       'Planned maximum in existence: 21,000,000 WRF. Tail rewards would only reissue previously burned WRF.',
     );
     expect(screen.getByTestId('mainnet-status')).toHaveTextContent('18:00 UTC');
+    expect(screen.getByTestId('mainnet-status')).toHaveTextContent('no confirmed launch date');
+    expect(screen.getByTestId('mainnet-path-forecast-compute')).toHaveTextContent('500 airports');
     expect(screen.getByTestId('mainnet-status')).toHaveTextContent('111');
     expect(container.textContent).not.toContain('001');
   });

@@ -1,9 +1,10 @@
+import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, NETWORK_CONFIG_ERROR } from '../config/network';
 import { publicReadonlyApi } from '../config/publicReadonlyApi';
 
 /**
  * Public lookup of one transaction by hash: backend `GET /api/blockchain/transactions/:hash`.
  * The answer carries only what the chain already makes public about a hash: whether the node has
- * it (pending or in a block), the block height, the transaction type and that block's time. No
+ * it, its type, block time and any release-bound public block commitments. No
  * sender, recipient, amount or payload is in the answer. The node only searches the blocks it keeps
  * and its mempool, so "unknown" means "not found on this node", not "never existed".
  */
@@ -17,6 +18,12 @@ export interface PublicTransaction {
   txType: string | null;
   /** ISO time of the block, or null when the node did not say. */
   timestamp: string | null;
+  evidence?: {
+    blockHash:string;
+    stateRoot:string;
+    rawBftHeight:number;
+    tipHeight:number;
+  };
 }
 
 export type PublicTransactionLookup =
@@ -38,8 +45,20 @@ export function normalizeTxHash(input: string): string | null {
   return match ? `0x${match[1].toLowerCase()}` : null;
 }
 
+const EXPECTED_GENESIS = import.meta.env?.VITE_WRFCOIN_GENESIS_HASH;
+function commitment(value:unknown): string | null {
+  if (typeof value !== 'string' || !HASH.test(value)) return null;
+  const pin = value.slice(-64).toLowerCase();
+  return /^0+$/.test(pin) ? null : pin;
+}
+
+export function isFinalBlock(tx:PublicTransaction):boolean {
+  return tx.status==='included' && tx.blockHeight !== null && !!tx.evidence
+    && tx.blockHeight <= tx.evidence.rawBftHeight;
+}
+
 export function parsePublicTransaction(body: unknown, hash: string): PublicTransaction | null {
-  if (!body || typeof body !== 'object') return null;
+  if (!body || typeof body !== 'object' || (body as any).success !== true || (body as any).ok === false) return null;
   const data = (body as { data?: unknown }).data;
   if (!data || typeof data !== 'object') return null;
   const d = data as Record<string, unknown>;
@@ -47,13 +66,28 @@ export function parsePublicTransaction(body: unknown, hash: string): PublicTrans
   if (typeof d.status !== 'string' || !STATUSES.has(d.status)) return null;
   const status = d.status as TxStatus;
   const blockHeight =
-    status === 'included' && typeof d.blockHeight === 'number' && Number.isSafeInteger(d.blockHeight) && d.blockHeight >= 0
+    status === 'included' && typeof d.blockHeight === 'number' && Number.isSafeInteger(d.blockHeight) && d.blockHeight > 0
       ? d.blockHeight
       : null;
   if (status === 'included' && blockHeight === null) return null;
   const txType = typeof d.txType === 'string' && TYPE.test(d.txType) ? d.txType : null;
   const timestamp = typeof d.timestamp === 'string' && Number.isFinite(Date.parse(d.timestamp)) ? d.timestamp : null;
-  return { hash, status, blockHeight, txType, timestamp };
+  const value:PublicTransaction = { hash, status, blockHeight, txType, timestamp };
+  if (status !== 'included') return d.evidence === undefined ? value : null;
+  if (d.evidence === undefined && WRFCOIN_NETWORK_ID==='testnet' && !EXPECTED_GENESIS) return value;
+  const ev = d.evidence as Record<string, unknown> | undefined;
+  const first = commitment(EXPECTED_GENESIS);
+  if (NETWORK_CONFIG_ERROR || !first || !ev || !WRFCOIN_CHAIN_ID || ev.txId!==hash ||
+      ev.chainId!==WRFCOIN_CHAIN_ID || ev.networkId!==WRFCOIN_NETWORK_ID ||
+      commitment(ev.genesisHash)!==first || ev.blockHeight!==blockHeight || blockHeight===null ||
+      !timestamp || d.windowLimited!==true || typeof ev.tipHeight!=='number' || !Number.isSafeInteger(ev.tipHeight) ||
+      typeof ev.rawBftHeight!=='number' || !Number.isSafeInteger(ev.rawBftHeight) ||
+      ev.rawBftHeight<0 || ev.tipHeight<blockHeight || ev.rawBftHeight>ev.tipHeight) return null;
+  const blockHash=commitment(ev.blockHash);
+  const stateRoot=commitment(ev.stateRoot);
+  if (!blockHash || !stateRoot) return null;
+  value.evidence={blockHash,stateRoot,rawBftHeight:ev.rawBftHeight,tipHeight:ev.tipHeight};
+  return value;
 }
 
 type FetchSignal = NonNullable<Parameters<typeof fetch>[1]>['signal'];

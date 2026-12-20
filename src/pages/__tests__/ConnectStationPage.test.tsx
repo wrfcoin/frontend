@@ -3,8 +3,11 @@
  */
 import { jest } from '@jest/globals';
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { setAuthToken, clearAuthToken } from '../../services/authTokenStore';
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const registerStationMock = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const requestFaucetChallengeMock = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -75,12 +78,12 @@ await jest.unstable_mockModule('../../services/apiClient', () => ({
   },
 }));
 
-const { ConfirmStep, FundStep } = await import('../ConnectStationPage');
+const { ConfirmStep, FundStep, StationRewardProgressPanel } = await import('../ConnectStationPage');
 
 // W28 (frontend#437): the Fund step follows the build's VITE_FAUCET_OPEN like /onboarding. Only the exact
 // string `true` opens the claim; the amount comes from the service, never a hard-coded number.
 const withFaucetEnv = (value: string | undefined, run: () => void) => {
-  const g = globalThis as { __VITE_ENV__?: Record<string, string> };
+  const g = globalThis as { __VITE_ENV__?: Record<string, unknown> };
   const previous = g.__VITE_ENV__;
   g.__VITE_ENV__ = { ...(previous ?? {}) };
   if (value === undefined) delete g.__VITE_ENV__.VITE_FAUCET_OPEN;
@@ -107,7 +110,7 @@ describe('ConnectStationPage faucet step', () => {
   it('after a claim, the amount shown is exactly the one the faucet reported', async () => {
     requestFaucetChallengeMock.mockResolvedValue({ challengeId: 'c1', question: 'What is 2 + 3?' });
     claimFaucetMock.mockResolvedValue({ success: true, amount: '10', txHash: '0x' + 'ab'.repeat(32) });
-    const g = globalThis as { __VITE_ENV__?: Record<string, string> };
+    const g = globalThis as { __VITE_ENV__?: Record<string, unknown> };
     const previous = g.__VITE_ENV__;
     g.__VITE_ENV__ = { ...(previous ?? {}), VITE_FAUCET_OPEN: 'true' };
     try {
@@ -276,5 +279,34 @@ describe('ConnectStationPage registration evidence boundary', () => {
     expect(
       screen.queryByText(/private topology must not be rendered/i),
     ).not.toBeInTheDocument();
+  });
+});
+
+
+describe('authenticated node reward card', () => {
+  const fixture = JSON.parse(readFileSync(
+    resolve('src/services/apiClient/__tests__/fixtures/chain-reward-example.json'), 'utf8',
+  ));
+  beforeEach(() => {
+    getStationRewardProgressMock.mockReset();
+    setAuthToken('fixture.' + btoa(JSON.stringify({sub: fixture.paid.ownerAddress})) + '.fixture');
+  });
+  afterEach(() => act(() => clearAuthToken()));
+
+  it('never leaves a wallet reward visible after logout', async () => {
+    getStationRewardProgressMock.mockResolvedValue(fixture.paid);
+    render(<StationRewardProgressPanel stationId={fixture.paid.stationId} />);
+    expect(await screen.findByText('123400 base units')).toBeInTheDocument();
+    act(() => clearAuthToken());
+    expect(screen.queryByText('123400 base units')).toBeNull();
+    expect(await screen.findByText('Reward progress unavailable')).toBeInTheDocument();
+  });
+
+  it('renders a chain observation without inventing an ingestion time or reward', async () => {
+    getStationRewardProgressMock.mockResolvedValue(fixture.pending);
+    render(<StationRewardProgressPanel stationId={fixture.pending.stationId} />);
+    expect(await screen.findByText(/The node recorded your observation/)).toBeInTheDocument();
+    expect(screen.queryByText(/base units/)).toBeNull();
+    expect(screen.queryByText('Rewarded')).toBeNull();
   });
 });

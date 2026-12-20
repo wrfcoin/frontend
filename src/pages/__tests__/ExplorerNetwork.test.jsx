@@ -3,7 +3,7 @@ import { jest } from '@jest/globals';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-Object.assign(globalThis, { __VITE_ENV__: { VITE_WRFCOIN_CHAIN_ID: '111', VITE_WRFCOIN_NETWORK_ID: 'mainnet' } });
+Object.assign(globalThis, { __VITE_ENV__: { VITE_WRFCOIN_CHAIN_ID: '111', VITE_WRFCOIN_NETWORK_ID: 'mainnet', VITE_WRFCOIN_GENESIS_HASH:'1e'.repeat(32) } });
 const { default: Explorer } = await import('../../components/explorer/PublicReadOnlyExplorer');
 const { default: Tx } = await import('../ExploreTxPage');
 const { default: Status } = await import('../PublicNetworkStatusPage');
@@ -33,11 +33,14 @@ test('the public explorer identifies mainnet even with no blocks and makes no ad
 
 test('a mainnet confirmation names the correct network without a test coin disclaimer', async () => {
   const hash = '0x' + 'ab'.repeat(32);
-  answer({ success: true, data: { hash, status: 'included', blockHeight: 123, txType: 'Transfer' } });
+  answer({ success: true, data: { hash, status: 'included', blockHeight: 123, txType: 'Transfer',
+    timestamp:'2026-12-18T12:02:00Z',windowLimited:true,
+    evidence:{txId:hash,chainId:'111',networkId:'mainnet',genesisHash:'1e'.repeat(32),
+        blockHash:'ba'.repeat(32),stateRoot:'cd'.repeat(32),tipHeight:130,rawBftHeight:124,blockHeight:123} } });
   render(<MemoryRouter initialEntries={[`/explore/tx/${hash}`]}><Routes>
     <Route path="/explore/tx/:hash" element={<Tx />} />
   </Routes></MemoryRouter>);
-  await screen.findByText('Confirmed');
+  await screen.findByText('Block finalized');
   expect(document.body.textContent).toContain('WRFCoin Mainnet');
   expect(document.body.textContent).not.toMatch(/testnet|test coins/i);
 });

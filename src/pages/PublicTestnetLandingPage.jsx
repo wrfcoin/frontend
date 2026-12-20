@@ -69,7 +69,7 @@ const PublicTestnetLandingPage = () => {
 
           {mainnetPath && (
             <p className="public-testnet__mainnet" data-testid="landing-mainnet-link">
-              <strong>Mainnet target January 1, 2027.</strong> No sale: WRF will only be earned.{' '}
+              <strong>Mainnet timing under review.</strong> No sale: WRF will only be earned.{' '}
               <Link to={mainnetPath}>Launch status and documents</Link>
             </p>
           )}

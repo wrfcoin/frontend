@@ -156,7 +156,7 @@ describe('<StationRewardTrailCard>', () => {
     // The only WRF figures on the card are the per-reading ones (two amount lines, each a single amount).
     expect(screen.getAllByText(/\d WRF$/)).toHaveLength(2);
     expect(screen.getByText(/Amounts are per reading, not a total\./)).toBeInTheDocument();
-    expect(screen.getByText('Forecasts: not paid yet (future). Skill pay is not switched on on chain.')).toBeInTheDocument();
+    expect(screen.getByText('Forecasts are practice. They currently pay no WRF.')).toBeInTheDocument();
   });
 
   it('a failed read is said plainly, with nothing assumed', () => {

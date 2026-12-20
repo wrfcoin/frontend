@@ -1,3 +1,4 @@
+import { windowsReleaseCleared } from '../config/windowsRelease';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useIsDarkTheme } from '../theme/ThemeProvider';
 import { publicPageSurfaceVars } from '../theme/publicPageTheme';
@@ -183,6 +184,14 @@ function CardHead({ icon, title, badge }) {
  * shows the manifest state); once published, every fact (link, file, size, SHA-256, commit, tag)
  * comes from that manifest entry, with the hash right next to the download.
  */
+function WindowsSigningStatus() {
+  return (
+        <span className="dl-signing-pending" data-testid="windows-node-signing-pending">
+          The Windows installers are unsigned for now. <a href={LINKS.signPath} target="_blank" rel="noopener noreferrer">SignPath Foundation</a>, which offers free code signing for open-source projects, will review us again once the project has more users. You can compare the file identity against <span className="dl-mono">SHA256SUMS</span>.
+        </span>
+  );
+}
+
 function WindowsNode({ state, artifact }) {
   if (!artifact?.published) {
     return (
@@ -191,6 +200,24 @@ function WindowsNode({ state, artifact }) {
         <p className="dl-req" data-testid="windows-node-note"><strong>Windows</strong> A native Windows download is coming: one file to run, no WSL and no Docker. It is not available yet.</p>
         {state === 'ready' ? null : <ReleaseFacts state={state} release={null} artifact={artifact} label={WINDOWS_NODE_ID} />}
       </div>
+    );
+  }
+  if (!windowsReleaseCleared(artifact)) {
+    return (
+      <section className="dl-win" data-testid="windows-node" aria-label="Windows preview">
+        <h3 className="dl-sub">Windows downloads paused</h3>
+        <WrfAlert severity="warning" role="note" className="dl-alert" data-testid="windows-node-unsigned">
+          Wait for release clearance before installing or upgrading the Windows node.
+          Keep protection enabled and leave any quarantined files in place.
+          A checksum verifies file identity only.
+          <WindowsSigningStatus />
+        </WrfAlert>
+        <p className="dl-req">Already installed? Keep your existing data and backups private.
+          Never send keys, recovery words or diagnostic logs to support.</p>
+        <p className="dl-req">Published file details for identification only</p>
+        <ReleaseFacts state={state} release={artifact.tag} artifact={artifact} label={WINDOWS_NODE_ID} />
+        <ExternalLink className="dl-link" href={LINKS.securityPolicy}>Security guidance</ExternalLink>
+      </section>
     );
   }
   const file = fileNameOf(artifact.url);
@@ -234,11 +261,9 @@ function WindowsNode({ state, artifact }) {
         <ExternalLink className="dl-link" href={LINKS.windowsJoin}>Windows testnet walkthrough</ExternalLink>
       </div>
       <WrfAlert severity="info" role="note" className="dl-alert" data-testid="windows-node-unsigned">
-        This is a testnet preview and the installer is not code-signed yet, so Windows may say it protected your PC and Microsoft Defender may flag it. A matching hash proves this is the file we published, not that it is harmless. If the hash matched, choose <strong>More info</strong>, then <strong>Run anyway</strong>.
-        {' '}If Defender quarantines it, leave it there: <strong>do not add an antivirus exclusion or turn Defender off</strong>. Update Defender, download again and check the hash. If it is still flagged, wait for a newer build and <a href={LINKS.reportBug} target="_blank" rel="noopener noreferrer">tell us</a> on the public Testnet tracker. Leave out account details.
-        <span className="dl-signing-pending" data-testid="windows-node-signing-pending">
-          The Windows installers are unsigned for now. <a href={LINKS.signPath} target="_blank" rel="noopener noreferrer">SignPath Foundation</a>, which offers free code signing for open-source projects, will review us again once the project has more users. Until then, check each installer against <span className="dl-mono">SHA256SUMS</span>.
-        </span>
+        This is a testnet preview and the installer is not code-signed yet, so Windows may say it protected your PC and Microsoft Defender may flag it. A matching hash proves this is the file we published, not that it is harmless. If Windows warns you, stop before running setup.
+        {' '}If Defender quarantines it, leave it there: <strong>do not add an antivirus exclusion or turn Defender off</strong>. Wait for a reviewed build. You can <a href={LINKS.reportBug} target="_blank" rel="noopener noreferrer">tell us</a> on the public Testnet tracker. Leave out account details.
+        <WindowsSigningStatus />
       </WrfAlert>
       <ExternalLink className="dl-link" href={LINKS.windowsGuide}>Windows node guide</ExternalLink>
     </section>
@@ -290,7 +315,7 @@ export default function PublicDownloadsPage() {
   const byId = useMemo(() => new Map((manifest?.artifacts ?? []).map(a => [a.id, a])), [manifest]);
   const release = manifest?.release ?? null;
   const windowsNode = byId.get(WINDOWS_NODE_ID);
-  const windowsPublished = Boolean(windowsNode?.published);
+  const windowsPublished = windowsReleaseCleared(windowsNode);
   const apkPublished = Boolean(byId.get('android-apk')?.published);
   // The published app is a testnet app, so on mainnet a phone cannot be a station yet.
   const stationApp = apkPublished && !IS_MAINNET;
