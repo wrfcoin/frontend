@@ -130,6 +130,8 @@ body.light-mode .dl-hero { background: linear-gradient(135deg, #EFF6FF 0%, var(-
   font-size: 0.875rem;
 }
 .dl-os { min-width: 0; }
+.dl-hw-row { align-items: flex-start; }
+.dl-hw-note { display: block; margin-top: 2px; }
 
 .dl-badge-nodot .MuiChip-icon,
 .dl-badge-nodot [class*='dot'] { display: none; }
