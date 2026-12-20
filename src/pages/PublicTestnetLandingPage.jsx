@@ -45,89 +45,110 @@ const PublicTestnetLandingPage = () => {
   const faucetPath = mainLinks.some(e => e.path === '/onboarding') ? '/onboarding' : null;
   // The one thing a visitor can do in a couple of minutes; only offered where the route is published.
   const forecastPath = mainLinks.some(e => e.path === '/forecast/new') ? '/forecast/new' : null;
+  // Secondary exploration action in the hero; only offered where the route is published.
+  const mapPath = mainLinks.some(e => e.path === '/map') ? '/map' : null;
   // Mainnet launch status (2026-12-15 mainnet sprint); only linked where the route is published.
   const mainnetPath = mainLinks.some(e => e.path === '/mainnet') ? '/mainnet' : null;
 
   return (
     <div className="public-testnet">
       <header className="public-testnet__hero">
-        <div className="public-testnet__intro">
-          <p className="public-testnet__eyebrow">WRFCoin</p>
-          <h1 className="public-testnet__title">Public weather-data testnet</h1>
-
-          <p className="public-testnet__lede">
-            WRFCoin is a public blockchain for weather data: personal weather stations
-            contribute observations, forecasts are published against them, and the
-            chain rewards contribution it can verify. This is an experimental testnet — it
-            exists so those mechanisms can be exercised in the open before anything
-            depends on them.
-          </p>
-
-          <p className="public-testnet__warning">
-            Testnet WRF has no monetary value, the network may reset, and no mainnet migration is promised.
-          </p>
-
+        <div className="public-testnet__brand-row">
+          <img
+            src="/icons/icon-192x192.png"
+            alt=""
+            width="44"
+            height="44"
+            className="public-testnet__mark"
+          />
+          <div className="public-testnet__brand-meta">
+            <p className="public-testnet__eyebrow">WRFCoin</p>
+            <span className="public-testnet__pill">Testnet · Chain 888</span>
+          </div>
           {mainnetPath && (
             <p className="public-testnet__mainnet" data-testid="landing-mainnet-link">
-              <strong>Mainnet timing under review.</strong> No sale: WRF will only be earned.{' '}
-              <Link to={mainnetPath}>Launch status and documents</Link>
+              <span className="public-testnet__mainnet-dot" aria-hidden="true" />
+              <span>
+                <strong>Mainnet target January 16, 2027.</strong> No sale: WRF will only be earned.{' '}
+                <Link to={mainnetPath}>Launch status and documents</Link>
+              </span>
             </p>
-          )}
-
-          {forecastPath && (
-            <div className="public-testnet__try" data-testid="landing-forecast-cta">
-              <p className="public-testnet__try-text">
-                <strong>Try it in two minutes:</strong> forecast the temperature or pressure at a real
-                weather station. Your forecast goes on chain and is scored against what the station measures.
-                Free, no email, just a phrase wallet.
-              </p>
-              <Link to={forecastPath} className="public-testnet__try-button">Make a forecast</Link>
-            </div>
           )}
         </div>
 
-        <section className="public-testnet__section public-testnet__chain" aria-labelledby="chain-now">
+        <h1 className="public-testnet__title">Public weather-data testnet</h1>
+
+        <p className="public-testnet__lede">
+          WRFCoin is a public blockchain for weather data: personal weather stations
+          contribute observations, forecasts are published against them, and the
+          chain rewards contribution it can verify. This is an experimental testnet — it
+          exists so those mechanisms can be exercised in the open before anything
+          depends on them.
+        </p>
+
+        {forecastPath && (
+          <div className="public-testnet__try" data-testid="landing-forecast-cta">
+            <div className="public-testnet__actions">
+              <Link to={forecastPath} className="public-testnet__try-button">Make a forecast</Link>
+              {mapPath && (
+                <Link to={mapPath} className="public-testnet__secondary-button">Explore stations</Link>
+              )}
+            </div>
+            <p className="public-testnet__try-text">
+              <strong>Try it in two minutes:</strong> forecast the temperature or pressure at a real
+              weather station. Your forecast goes on chain and is scored against what the station measures.
+              Free, no email, just a phrase wallet.
+            </p>
+          </div>
+        )}
+
+        <p className="public-testnet__warning">
+          Testnet WRF has no monetary value, the network may reset, and no mainnet migration is promised.
+        </p>
+      </header>
+
+      <section className="public-testnet__section public-testnet__chain" aria-labelledby="chain-now">
+        <div className="public-testnet__chain-head">
           <h2 id="chain-now">The chain right now</h2>
-
-          {stats.state === 'loading' && (
-            <p className="public-testnet__muted" role="status">
-              Reading live numbers from the testnet…
-            </p>
-          )}
-
-          {stats.state === 'unavailable' && (
-            <p className="public-testnet__muted" role="status">
-              Live numbers unavailable. The public read API did not answer, so
-              there is nothing accurate to show here right now.
-            </p>
-          )}
-
-          {stats.state === 'ready' && (
-            <dl className="public-testnet__stats">
-              <div className="public-testnet__stat">
-                <dt>Block height</dt>
-                <dd>{formatHeight(stats.blockHeight)}</dd>
-              </div>
-              <div className="public-testnet__stat">
-                <dt>Latest block</dt>
-                <dd>
-                  <LatestBlockTime isoTime={stats.latestBlockTime} />
-                </dd>
-              </div>
-              <div className="public-testnet__stat">
-                <dt>Coverage zones</dt>
-                <dd>{formatHeight(stats.coverageZoneCount)}</dd>
-              </div>
-            </dl>
-          )}
-
           {statusPath && (
-            <p className="public-testnet__muted" data-testid="landing-status-link">
+            <p className="public-testnet__muted public-testnet__status-note" data-testid="landing-status-link">
               <Link to={statusPath}>Network status</Link>: block pace, producers online and scheduled upgrades.
             </p>
           )}
-        </section>
-      </header>
+        </div>
+
+        {stats.state === 'loading' && (
+          <p className="public-testnet__muted" role="status">
+            Reading live numbers from the testnet…
+          </p>
+        )}
+
+        {stats.state === 'unavailable' && (
+          <p className="public-testnet__muted" role="status">
+            Live numbers unavailable. The public read API did not answer, so
+            there is nothing accurate to show here right now.
+          </p>
+        )}
+
+        {stats.state === 'ready' && (
+          <dl className="public-testnet__stats">
+            <div className="public-testnet__stat">
+              <dt>Block height</dt>
+              <dd>{formatHeight(stats.blockHeight)}</dd>
+            </div>
+            <div className="public-testnet__stat">
+              <dt>Latest block</dt>
+              <dd>
+                <LatestBlockTime isoTime={stats.latestBlockTime} />
+              </dd>
+            </div>
+            <div className="public-testnet__stat">
+              <dt>Coverage zones</dt>
+              <dd>{formatHeight(stats.coverageZoneCount)}</dd>
+            </div>
+          </dl>
+        )}
+      </section>
 
       <section className="public-testnet__section" aria-labelledby="today">
         <h2 id="today">What you can do today</h2>

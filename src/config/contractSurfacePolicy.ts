@@ -66,6 +66,8 @@ const PUBLIC_TESTNET_CORE_PATHS = new Set([
   // frontend#574: what to install and how to verify it; reads only the static
   // /downloads/manifest.json on this origin, never /api.
   '/downloads',
+  // Redirect only, to /downloads: keeps docs links from ending in a 404.
+  '/docs',
   // Mainnet launch status (2026-12-15 mainnet sprint): static copy bundled with the build, never /api.
   '/mainnet',
 ]);

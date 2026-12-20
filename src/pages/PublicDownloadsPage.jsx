@@ -79,6 +79,11 @@ export const JOIN_COMMAND = 'git clone https://github.com/wrfcoin/infra.git wrfc
 export const STATUS_PAGE_URL = 'http://127.0.0.1:8556/dashboard';
 export const WINDOWS_DASHBOARD_URL = 'http://127.0.0.1:8556/dashboard';
 export const CLI_BUILD_COMMAND = 'cargo build --release -p wrfcoin_cli';
+export const CLI_QUICKSTART_COMMANDS = [
+  { label: 'Check node height and sync', command: 'wrfcoin chain info --json' },
+  { label: 'Create a new address', command: 'wrfcoin wallet new-address --json' },
+  { label: 'Check your balance', command: 'wrfcoin wallet balance --json' },
+];
 export const MANIFEST_URL = `https://wrfcoin.com${DOWNLOADS_MANIFEST_PATH}`;
 
 /**
@@ -128,6 +133,12 @@ const ANDROID_PLATFORMS = [
   { os: 'Android (APK, sideload)', status: 'warning', label: 'Not yet published' },
   { os: 'Google Play', status: 'neutral', label: 'Not planned for testnet' },
   { os: 'iOS', status: 'neutral', label: 'Not available' },
+];
+
+const DESKTOP_PLATFORMS = [
+  { os: 'Linux', status: 'neutral', label: 'Coming soon' },
+  { os: 'macOS', status: 'info', label: 'Preview in progress' },
+  { os: 'Windows', status: 'neutral', label: 'Coming soon' },
 ];
 
 /** The phone row follows the manifest: it is available only once the APK is published. */
@@ -393,11 +404,39 @@ export default function PublicDownloadsPage() {
       ),
     },
     {
+      id: 'desktop-app', platforms: ['linux', 'macos', 'windows'], icon: 'bi-window-desktop', title: 'WRFCoin Desktop',
+      badge: <Badge status="info" label="Preview · coming soon" dot />,
+      body: (
+        <>
+          <p className="dl-secondary">A desktop workbench for weather forecasting, local CPU/GPU verification, and exploring observations. This is separate from the <strong>Sync node</strong> installer above.</p>
+          <PlatformRows rows={DESKTOP_PLATFORMS} />
+          <p className="dl-req"><strong>Status</strong> No public installer or SHA-256 is published yet. Local Desktop runs do not earn WRF today.</p>
+          <p className="dl-rel-note">Download buttons and checksums will appear here once a release is published in the manifest.</p>
+        </>
+      ),
+      footer: (
+        <>
+          <WrfButton variant="primary" disabled>Coming soon</WrfButton>
+          <WrfButton variant="outline" component={Link} to="/mainnet">Launch status</WrfButton>
+        </>
+      ),
+    },
+    {
       id: 'cli-wallet', testnetArtifact: true, platforms: ['linux', 'macos', 'windows'], icon: 'bi-terminal', title: 'Command-line wallet',
       badge: <Badge status="neutral" label="Source only" dot className="dl-badge-purple" />,
       body: (
         <>
           <p className="dl-secondary">The <span className="dl-mono">wrfcoin</span> CLI for scripted sends, address inspection and node operators. Built with Rust from the core4 repository. On Windows, the node installer also installs it as <span className="dl-mono">wrfcoin.exe</span>; prebuilt Linux and macOS binaries are not published yet.</p>
+          <p className="dl-req"><strong>Who needs this?</strong> Operators, scripts, and anyone who prefers a terminal over the web or Android wallet.</p>
+          <h3 className="dl-sub">3-command quick-start</h3>
+          <dl className="dl-quickstart" data-testid="cli-quickstart">
+            {CLI_QUICKSTART_COMMANDS.map(({ label, command }) => (
+              <div key={command}>
+                <dt className="dl-small">{label}</dt>
+                <dd><CommandLine text={command} label={`Copy: ${command}`} /></dd>
+              </div>
+            ))}
+          </dl>
           <CommandLine text={CLI_BUILD_COMMAND} />
           {/* Testnet only, with the testnet's own ids and hash. Mainnet's settings and genesis hash are published at launch. */}
           <p className="dl-req"><strong>Needs</strong> a Rust toolchain. For the testnet, set <span className="dl-mono">WRFCOIN_CHAIN_ID={IS_MAINNET ? TESTNET_CHAIN_ID : (WRFCOIN_CHAIN_ID ?? '<published-chain-id>')}</span> and <span className="dl-mono">WRFCOIN_NETWORK_ID=testnet</span> before sending. Your testnet node should report this testnet genesis hash:</p>

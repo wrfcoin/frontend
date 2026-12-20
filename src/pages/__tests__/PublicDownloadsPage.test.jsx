@@ -146,16 +146,16 @@ it('filters the cards by platform chip and keeps "All" as the default', async ()
   const group = screen.getByRole('group', { name: 'Filter by platform' });
   expect(within(group).getAllByRole('button')).toHaveLength(PLATFORMS.length);
   expect(within(group).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getAllByRole('article')).toHaveLength(6);
+  expect(screen.getAllByRole('article')).toHaveLength(7);
 
   fireEvent.click(within(group).getByRole('button', { name: 'Android' }));
   await waitFor(() => expect(screen.getAllByRole('article').map(a => a.getAttribute('aria-label'))).toEqual(['Android app', 'Weather stations', 'For developers']));
-  expect(screen.getByText('3 of 6 items for Android')).toBeInTheDocument();
+  expect(screen.getByText('3 of 7 items for Android')).toBeInTheDocument();
 
   fireEvent.click(within(group).getByRole('button', { name: 'Linux' }));
-  await waitFor(() => expect(screen.getAllByRole('article').map(a => a.getAttribute('aria-label'))).toEqual(['Sync node', 'Node dashboard', 'Command-line wallet', 'For developers']));
+  await waitFor(() => expect(screen.getAllByRole('article').map(a => a.getAttribute('aria-label'))).toEqual(['Sync node', 'Node dashboard', 'WRFCoin Desktop', 'Command-line wallet', 'For developers']));
   fireEvent.click(within(group).getByRole('button', { name: 'All' }));
-  await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(6));
+  await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(7));
 });
 
 it('links in-app destinations by router link and external ones with noopener', async () => {
@@ -232,6 +232,15 @@ it('shows the real testnet genesis hash on the command-line wallet card, never a
   expect(TESTNET_GENESIS_HASH).toBe('553a3758386d9631037d7469686acb4a121ced81dcf5cde256e2d05667c5f332');
   const cli = screen.getByTestId('download-cli-wallet');
   expect(cli).toHaveTextContent(TESTNET_GENESIS_HASH);
+  expect(cli).toHaveTextContent('Who needs this?');
+  expect(within(cli).getByTestId('cli-quickstart')).toHaveTextContent('wrfcoin chain info --json');
+  expect(within(cli).getByTestId('cli-quickstart')).toHaveTextContent('wrfcoin wallet new-address --json');
+  expect(within(cli).getByTestId('cli-quickstart')).toHaveTextContent('wrfcoin wallet balance --json');
+  const desktop = screen.getByTestId('download-desktop-app');
+  expect(desktop).toHaveTextContent('Preview · coming soon');
+  expect(desktop).toHaveTextContent('separate from the Sync node');
+  expect(desktop).toHaveTextContent('do not earn WRF today');
+  expect(within(desktop).getByRole('button', { name: 'Coming soon' })).toBeDisabled();
   expect(within(cli).getByRole('button', { name: 'Copy the testnet genesis hash' })).toBeInTheDocument();
   expect(screen.getByTestId('public-downloads').textContent).not.toMatch(/placeholder|genesis-hash>|<888/i);
 });

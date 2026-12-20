@@ -121,6 +121,7 @@ export function publicNavEntriesFor(passkeyWalletEnabled: boolean, mainnet = IS_
 /** Public routes that are intentionally not menu entries (passkey flag off), with the reason. */
 export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/explorer': 'redirects to /explore?tab=blocks (same page; one menu entry, frontend#561)',
+  '/docs': 'redirects to /downloads (keeps old docs links from ending in a 404)',
   '/weather/station/:stationId': 'detail page reached from the map and lists, not a destination',
   '/earn': 'alias of /connect-station (same page)',
   '/governance/public/:proposalId': 'proposal detail reached from the governance list, not a destination',
@@ -166,6 +167,7 @@ export function allPublicPolicyPaths(): string[] {
     '/api-terms',
     '/security',
     '/downloads',
+    '/docs',
     '/mainnet',
   ];
 }

@@ -547,11 +547,7 @@ body.light-mode .current-location span { color: #475569; }
   }
 
   .taskbar-left .page-navigator .current-location {
-    min-width: 0;
-    padding: 4px 6px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    display: none;
   }
 
   .taskbar-right {

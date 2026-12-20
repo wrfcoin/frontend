@@ -17,7 +17,7 @@ import './PublicMainnetLaunchPage.css';
  */
 
 export const LAUNCH = {
-  target: 'January 1, 2027',
+  target: 'January 16, 2027',
   targetTime: '18:00 UTC (10:00 Pacific)',
   status: 'Under review',
   statusNote: 'Mainnet has not started. There is no confirmed launch date.',
@@ -106,7 +106,7 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
       <WrfCard component="section" aria-label="Launch status" className="fc-section" header={<div className="fc-section-head"><h2>Launch status</h2></div>} noPadding>
         <dl className="fc-kv ml-kv" data-testid="mainnet-status">
           <dt>Status</dt><dd><strong>{launch.status}</strong>. {launch.statusNote}</dd>
-          <dt>Original target</dt><dd>{launch.target}, {launch.targetTime} · unconfirmed</dd>
+          <dt>Target</dt><dd>{launch.target}, {launch.targetTime} · unconfirmed</dd>
           <dt>Supply</dt><dd data-testid="mainnet-max-supply">{launch.maxSupply}</dd>
           <dt>Circulating supply</dt><dd data-testid="mainnet-circulating-supply">{launch.circulatingSupply}</dd>
           <dt>Chain ID</dt><dd><span className="ml-mono">{launch.chainId}</span> (network id <span className="ml-mono">{launch.networkId}</span>)</dd>

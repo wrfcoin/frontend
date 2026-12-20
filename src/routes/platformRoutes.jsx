@@ -74,6 +74,7 @@ export default function platformRoutes() {
     <Route path="/api-terms" element={<PageWrapper tabType="resources"><PublicPolicyPage /></PageWrapper>} />
     <Route path="/security" element={<PageWrapper tabType="resources"><PublicPolicyPage /></PageWrapper>} />
     <Route path="/downloads" element={<PageWrapper tabType="resources"><PublicDownloadsPage /></PageWrapper>} />
+    <Route path="/docs" element={<DeprecatedRedirect to="/downloads" />} />
     {/* Mainnet launch status (2026-12-15 mainnet sprint): static, reads nothing over the network */}
     <Route path="/mainnet" element={<PageWrapper tabType="resources"><PublicMainnetLaunchPage /></PageWrapper>} />
 

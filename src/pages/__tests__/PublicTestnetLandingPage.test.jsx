@@ -122,11 +122,12 @@ describe('PublicTestnetLandingPage', () => {
     expect(screen.getByTestId('landing-forecast-cta')).toHaveTextContent('Try it in two minutes');
     expect(screen.getByRole('link', { name: 'Get test coins' })).toHaveAttribute('href', '/onboarding');
     expect(screen.getByTestId('landing-faucet')).toHaveTextContent('one claim per address every 24 hours');
-    expect(screen.getByTestId('landing-mainnet-link')).toHaveTextContent('Mainnet timing under review. No sale: WRF will only be earned.');
+    expect(screen.getByTestId('landing-mainnet-link')).toHaveTextContent('Mainnet target January 16, 2027. No sale: WRF will only be earned.');
     expect(screen.getByRole('link', { name: 'Launch status and documents' })).toHaveAttribute('href', '/mainnet');
     expect(hrefs).toEqual([
       '/mainnet',
       '/forecast/new',
+      '/map',
       '/onboarding',
       '/onboarding',
       '/map',

@@ -8,7 +8,7 @@
  */
 
 /**
- * One site build serves ONE network (mainnet launch, 2027-01-01). The network is a build setting,
+ * One site build serves ONE network (mainnet launch, 2027-01-16). The network is a build setting,
  * VITE_WRFCOIN_NETWORK_ID ("testnet" or "mainnet"; unset means "testnet"), together with
  * VITE_WRFCOIN_CHAIN_ID ("888" testnet, "111" mainnet, DECISIONS 1af976e). Every signature this site makes binds that
  * chain id and network id, and every request goes to this site's own /api, which relays to that
