@@ -54,6 +54,7 @@ export const ROUTES = [
   { name: 'wallet-passkey-bond-payout', route: '/wallet/passkey/bond-payout' },
   { name: 'connect-station-locked', route: '/connect-station' },
   { name: 'downloads', route: '/downloads' },
+  { name: 'docs-old-link', route: '/docs' },
   { name: 'terms', route: '/terms' },
   { name: 'privacy', route: '/privacy' },
   { name: 'api-terms', route: '/api-terms' },
