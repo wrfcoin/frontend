@@ -11,7 +11,7 @@ export const HARDWARE_ROWS = [
     component: 'Web wallet & explorer',
     memory: 'Any modern browser',
     storage: 'Minimal',
-    notes: 'Lightest way to view blocks, claim test coins, and submit forecasts.',
+    notes: 'Lightest way to view blocks, check your wallet, and submit forecasts.',
     status: 'active',
     badge: 'Light',
   },
