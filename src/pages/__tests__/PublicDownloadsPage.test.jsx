@@ -237,8 +237,8 @@ it('shows the real testnet genesis hash on the command-line wallet card, never a
 // published file. The core4 source is public (published: true) but names no release tag or commit yet,
 // so the parser still shows no verifiable source release; every other entry stays unpublished.
 const fs = await import('node:fs');
-const APK_SHIPPED_SHA = 'cbbc54702c5e5abe9e6fe0df9e0ca9f557758d9033f88349b616c54dae529a9a';
-const APK_SHIPPED_URL = 'https://wrfcoin.com/downloads/wrfcoin-0.1.5-8-39f698cf2979.apk';
+const APK_SHIPPED_SHA = '238df5984bd6ecc1977a2b56602b31fa1fbb2f22448aea84c00e57ba15e63177';
+const APK_SHIPPED_URL = 'https://wrfcoin.com/downloads/wrfcoin-0.2.0-10-a2f3fb6f9c83.apk';
 const APK_SIGNER_CERT = 'dbd87b38345d8fe967e3e9db112cbfc354ae554de73e01b457799460e59f3578';
 const APK_SIGNED_BY = `WRFCoin release key (certificate SHA-256 ${APK_SIGNER_CERT})`;
 const SHIPPED = JSON.parse(fs.readFileSync(new URL('../../../public/downloads/manifest.json', import.meta.url), 'utf8'));
@@ -259,8 +259,8 @@ it('ships a manifest whose verifiable published files are the Windows node insta
   // The release APK: served by this site, named by its version and source commit, signed by the release key.
   const apk = SHIPPED.artifacts.find(a => a.id === 'android-apk');
   expect(apk).toEqual({
-    id: 'android-apk', kind: 'file', repo: 'wrfcoin/mobile', url: APK_SHIPPED_URL, size: 81052957, sha256: APK_SHIPPED_SHA,
-    commit: '39f698cf2979e3a209548a7bda54640f47548d18', signedBy: APK_SIGNED_BY, published: true,
+    id: 'android-apk', kind: 'file', repo: 'wrfcoin/mobile', url: APK_SHIPPED_URL, size: 81654174, sha256: APK_SHIPPED_SHA,
+    commit: 'a2f3fb6f9c83c6e2ae598cd1388567bf4636cabf', signedBy: APK_SIGNED_BY, published: true,
   });
   expect(apk.url).toContain(`-${apk.commit.slice(0, 12)}.apk`);
   // A plain file name: no '+' (some clients send it as a space or %2B), so every link spelling reaches the file.

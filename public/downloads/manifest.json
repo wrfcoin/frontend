@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-19T03:17:35Z",
+  "generated": "2026-12-20T06:31:34Z",
   "release": null,
   "artifacts": [
     {
@@ -15,10 +15,10 @@
       "id": "android-apk",
       "kind": "file",
       "repo": "wrfcoin/mobile",
-      "url": "https://wrfcoin.com/downloads/wrfcoin-0.1.5-8-39f698cf2979.apk",
-      "size": 81052957,
-      "sha256": "cbbc54702c5e5abe9e6fe0df9e0ca9f557758d9033f88349b616c54dae529a9a",
-      "commit": "39f698cf2979e3a209548a7bda54640f47548d18",
+      "url": "https://wrfcoin.com/downloads/wrfcoin-0.2.0-10-a2f3fb6f9c83.apk",
+      "size": 81654174,
+      "sha256": "238df5984bd6ecc1977a2b56602b31fa1fbb2f22448aea84c00e57ba15e63177",
+      "commit": "a2f3fb6f9c83c6e2ae598cd1388567bf4636cabf",
       "signedBy": "WRFCoin release key (certificate SHA-256 dbd87b38345d8fe967e3e9db112cbfc354ae554de73e01b457799460e59f3578)",
       "published": true
     },
