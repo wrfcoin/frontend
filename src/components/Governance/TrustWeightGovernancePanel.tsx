@@ -16,6 +16,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   TextField,
@@ -364,28 +365,30 @@ const TrustWeightGovernancePanel = () => {
             <Typography variant="h6" gutterBottom>
               Quality-Band x Trust-Class Joint Multiplier Matrix
             </Typography>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Quality Band</TableCell>
-                  <TableCell align="right">Quality Reward</TableCell>
-                  <TableCell align="right">Unverified</TableCell>
-                  <TableCell align="right">Verified</TableCell>
-                  <TableCell align="right">Trusted</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {(summary?.joint_multiplier_preview || []).map(row => (
-                  <TableRow key={row.quality_band}>
-                    <TableCell>{row.quality_band}</TableCell>
-                    <TableCell align="right">{row.quality_reward_multiplier.toFixed(3)}</TableCell>
-                    <TableCell align="right">{row.unverified.toFixed(3)}</TableCell>
-                    <TableCell align="right">{row.verified_station.toFixed(3)}</TableCell>
-                    <TableCell align="right">{row.trusted_provider.toFixed(3)}</TableCell>
+            <TableContainer role="region" aria-label="Joint multiplier matrix" tabIndex={0}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Quality Band</TableCell>
+                    <TableCell align="right">Quality Reward</TableCell>
+                    <TableCell align="right">Unverified</TableCell>
+                    <TableCell align="right">Verified</TableCell>
+                    <TableCell align="right">Trusted</TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHead>
+                <TableBody>
+                  {(summary?.joint_multiplier_preview || []).map(row => (
+                    <TableRow key={row.quality_band}>
+                      <TableCell>{row.quality_band}</TableCell>
+                      <TableCell align="right">{row.quality_reward_multiplier.toFixed(3)}</TableCell>
+                      <TableCell align="right">{row.unverified.toFixed(3)}</TableCell>
+                      <TableCell align="right">{row.verified_station.toFixed(3)}</TableCell>
+                      <TableCell align="right">{row.trusted_provider.toFixed(3)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
           </Paper>
         </Box>
       </Box>
