@@ -102,24 +102,30 @@ const TierBadge = ({ tier, nextTier, progress }) => {
 // Shown in place of a number that was not read. The score itself is computed as before.
 const UNKNOWN_WORDS = ['Loading', 'Unavailable', 'Unknown'];
 
-const MetricCard = ({ icon: Icon, value, label, suffix = '', color, decimals = 0 }) => (
-  <div className="impact-metric-card">
-    <div className="metric-icon" style={{ color }}>
-      <Icon size={18} />
+const MetricCard = ({ icon: Icon, value, label, suffix = '', color, decimals = 0 }) => {
+  const animate = typeof value === 'number';
+  let text = value;
+  if (!animate && !UNKNOWN_WORDS.includes(value)) {
+    text = formatExactAmount(value, decimals);
+  }
+
+  return (
+    <div className="impact-metric-card">
+      <div className="metric-icon" style={{ color }}>
+        <Icon size={18} />
+      </div>
+      <div className="metric-content">
+        <span className="metric-value font-mono">
+          {animate ? (
+            <CountUp end={value} duration={2} separator="," decimals={decimals} />
+          ) : text}
+          {suffix && !UNKNOWN_WORDS.includes(text) && <span className="metric-suffix">{suffix}</span>}
+        </span>
+        <span className="metric-label">{label}</span>
+      </div>
     </div>
-    <div className="metric-content">
-      <span className="metric-value font-mono">
-        {UNKNOWN_WORDS.includes(value) && value}
-        {typeof value === 'number' && (
-          <CountUp end={value} duration={2} separator="," decimals={decimals} />
-        )}
-        {typeof value !== 'number' && !UNKNOWN_WORDS.includes(value) && formatExactAmount(value, decimals)}
-        {suffix && !UNKNOWN_WORDS.includes(value) && <span className="metric-suffix">{suffix}</span>}
-      </span>
-      <span className="metric-label">{label}</span>
-    </div>
-  </div>
-);
+  );
+};
 
 function resolveTier(score) {
   if (score >= 95) return ['Diamond', null, 100];
