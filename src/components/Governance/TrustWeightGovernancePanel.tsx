@@ -65,7 +65,7 @@ function estimateEffectiveMultiplier(point: TrustRewardImpactPoint): number | nu
     point.trust_class_counts.verified_station +
     point.trust_class_counts.trusted_provider;
   if (trustTotal === 0) {
-    return 0;
+    return null;
   }
   const qualityTotal =
     point.quality_band_counts.high +
@@ -73,7 +73,7 @@ function estimateEffectiveMultiplier(point: TrustRewardImpactPoint): number | nu
     point.quality_band_counts.warning_only +
     point.quality_band_counts.low;
   if (qualityTotal === 0) {
-    return 0;
+    return null;
   }
 
   const weightedTrust =
@@ -308,7 +308,7 @@ const TrustWeightGovernancePanel = () => {
                 Trust-Class Distribution
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Blocks observed: {summary?.block_count ?? 0}
+                Blocks observed: {summary ? summary.block_count : loading ? 'Loading' : 'Unavailable'}
               </Typography>
               <Box sx={{ width: '100%', height: 240 }}>
                 <ResponsiveContainer>
@@ -333,7 +333,8 @@ const TrustWeightGovernancePanel = () => {
                 Effective Multiplier Trend
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                Weighted trust x quality multiplier by block.
+                Estimated trust x quality multiplier by block. A block with no reveals or no recorded
+                weights has no estimate and is left blank.
               </Typography>
               <Box sx={{ width: '100%', height: 240 }}>
                 <ResponsiveContainer>
@@ -349,7 +350,7 @@ const TrustWeightGovernancePanel = () => {
                       name="Estimated effective multiplier"
                       stroke="#2e7d32"
                       strokeWidth={2}
-                      dot={false}
+                      dot={{ r: 2 }}
                     />
                   </LineChart>
                 </ResponsiveContainer>

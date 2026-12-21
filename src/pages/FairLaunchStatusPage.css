@@ -130,6 +130,7 @@
 
 .metric-card strong {
   font-size: 1.12rem;
+  overflow-wrap: anywhere;
 }
 
 .progress-wrap {
