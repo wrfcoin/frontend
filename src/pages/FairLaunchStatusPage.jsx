@@ -1,15 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fairLaunchService } from '../services/fairLaunchService';
 import './FairLaunchStatusPage.css';
+import { LOADING, UNAVAILABLE, stakeView } from './fairLaunchStakeView';
 
 const DEFAULT_ADDRESS = '0x0000000000000000000000000000000000000000';
-
-const formatPercent = value => {
-  if (typeof value !== 'number' || Number.isNaN(value)) {
-    return '0.0%';
-  }
-  return `${value.toFixed(1)}%`;
-};
 
 const formatEpoch = epochSeconds => {
   if (!epochSeconds) {
@@ -26,27 +20,50 @@ const FairLaunchStatusPage = () => {
   const [addressInput, setAddressInput] = useState(DEFAULT_ADDRESS);
   const [activeAddress, setActiveAddress] = useState(DEFAULT_ADDRESS);
   const [commitLookupInput, setCommitLookupInput] = useState('');
-  const [stakeStatus, setStakeStatus] = useState(null);
-  const [contributionStatuses, setContributionStatuses] = useState([]);
+  const [stakeRecord, setStakeRecord] = useState(null);
+  const [stakeFailure, setStakeFailure] = useState('');
+  const [contributions, setContributions] = useState(null);
+  const [contributionsFailed, setContributionsFailed] = useState(false);
+  const latestRequest = useRef(0);
+  const appliedRequest = useRef(0);
+  // Bumped on every address change, so A, B, A does not revive reads from the first visit to A.
+  const addressGeneration = useRef(0);
   const [commitStatus, setCommitStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const loadDashboard = useCallback(async address => {
+    const request = ++latestRequest.current;
+    const generation = addressGeneration.current;
     setLoading(true);
     setError('');
-    try {
-      const [stake, statuses] = await Promise.all([
-        fairLaunchService.fetchStakeStatus(address),
-        fairLaunchService.fetchContributionStatuses(),
-      ]);
-      setStakeStatus(stake);
-      setContributionStatuses(statuses);
-    } catch (err) {
-      setError(err.message || 'Failed to load fair-launch status');
-    } finally {
-      setLoading(false);
+    const [stake, statuses] = await Promise.allSettled([
+      fairLaunchService.fetchStakeStatus(address),
+      fairLaunchService.fetchContributionStatuses(),
+    ]);
+    // Drop answers from before an address change, or older than one already shown. A slow
+    // answer is still used when a newer poll is merely in flight.
+    if (generation !== addressGeneration.current || request < appliedRequest.current) {
+      return;
     }
+    appliedRequest.current = request;
+    if (stake.status === 'fulfilled' && stake.value) {
+      setStakeRecord({ address, data: stake.value });
+      setStakeFailure('');
+    } else {
+      setStakeFailure(stake.reason?.message || 'empty response');
+    }
+    if (statuses.status === 'fulfilled') {
+      setContributions(statuses.value);
+      setContributionsFailed(false);
+    } else {
+      setContributionsFailed(true);
+    }
+    const failed = [stake, statuses].find(result => result.status === 'rejected');
+    if (failed) {
+      setError(failed.reason?.message || 'Failed to load fair-launch status');
+    }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -59,6 +76,15 @@ const FairLaunchStatusPage = () => {
     return () => window.clearInterval(intervalId);
   }, [activeAddress, loadDashboard]);
 
+  const stake = stakeView(stakeRecord, activeAddress, stakeFailure);
+  const contributionStatuses = contributions ?? [];
+  const contributionCount = count => {
+    if (contributions) {
+      return count;
+    }
+    return contributionsFailed ? UNAVAILABLE : LOADING;
+  };
+
   const contributionSummary = useMemo(() => {
     const summary = {
       committed: 0,
@@ -66,7 +92,7 @@ const FairLaunchStatusPage = () => {
       attested: 0,
     };
 
-    for (const item of contributionStatuses) {
+    for (const item of contributions ?? []) {
       if (item.status === 'committed_pending_reveal') {
         summary.committed += 1;
       }
@@ -79,11 +105,18 @@ const FairLaunchStatusPage = () => {
     }
 
     return summary;
-  }, [contributionStatuses]);
+  }, [contributions]);
 
   const onAddressSubmit = event => {
     event.preventDefault();
-    setActiveAddress(addressInput.trim());
+    const next = addressInput.trim();
+    // Re-submitting the same address does not reload, so its stale marker must stay.
+    if (next !== activeAddress) {
+      addressGeneration.current += 1;
+      setStakeRecord(null);
+      setStakeFailure('');
+    }
+    setActiveAddress(next);
   };
 
   const onCommitLookup = async event => {
@@ -141,7 +174,7 @@ const FairLaunchStatusPage = () => {
         </form>
       </section>
 
-      {error && <div className="status-banner error">{error}</div>}
+      {error && <div className="status-banner error" role="alert">{error}</div>}
       {loading && <div className="status-banner">Refreshing status data...</div>}
 
       <section className="stake-panel">
@@ -149,55 +182,69 @@ const FairLaunchStatusPage = () => {
         <div className="stake-grid">
           <div className="metric-card">
             <span className="label">Required</span>
-            <strong>{stakeStatus?.stake_required ?? 0}</strong>
+            <strong>{stake.amounts.stake_required}</strong>
           </div>
           <div className="metric-card">
             <span className="label">Locked</span>
-            <strong>{stakeStatus?.stake_locked ?? 0}</strong>
+            <strong>{stake.amounts.stake_locked}</strong>
           </div>
           <div className="metric-card">
             <span className="label">Spendable</span>
-            <strong>{stakeStatus?.spendable_balance ?? 0}</strong>
+            <strong>{stake.amounts.spendable_balance}</strong>
           </div>
           <div className="metric-card">
             <span className="label">Earned Total</span>
-            <strong>{stakeStatus?.earned_balance_total ?? 0}</strong>
+            <strong>{stake.amounts.earned_balance_total}</strong>
           </div>
         </div>
 
         <div className="progress-wrap">
           <div className="progress-labels">
             <span>Maturity</span>
-            <span>{formatPercent(stakeStatus?.maturity_percent ?? 0)}</span>
+            <span>{stake.maturity.label}</span>
           </div>
-          <div className="progress-track">
+          {stake.maturity.percent !== null && (
             <div
-              className="progress-fill"
-              style={{ width: `${Math.min(stakeStatus?.maturity_percent ?? 0, 100)}%` }}
-            />
-          </div>
-          <p className="progress-note">{stakeStatus?.note || 'No stake status loaded.'}</p>
+              className="progress-track"
+              role="progressbar"
+              aria-label="Stake maturity"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={stake.maturity.percent}
+            >
+              <div
+                className="progress-fill"
+                style={{ width: `${Math.min(stake.maturity.percent, 100)}%` }}
+              />
+            </div>
+          )}
+          <p className="progress-note" role="status">{stake.note}</p>
         </div>
       </section>
 
       <section className="commit-panel">
         <h2>Commit-Reveal Queue</h2>
+        {contributions && contributionsFailed && (
+          <p className="progress-note" role="status">
+            Stale: the last queue refresh failed. Showing the last successful reading.
+          </p>
+        )}
         <div className="stake-grid">
           <div className="metric-card">
             <span className="label">Committed</span>
-            <strong>{contributionSummary.committed}</strong>
+            <strong>{contributionCount(contributionSummary.committed)}</strong>
           </div>
           <div className="metric-card">
             <span className="label">Revealed</span>
-            <strong>{contributionSummary.revealed}</strong>
+            <strong>{contributionCount(contributionSummary.revealed)}</strong>
           </div>
           <div className="metric-card">
             <span className="label">Attested</span>
-            <strong>{contributionSummary.attested}</strong>
+            <strong>{contributionCount(contributionSummary.attested)}</strong>
           </div>
           <div className="metric-card">
             <span className="label">Tracked IDs</span>
-            <strong>{contributionStatuses.length}</strong>
+            <strong>{contributionCount(contributionStatuses.length)}</strong>
           </div>
         </div>
 

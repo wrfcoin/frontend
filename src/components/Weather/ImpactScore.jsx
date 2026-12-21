@@ -99,6 +99,9 @@ const TierBadge = ({ tier, nextTier, progress }) => {
   );
 };
 
+// Shown in place of a number that was not read. The score itself is computed as before.
+const UNKNOWN_WORDS = ['Loading', 'Unavailable', 'Unknown'];
+
 const MetricCard = ({ icon: Icon, value, label, suffix = '', color, decimals = 0 }) => (
   <div className="impact-metric-card">
     <div className="metric-icon" style={{ color }}>
@@ -106,10 +109,12 @@ const MetricCard = ({ icon: Icon, value, label, suffix = '', color, decimals = 0
     </div>
     <div className="metric-content">
       <span className="metric-value font-mono">
-        {typeof value === 'number'
-          ? <CountUp end={value} duration={2} separator="," decimals={decimals} />
-          : formatExactAmount(value, decimals)}
-        {suffix && <span className="metric-suffix">{suffix}</span>}
+        {UNKNOWN_WORDS.includes(value) && value}
+        {typeof value === 'number' && (
+          <CountUp end={value} duration={2} separator="," decimals={decimals} />
+        )}
+        {typeof value !== 'number' && !UNKNOWN_WORDS.includes(value) && formatExactAmount(value, decimals)}
+        {suffix && !UNKNOWN_WORDS.includes(value) && <span className="metric-suffix">{suffix}</span>}
       </span>
       <span className="metric-label">{label}</span>
     </div>
@@ -146,24 +151,41 @@ const ImpactScore = () => {
 
   const onlineCount = stationViews.filter((station) => station.status === 'online').length;
   const coverageScore = stationViews.length > 0 ? (onlineCount / stationViews.length) * 100 : 0;
-  const qualityScore = averageDefined(stationViews.map((station) => station.quality)) ?? 0;
-  const reliabilityScore = averageDefined(stationViews.map((station) => station.validationRate)) ?? 0;
+  const measuredQuality = averageDefined(stationViews.map((station) => station.quality));
+  const measuredReliability = averageDefined(stationViews.map((station) => station.validationRate));
+  const qualityScore = measuredQuality ?? 0;
+  const reliabilityScore = measuredReliability ?? 0;
+  const stationsUnknown = (stationsQuery.isLoading && 'Loading') || (stationsQuery.isError && !stationsQuery.data && 'Unavailable') || null;
+  const snapshotsUnknown = stationsUnknown
+    || (snapshotsQuery.isLoading && 'Loading')
+    || (snapshotsQuery.isError && !snapshotsQuery.data && 'Unavailable')
+    || null;
+  const readingsUnknown = snapshotsUnknown
+    || (stationViews.some((station) => station.observationsUnavailable) && 'Unavailable')
+    || null;
+  const qualityUnknown = snapshotsUnknown || (measuredQuality == null && 'Unknown') || null;
   const overallScore = Math.round((coverageScore + qualityScore + reliabilityScore) / 3);
   const [tier, nextTier, tierProgress] = resolveTier(overallScore);
 
   const impactData = {
-    coverage: { score: Math.round(coverageScore), label: 'Coverage', color: '#22C55E' },
-    quality: { score: Math.round(qualityScore), label: 'Data Quality', color: '#3B82F6' },
-    reliability: { score: Math.round(reliabilityScore), label: 'Reliability', color: '#8B5CF6' },
+    coverage: { score: Math.round(coverageScore), label: 'Coverage', color: '#22C55E', unknown: stationsUnknown },
+    quality: { score: Math.round(qualityScore), label: 'Data Quality', color: '#3B82F6', unknown: qualityUnknown },
+    reliability: {
+      score: Math.round(reliabilityScore),
+      label: 'Reliability',
+      color: '#8B5CF6',
+      unknown: snapshotsUnknown || (measuredReliability == null && 'Unknown') || null,
+    },
     overallScore,
     tier,
     nextTier,
     tierProgress,
     metrics: {
-      stationsOnline: onlineCount,
-      liveReadings: stationViews.reduce((sum, station) => sum + station.observationCount, 0),
+      stationsOnline: stationsUnknown ?? onlineCount,
+      liveReadings: readingsUnknown
+        ?? stationViews.reduce((sum, station) => sum + station.observationCount, 0),
       lifetimeRewards: sumDefined(stationViews.map((station) => station.earningsAllTime)),
-      averageQuality: Math.round(qualityScore),
+      averageQuality: qualityUnknown ?? Math.round(qualityScore),
     },
   };
 
@@ -203,9 +225,21 @@ const ImpactScore = () => {
         </div>
       )}
 
-      {!stationsQuery.isLoading && stationViews.length === 0 && (
+      {stationsQuery.isError && stationViews.length === 0 && (
+        <div className="info-tooltip" role="alert">
+          <p>Live station data is unavailable.</p>
+        </div>
+      )}
+
+      {!stationsQuery.isLoading && !stationsQuery.isError && stationViews.length === 0 && (
         <div className="info-tooltip">
           <p>No live station data is available yet.</p>
+        </div>
+      )}
+
+      {((stationsQuery.isError && stationsQuery.data) || (snapshotsQuery.isError && snapshotsQuery.data)) && (
+        <div className="info-tooltip" role="status">
+          <p>Stale: the last refresh failed. Showing the last successful reading.</p>
         </div>
       )}
 
@@ -234,7 +268,7 @@ const ImpactScore = () => {
 
           <div className="ring-center">
             <span className="overall-score font-mono">
-              <CountUp end={impactData.overallScore} duration={2} />
+              {stationsUnknown ? '—' : <CountUp end={impactData.overallScore} duration={2} />}
             </span>
             <span className="overall-label">Impact Score</span>
           </div>
@@ -245,13 +279,15 @@ const ImpactScore = () => {
             <div key={ring.label} className="legend-item">
               <span className="legend-dot" style={{ background: ring.color }} />
               <span className="legend-label">{ring.label}</span>
-              <span className="legend-value font-mono">{ring.score}%</span>
+              <span className="legend-value font-mono">{ring.unknown ?? `${ring.score}%`}</span>
             </div>
           ))}
         </div>
       </div>
 
-      <TierBadge tier={impactData.tier} nextTier={impactData.nextTier} progress={impactData.tierProgress} />
+      {!stationsUnknown && (
+        <TierBadge tier={impactData.tier} nextTier={impactData.nextTier} progress={impactData.tierProgress} />
+      )}
 
       <div className="impact-metrics-grid">
         <MetricCard

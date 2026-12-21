@@ -66,6 +66,7 @@ async function buildStationSnapshot(station: WeatherStation): Promise<WeatherSta
       settled[0].status === 'fulfilled'
         ? (settled[0].value as StationObservation[])
         : [],
+    observationsUnavailable: settled[0].status !== 'fulfilled',
     quality:
       settled[1].status === 'fulfilled'
         ? (settled[1].value as StationQuality)

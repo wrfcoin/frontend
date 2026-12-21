@@ -43,6 +43,8 @@ export function stationStatusPresentation(status: WeatherDisplayStatus | string 
 export interface WeatherStationSnapshot {
   station: WeatherStation;
   observations: StationObservation[];
+  /** True when the read failed, so an empty list says nothing about the station. */
+  observationsUnavailable?: boolean;
   quality: StationQuality | null;
   earnings: EarningsSummary | null;
   submissions: StationSubmissionLogEntry[];
@@ -84,6 +86,7 @@ export interface WeatherStationViewModel {
   earningsAllTime: string | null;
   earningsRatePerDay: number | null;
   observationCount: number;
+  observationsUnavailable: boolean;
   history: WeatherHistoryPoint[];
 }
 
@@ -271,6 +274,7 @@ export function buildWeatherStationViewModel(snapshot: WeatherStationSnapshot): 
     earningsAllTime: exactAmountOrNull(snapshot.earnings?.allTime),
     earningsRatePerDay: currentRate === null ? null : currentRate * 24,
     observationCount: snapshot.observations.length,
+    observationsUnavailable: snapshot.observationsUnavailable === true,
     history,
   };
 }
