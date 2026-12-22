@@ -665,7 +665,7 @@ const WikiDocs = () => {
                     <div>
                       <strong>Source Code:</strong> Clone the GitHub repository{' '}
                       <code>
-                        git clone https://github.com/wrfcoin/wrfcoin-core.git
+                        git clone https://github.com/wrfcoin/core4.git
                       </code>
                     </div>
                   </div>

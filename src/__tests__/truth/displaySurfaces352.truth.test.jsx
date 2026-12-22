@@ -118,7 +118,6 @@ const ACTION_SAMPLES = [
   ['Integrations/StoryProtocol/ProtocolContracts', 'story-protocol-contracts', selectFirstDataset],
   ['Settings/CrossChainConfigPage', 'cross-chain-config', null],
   ['Settings/ModuleManagementPage', 'module-management', null],
-  ['developer/SDKDownloads', 'sdk-downloads', null],
   ['Integrations/SonmCard', 'sonm', null],
   ['CollaborativeAnalysis/WorkspaceEditor', 'collaboration-editor', null],
 ];
@@ -180,24 +179,11 @@ describe('demo build: named controls from codex round 27 are inert', () => {
     expect(tracks).toEqual([]);
   });
 
-  it('SDK resource links are disabled buttons that download and track nothing', async () => {
-    featureFlags.demoSurfaces = true;
-    const thrown = [];
-    const onError = event => { thrown.push(event.error ?? event.message); event.preventDefault(); };
-    window.addEventListener('error', onError);
-    jest.useFakeTimers();
+  it.each([false, true])('SDK downloads say one honest line and offer nothing to press (demo build: %s)', async (demo) => {
+    featureFlags.demoSurfaces = demo;
     await renderSurface('developer/SDKDownloads');
-    await act(async () => { jest.advanceTimersByTime(3000); });
-    const sample = screen.getByTestId('sdk-downloads-sample');
-    expect(sample.querySelectorAll('a[href="#"]')).toHaveLength(0);
-    for (const name of ['Example Projects', 'API Reference', 'Changelog', 'Migration Guide']) {
-      const card = within(sample).getByRole('button', { name: new RegExp(name) });
-      expect(card.disabled).toBe(true);
-      expect(card.getAttribute('title')).toMatch(/^Sample only:/);
-      await act(async () => { fireEvent.click(card); });
-    }
-    window.removeEventListener('error', onError);
-    expect(thrown).toEqual([]);
-    expect(global.fetch.mock.calls.filter(([input]) => String(input).includes('track-download'))).toEqual([]);
+    expect(document.body.textContent).toContain('Developer kits are not published yet.');
+    expect(document.body.textContent).not.toMatch(/install @|wrfcoin-sdk|downloads\b.*v\d/i);
+    expect(document.body.querySelectorAll('button, a')).toHaveLength(0);
   });
 });

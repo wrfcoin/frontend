@@ -22,8 +22,10 @@ test("every gated workflow parses to a non-empty paths list from the real file",
   }
 });
 
-test("docs-only change expects nothing; src change expects all three", () => {
-  for (const n of GATED_WORKFLOWS) assert.equal(shouldRun(wf(n), ["README.md", "docs/x.md"]).run, false, n);
+// fabrication-ratchet.yml also checks docs for install commands of unpublished packages, so docs changes must run it.
+test("docs-only change expects only the fabrication ratchet; src change expects all three", () => {
+  for (const f of ["README.md", "docs/x.md"])
+    for (const n of GATED_WORKFLOWS) assert.equal(shouldRun(wf(n), [f]).run, n === "fabrication-ratchet.yml", `${n} ${f}`);
   for (const n of GATED_WORKFLOWS) assert.equal(shouldRun(wf(n), ["src/app/x.ts"]).run, true, n);
 });
 
