@@ -289,8 +289,7 @@ it('ships a manifest whose verifiable published files are the Windows node insta
   expect(parsed.artifacts.filter(a => a.published).map(a => [a.id, a.sha256])).toEqual([['node-source', null], ['android-apk', APK_SHIPPED_SHA], ['cli-source', null], [WINDOWS_NODE_ID, WIN_SHA]]);
 });
 
-it('after explicit clearance renders the Windows download from the manifest: link, size, SHA-256 next to it, check, run, use, unsigned note', async () => {
-  approval.mockImplementation(a => a?.published && a.sha256 === WIN_SHA);
+it('offers the current Windows preview from the manifest: link, size, SHA-256 next to it, check, run, use, unsigned note', async () => {
   const writeText = jest.fn(async () => undefined);
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
   mockManifest(SHIPPED);
@@ -393,8 +392,21 @@ it('says the installers are unsigned and SignPath will review again, never that 
   expect(page).not.toMatch(/signed by SignPath|SignPath (has )?accepted|code signing provided/i);
 });
 
-it('does not promote the unsigned installer merely because its digest is published', async () => {
-  mockManifest(SHIPPED);
+const withWindows = change => ({ ...SHIPPED, artifacts: SHIPPED.artifacts.map(a => (a.id === WINDOWS_NODE_ID ? { ...a, ...change } : a)) });
+
+it('approves exactly the file this site lists', () => {
+  const win = SHIPPED.artifacts.find(a => a.id === WINDOWS_NODE_ID);
+  expect(realApproval(win)).toBe(true);
+  expect(realApproval({ ...win, published: false })).toBe(false);
+  expect(realApproval(undefined)).toBe(false);
+});
+
+it.each([
+  ['sha256', { sha256: `0${WIN_SHA.slice(1)}` }],
+  ['commit', { commit: COMMIT }],
+  ['url', { url: WIN_URL.replace('preview-12', 'preview-13') }],
+])('does not offer a Windows installer whose %s differs from the approved one, even when it is published', async (_field, change) => {
+  mockManifest(withWindows(change));
   mount();
   await screen.findByTestId('manifest-json');
   const area = screen.getByTestId('windows-node');
