@@ -625,6 +625,22 @@ async function runViewport(browser, vp, tall, theme) {
         await installRoutes(page, fx);
       } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
+    for (const [name, mode] of [['station-detail-owner-reading-check', 'flagged'], ['station-detail-owner-reading-check-clear', 'clear'], ['station-detail-owner-reading-check-unavailable', 'unavailable']]) {
+      if (!want(name)) continue;
+      try {
+        await page.unroute(() => true);
+        await installRoutes(page, fx, { readingCheck: mode, stationOwner: 'me' });
+        if (!ownerSignedIn) { await createWallet(page, errors); ownerSignedIn = true; } else { await goClientSide(page, '/'); }
+        if (!fx.lastLoginAddress) throw new Error('wallet login did not happen');
+        await goClientSide(page, '/weather/station/st-1');
+        await page.getByTestId('station-reading-check').waitFor({ timeout: 15_000 });
+        await page.getByTestId('station-reading-check').scrollIntoViewIfNeeded();
+        await page.evaluate(() => window.scrollBy(0, 80));
+        await capture(page, errors, name, `/weather/station/st-1 (owner signed in, reading check ${mode})`, suffix);
+        await page.unroute(() => true);
+        await installRoutes(page, fx);
+      } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
+    }
     if (want('station-detail-owner-site-check')) {
       try {
         await page.unroute(() => true);

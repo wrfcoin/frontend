@@ -492,6 +492,7 @@ export async function installRoutes(page, fx, options = {}) {
   const observationsMode = options.observations || 'mild';
   const uptimeMode = options.uptime || 'off';
   const siteCheckMode = options.siteCheck || 'off';
+  const readingCheckMode = options.readingCheck || 'off';
   await page.route(url => url.pathname.startsWith('/api/') || url.pathname === '/downloads/manifest.json', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -574,6 +575,22 @@ export async function installRoutes(page, fx, options = {}) {
     // Owner-only read: with an owner scenario on, the signed-in fixture wallet owns every fixture station.
     if ((m = /^\/api\/weather\/stations\/([^/]+)\/reward-progress$/.exec(p)) && options.stationOwner === 'me' && fx.lastLoginAddress) {
       return json(route, { schemaVersion: 1, stationId: decodeURIComponent(m[1]), ownerAddress: fx.lastLoginAddress, state: 'AWAITING_OBSERVATION', asOf: new Date().toISOString(), evidenceFresh: true, registration: { state: 'REGISTERED', registeredAt: new Date(Date.now() - 20 * 86_400_000).toISOString() }, chain: null, observation: null, contribution: null, reward: null, diagnostic: null });
+    }
+    if (/^\/api\/stations\/[^/]+\/reading-check$/.test(p)) {
+      // Owner only on the real backend: 404 while off, 401 without the wallet session token.
+      if (readingCheckMode === 'off') return json(route, { error: { code: 'NOT_FOUND', message: 'not found' } }, 404);
+      if (!/^Bearer \S+/.test(req.headers().authorization || '')) return json(route, { error: { code: 'LOGIN_REQUIRED' } }, 401);
+      if (readingCheckMode === 'unavailable') return json(route, { error: { code: 'STATION_DATA_UNAVAILABLE' } }, 503);
+      const nowS = Math.floor(Date.now() / 1000);
+      const flagged = readingCheckMode === 'flagged';
+      return json(route, { status: 'ok', readings: 15, from: nowS - 4500, to: nowS - 240,
+        findings: flagged ? [
+          { kind: 'jump_and_back', variable: 'temperature_c', usual: 11.2, jumpedTo: 29.4, certainty: 'possible', from: nowS - 2400, to: nowS - 1800 },
+          { kind: 'stuck_value', variable: 'pressure_hpa', value: 1001.3, hours: 14, referenceStation: 'KQAX', referenceChange: 7.8, certainty: 'likely', from: nowS - 14 * 3600, to: nowS - 1800 },
+        ] : [],
+        checked: ['outdoor_sensor_silent', 'temperature_jump', 'pressure_jump', 'temperature_stuck', 'pressure_stuck'],
+        notChecked: [{ check: 'dew_point', reason: 'not_reported' }, { check: 'humidity_stuck', reason: 'not_reported' }],
+        note: 'Advice for you only.', source: 'core4+nws' });
     }
     if (/^\/api\/stations\/[^/]+\/site-check$/.test(p)) {
       // Owner only on the real backend: 404 while off, 401 without the wallet session token.
