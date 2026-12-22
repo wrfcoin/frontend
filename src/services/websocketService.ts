@@ -103,7 +103,11 @@ const createWsClient = (options: WebSocketOptions = {}): WebSocketClient => {
   let reconnectAttempts = 0;
   let reconnectTimer: NodeJS.Timeout | null = null;
   let pingTimer: NodeJS.Timeout | null = null;
-  let subscriptions = new Set<string>([...channels]);
+  // How many users each channel has. The server is told only about the first and
+  // the last one, so a page that re-renders or shares a channel sends nothing.
+  const subscriptions = new Map<string, number>(
+    channels.map(channel => [channel, 1]),
+  );
   const messageQueue: string[] = [];
 
   // Event emitter for this client
@@ -148,7 +152,7 @@ const createWsClient = (options: WebSocketOptions = {}): WebSocketClient => {
 
         // Subscribe to channels
         // core4 websocket.rs ClientMessage uses #[serde(tag = "action")] — must use "action" key
-        subscriptions.forEach(channel => {
+        subscriptions.forEach((_users, channel) => {
           if (ws && ws.readyState === WebSocket.OPEN) {
             ws.send(JSON.stringify({ action: 'subscribe', channel }));
           }
@@ -257,16 +261,21 @@ const createWsClient = (options: WebSocketOptions = {}): WebSocketClient => {
   // Subscribe to channel
   // core4 websocket.rs ClientMessage uses #[serde(tag = "action")] — must use "action" key
   const subscribe = (channel: string): void => {
-    subscriptions.add(channel);
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    const users = subscriptions.get(channel) ?? 0;
+    subscriptions.set(channel, users + 1);
+    if (users === 0 && ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ action: 'subscribe', channel }));
     }
   };
 
   // Unsubscribe from channel
   const unsubscribe = (channel: string): void => {
-    subscriptions.delete(channel);
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    const users = subscriptions.get(channel) ?? 0;
+    if (users > 1) {
+      subscriptions.set(channel, users - 1);
+      return;
+    }
+    if (subscriptions.delete(channel) && ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ action: 'unsubscribe', channel }));
     }
   };
