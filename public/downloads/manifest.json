@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-20T06:31:34Z",
+  "generated": "2026-12-21T23:10:00Z",
   "release": null,
   "artifacts": [
     {
@@ -8,7 +8,7 @@
       "repo": "wrfcoin/core4",
       "url": "https://github.com/wrfcoin/core4",
       "tag": null,
-      "commit": "7322babf6c127f4bfa01a71c3f8e1609af63d7dd",
+      "commit": "7b0d8e2ba966db82b4c41853d4a7ae29b41ba1c6",
       "published": true
     },
     {
@@ -28,7 +28,7 @@
       "repo": "wrfcoin/core4",
       "url": "https://github.com/wrfcoin/core4",
       "tag": null,
-      "commit": "7322babf6c127f4bfa01a71c3f8e1609af63d7dd",
+      "commit": "7b0d8e2ba966db82b4c41853d4a7ae29b41ba1c6",
       "published": true
     },
     {
