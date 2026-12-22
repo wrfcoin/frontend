@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { getWebSocketClient } from '../services/websocketService';
 
 // Types
@@ -40,17 +40,15 @@ const useWebSocket = (
     typeof getWebSocketClient
   > | null>(null);
 
-  // Handle messages
-  const handleMessage = useCallback(
-    (event: string, data: any) => {
-      setLastMessage({ event, data, timestamp: Date.now() });
-
-      if (onMessage && typeof onMessage === 'function') {
-        onMessage(event, data);
-      }
-    },
-    [onMessage],
+  // Callers pass a new list and callback on every render, so compare the list by
+  // content and keep only the latest callback.
+  const channelKey = JSON.stringify(
+    Array.isArray(channels) ? channels : [channels].filter(Boolean),
   );
+  const onMessageRef = useRef(onMessage);
+  useEffect(() => {
+    onMessageRef.current = onMessage;
+  });
 
   // Set up WebSocket connection
   useEffect(() => {
@@ -67,7 +65,12 @@ const useWebSocket = (
     const errorHandler = () => setStatus('error');
     const messageHandler = (data: any) => {
       if (data && data.event) {
-        handleMessage(data.event, data.data);
+        setLastMessage({
+          event: data.event,
+          data: data.data,
+          timestamp: Date.now(),
+        });
+        onMessageRef.current?.(data.event, data.data);
       }
     };
 
@@ -76,13 +79,6 @@ const useWebSocket = (
     const unsubscribeDisconnect = wsClient.on('disconnect', disconnectHandler);
     const unsubscribeError = wsClient.on('error', errorHandler);
     const unsubscribeMessage = wsClient.on('message', messageHandler);
-
-    // Subscribe to channels
-    if (Array.isArray(channels)) {
-      wsClient.addChannels(channels);
-    } else if (channels) {
-      wsClient.addChannels([channels]);
-    }
 
     // Clean up on unmount
     return () => {
@@ -102,7 +98,18 @@ const useWebSocket = (
         unsubscribeMessage();
       }
     };
-  }, [channels, handleMessage]);
+  }, []);
+
+  // Subscribe while mounted, and leave the channels afterwards
+  useEffect(() => {
+    const wsClient = getWebSocketClient();
+    const list: string[] = JSON.parse(channelKey);
+    list.forEach(channel => wsClient.subscribe(channel));
+
+    return () => {
+      list.forEach(channel => wsClient.unsubscribe(channel));
+    };
+  }, [channelKey]);
 
   // Function to manually reconnect
   const reconnect = useCallback(() => {
