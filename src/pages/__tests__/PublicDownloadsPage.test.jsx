@@ -257,6 +257,9 @@ const SHIPPED = JSON.parse(fs.readFileSync(new URL('../../../public/downloads/ma
 const WIN_URL = 'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-12/wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe';
 const WIN_SHA = '1957c0622a273be5794aca702c2a1e20eacc3686b9d3c541b60a820835b919c2';
 
+// The public core4 source revision. Keep it equal to the source pins in wrfcoin/infra.
+const CORE4_SOURCE_PIN = '7b0d8e2ba966db82b4c41853d4a7ae29b41ba1c6';
+
 it('ships a manifest whose verifiable published files are the Windows node installer and the signed Android APK', () => {
   expect(Number.isNaN(Date.parse(SHIPPED.generated))).toBe(false);
   const win = SHIPPED.artifacts.find(a => a.id === WINDOWS_NODE_ID);
@@ -277,8 +280,9 @@ it('ships a manifest whose verifiable published files are the Windows node insta
   expect(apk.url).toContain(`-${apk.commit.slice(0, 12)}.apk`);
   // A plain file name: no '+' (some clients send it as a space or %2B), so every link spelling reaches the file.
   expect(apk.url.split('/').pop()).toMatch(/^[A-Za-z0-9._-]+$/);
+  // Both source rows must name the same commit, the current release.
   for (const id of ['node-source', 'cli-source']) {
-    expect(SHIPPED.artifacts.find(a => a.id === id)).toMatchObject({ kind: 'git', repo: 'wrfcoin/core4', url: 'https://github.com/wrfcoin/core4', tag: null, commit: '7322babf6c127f4bfa01a71c3f8e1609af63d7dd' });
+    expect(SHIPPED.artifacts.find(a => a.id === id)).toMatchObject({ kind: 'git', repo: 'wrfcoin/core4', url: 'https://github.com/wrfcoin/core4', tag: null, commit: CORE4_SOURCE_PIN });
   }
   const parsed = parseManifest(SHIPPED);
   // Source rows are published as a tag + commit (frontend#37); only the installer is a file with a hash.
@@ -348,8 +352,8 @@ it('after explicit clearance renders the Windows download from the manifest: lin
   expect(screen.getByTestId('release-android-apk')).toHaveTextContent(APK_SHIPPED_SHA);
   expect(screen.getByTestId('release-android-apk')).toHaveTextContent(APK_SIGNED_BY);
   // The source rows name the reviewed public commit for the current feature schedule.
-  expect(screen.getByTestId('release-node-source')).toHaveTextContent('Source commit7322babf6c…');
-  expect(screen.getByTestId('release-cli-source')).toHaveTextContent('Source commit7322babf6c…');
+  expect(screen.getByTestId('release-node-source')).toHaveTextContent(`Source commit${CORE4_SOURCE_PIN.slice(0, 10)}…`);
+  expect(screen.getByTestId('release-cli-source')).toHaveTextContent(`Source commit${CORE4_SOURCE_PIN.slice(0, 10)}…`);
   // The Windows filter still shows the sync node.
   fireEvent.click(screen.getByRole('button', { name: 'Windows' }));
   await waitFor(() => expect(screen.getAllByRole('article').map(a => a.getAttribute('aria-label'))).toContain('Sync node'));
