@@ -354,7 +354,7 @@ For technical support:
 
 - Email: security@wrfcoin.org
 - Documentation: [WRFCoin Security Docs](../../../docs/)
-- Issues: [GitHub Issues](https://github.com/wrfcoin/wrfcoin/issues)
+- Issues: [GitHub Issues](https://github.com/wrfcoin/frontend/issues)
 
 ---
 

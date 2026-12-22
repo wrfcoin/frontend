@@ -166,9 +166,7 @@ const DeveloperPortal = () => {
         <WrfTabPanel value="sdks" activeValue={activeTab}>
           <div className="panel-header">
             <h2>SDKs & Developer Tools</h2>
-            <p>
-              Download SDKs and tools for your preferred programming language
-            </p>
+            <p>Libraries for building on WRFCoin</p>
           </div>
           <SDKDownloads />
         </WrfTabPanel>

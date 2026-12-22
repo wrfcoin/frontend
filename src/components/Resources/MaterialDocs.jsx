@@ -2,6 +2,7 @@ import DemoSurfaceGate from '../common/DemoSurfaceGate';
 import React, { useState, useEffect, useRef } from 'react';
 import DOMPurify from 'dompurify';
 import './Resources.css';
+import { DEVELOPER_KIT_STATUS } from '../../config/developerKits';
 import { devLog } from '../../utils/logger';
 
 /**
@@ -583,18 +584,9 @@ This guide provides essential information for developers interested in building 
 - Docker and Docker Compose
 - Git
 
-### Installing the SDK
+### Developer Kits
 
-\`\`\`bash
-# JavaScript/TypeScript SDK
-npm install @wrfcoin/sdk
-
-# Rust SDK
-cargo add wrfcoin-sdk
-
-# Python SDK
-pip install wrfcoin-sdk
-\`\`\`
+${DEVELOPER_KIT_STATUS}
 
 ## Core Concepts
 
@@ -811,8 +803,8 @@ This guide provides instructions for setting up and running a Wrfcoin node, whet
 
 2. Clone the Wrfcoin Node repository:
    \`\`\`bash
-   git clone https://github.com/wrfcoin/node.git
-   cd node
+   git clone https://github.com/wrfcoin/core4.git
+   cd core4
    \`\`\`
 
 3. Configure your node:
@@ -1266,9 +1258,7 @@ The WDP includes an incentive model to reward data providers:
 
 ### Client Libraries
 
-- **JavaScript**: \`npm install @wrfcoin/weather-data-protocol\`
-- **Python**: \`pip install wrfcoin-weather-data-protocol\`
-- **Rust**: \`cargo add wrfcoin-weather-data-protocol\`
+${DEVELOPER_KIT_STATUS}
 
 ### Example: Data Submission in JavaScript
 

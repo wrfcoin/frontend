@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { tomorrow } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { DEVELOPER_KIT_STATUS } from '../../config/developerKits';
 
 const TutorialDocs = ({ tutorialId }) => {
   const [tutorialContent, setTutorialContent] = useState('');
@@ -289,15 +290,7 @@ wrfcoin-cli getmininginfo
 
 For computational weather modeling, GPU mining provides significant performance benefits:
 
-\`\`\`bash
-# Install GPU mining software
-git clone https://github.com/wrfcoin/gpu-miner
-cd gpu-miner
-make install
-
-# Configure GPU settings
-./wrf-gpu-miner --gpu-threads=1024 --gpu-intensity=8
-\`\`\`
+GPU mining software is not published yet.
 
 ## Pool Mining
 
@@ -953,15 +946,7 @@ Computational NFTs (CNFTs) are unique digital assets that combine traditional NF
 - Familiarity with blockchain concepts
 - Access to development tools
 
-**Setup Environment:**
-\`\`\`bash
-# Install CNFT development kit
-npm install -g @wrfcoin/cnft-sdk
-
-# Initialize new CNFT project
-cnft-cli init my-weather-nft
-cd my-weather-nft
-\`\`\`
+${DEVELOPER_KIT_STATUS}
 
 ### CNFT Structure
 
@@ -989,7 +974,6 @@ cd my-weather-nft
 \`\`\`python
 # main.py - CNFT computation logic
 import numpy as np
-from wrfcoin_sdk import WeatherData, MLModel
 
 class TemperatureForecast:
     def __init__(self):
@@ -1159,8 +1143,6 @@ cnft-executor run \
 **Model Training:**
 \`\`\`python
 # Train weather prediction model
-from wrfcoin_ml import WeatherPredictor
-
 predictor = WeatherPredictor()
 predictor.train(
     data_source='global_weather_db',
