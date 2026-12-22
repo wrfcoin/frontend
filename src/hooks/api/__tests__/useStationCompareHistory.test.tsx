@@ -8,7 +8,7 @@ import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-const { useStationCompareHistory, useStationSiteCheck } = await import('../useStationCompareHistory');
+const { useStationCompareHistory, useStationReadingCheck, useStationSiteCheck } = await import('../useStationCompareHistory');
 const { setAuthToken, clearAuthToken } = await import('../../../services/authTokenStore');
 
 const STATION = 'st_0123456789ab';
@@ -141,4 +141,43 @@ describe('useStationSiteCheck', () => {
     expect(requests).toHaveLength(1);
     expect(result.current).toBeNull();
   });
+});
+
+describe('useStationReadingCheck', () => {
+  const CLEAR = {
+    status: 'ok', readings: 12, from: 1_789_996_400, to: 1_789_999_940, findings: [],
+    checked: ['temperature_jump'], notChecked: [], note: 'Advice for you only.', source: 'core4',
+  };
+
+  it('no wallet session, or not the owner: no request', async () => {
+    answer(200, CLEAR);
+    const anonymous = renderHook(() => useStationReadingCheck(STATION, true), { wrapper });
+    await settle();
+    expect(anonymous.result.current).toBeNull();
+    anonymous.unmount();
+    setAuthToken(jwtFor(OWNER));
+    const stranger = renderHook(() => useStationReadingCheck(STATION, false), { wrapper });
+    await settle();
+    expect(stranger.result.current).toBeNull();
+    expect(requests).toHaveLength(0);
+  });
+
+  it('the owner: one request with the session token', async () => {
+    setAuthToken(jwtFor(OWNER));
+    answer(200, CLEAR);
+    const { result } = renderHook(() => useStationReadingCheck(STATION, true), { wrapper });
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'ok', checked: ['temperature_jump'] }));
+    expect(requests).toEqual([{ path: `/api/stations/${STATION}/reading-check`, auth: expect.stringMatching(/^Bearer /) }]);
+  });
+
+  it.each([[401, null], [403, null], [404, null], [429, 'unavailable'], [503, 'unavailable'], [200, 'unavailable']])(
+    'a %i refusal, failure or unreadable answer gives %s, asked once', async (status, expected) => {
+      setAuthToken(jwtFor(OWNER));
+      answer(status, { error: { code: 'X', message: 'x' } });
+      const { result } = renderHook(() => useStationReadingCheck(STATION, true), { wrapper });
+      await waitFor(() => expect(requests).toHaveLength(1));
+      await new Promise(resolve => { setTimeout(resolve, 1500); });
+      expect(requests).toHaveLength(1);
+      expect(result.current).toBe(expected);
+    });
 });

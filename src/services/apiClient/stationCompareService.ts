@@ -4,6 +4,7 @@ import { toStationAlias } from '../../utils/stationAlias';
 import { normalizeStationCompare, type StationCompareView } from '../../utils/stationCompare';
 import { normalizeStationCompareHistory, type StationCompareHistoryView } from '../../utils/stationCompareHistory';
 import { normalizeStationSiteCheck, type StationSiteCheckView } from '../../utils/stationSiteCheck';
+import { normalizeStationReadingCheck, type StationReadingCheckView } from '../../utils/stationReadingCheck';
 import { normalizeStationUptime, type StationUptimeView } from '../../utils/stationUptime';
 
 /**
@@ -64,5 +65,12 @@ export class StationCompareService {
     const alias = toStationAlias(stationId);
     const response = await this.ownerClient.get<unknown>(`/stations/${encodeURIComponent(alias)}/site-check`);
     return normalizeStationSiteCheck(response);
+  }
+
+  /** The owner's "is my station reading right?" advice (GET /api/stations/<alias>/reading-check). Same rules. */
+  async getStationReadingCheck(stationId: string): Promise<StationReadingCheckView> {
+    const alias = toStationAlias(stationId);
+    const response = await this.ownerClient.get<unknown>(`/stations/${encodeURIComponent(alias)}/reading-check`);
+    return normalizeStationReadingCheck(response);
   }
 }

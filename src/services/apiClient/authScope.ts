@@ -42,6 +42,8 @@ const AUTHENTICATED_ROUTES: readonly AuthenticatedRoute[] = [
   { method: 'GET', path: new RegExp(`^(?:/api)?/stations/${STATION_ID}/compare/history$`) },
   // Owner only: a private hint that the station looks moved (backend station-site-check.ts).
   { method: 'GET', path: new RegExp(`^(?:/api)?/stations/${STATION_ID}/site-check$`) },
+  // Owner only: private advice when readings look like a sensor problem (backend station-reading-check.ts).
+  { method: 'GET', path: new RegExp(`^(?:/api)?/stations/${STATION_ID}/reading-check$`) },
   // Governance writes (backend requireAuth; the voter is the JWT subject).
   { method: 'POST', path: /^(?:\/api)?\/governance\/proposals$/ },
   { method: 'POST', path: new RegExp(`^(?:/api)?/governance/proposals/${PROPOSAL_ID}/vote$`) },

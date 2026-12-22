@@ -5,6 +5,8 @@ import { readJwtSubject } from '../../services/apiClient/stationRegistrationServ
 import { getAuthToken, subscribeAuthToken } from '../../services/authTokenStore';
 import type { StationCompareHistoryView } from '../../utils/stationCompareHistory';
 import type { StationSiteCheckView } from '../../utils/stationSiteCheck';
+import type { StationReadingCheckView } from '../../utils/stationReadingCheck';
+import ApiError from '../../utils/apiError';
 
 /**
  * The 30-day comparison for the station's owner (Epic 8), or null when there is nothing to show.
@@ -64,6 +66,33 @@ export function useStationSiteCheck(stationId: string | undefined, isOwner: bool
     enabled: isOwner && Boolean(stationId) && Boolean(subject),
     retry: false,
     staleTime: 10 * 60_000,
+    gcTime: 0,
+  });
+  if (!isOwner || !stationId || !subject) return null;
+  return query.data ?? null;
+}
+
+/**
+ * The owner's "is my station reading right?" advice, or null when there is nothing to show. Same request rules
+ * as useStationSiteCheck. One difference: when the feature is on but the answer failed (node busy, unreadable
+ * body), the result is 'unavailable', so silence is never mistaken for "nothing wrong". 401, 403 and 404 mean null.
+ */
+export function useStationReadingCheck(stationId: string | undefined, isOwner: boolean): StationReadingCheckView | 'unavailable' | null {
+  const token = useSyncExternalStore(subscribeAuthToken, getAuthToken, getAuthToken);
+  const subject = token ? readJwtSubject(token) : null;
+  const query = useQuery({
+    queryKey: ['weather', 'reading-check', stationId ?? '', subject ?? ''] as const,
+    queryFn: async (): Promise<StationReadingCheckView | 'unavailable' | null> => {
+      if (!stationId || !subject) return null;
+      try {
+        return await stationCompareService.getStationReadingCheck(stationId);
+      } catch (error) {
+        return error instanceof ApiError && [401, 403, 404].includes(error.status) ? null : 'unavailable';
+      }
+    },
+    enabled: isOwner && Boolean(stationId) && Boolean(subject),
+    retry: false,
+    staleTime: 5 * 60_000,
     gcTime: 0,
   });
   if (!isOwner || !stationId || !subject) return null;

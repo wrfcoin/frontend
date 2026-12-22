@@ -80,9 +80,10 @@ import type { StationObservation } from '../../services/apiClient';
 import { STATION_OBSERVATIONS_UNREADABLE } from '../../services/apiClient/weatherService';
 import { useStationOwner } from '../../hooks/api/useStationOwnerQueries';
 import { StationChainRegistrationCard } from './StationChainRegistration';
-import { useStationCompareHistory, useStationSiteCheck } from '../../hooks/api/useStationCompareHistory';
+import { useStationCompareHistory, useStationReadingCheck, useStationSiteCheck } from '../../hooks/api/useStationCompareHistory';
 import StationSiteCheckCard from '../station/StationSiteCheckCard';
 import StationCompareHistoryCard from '../station/StationCompareHistoryCard';
+import StationReadingCheckCard from '../station/StationReadingCheckCard';
 import { formatBaseUnitsToWrf } from '../../services/apiClient/number';
 import { buildStationReportEarningsChartData } from './stationReportPrecision';
 import { FEATURES } from '../../config/features';
@@ -270,6 +271,8 @@ const StationReportPage: React.FC = () => {
   // The owner's "has this station moved?" hint. Asked for only when the wallet owns the station, and shown
   // only when the backend raised a flag.
   const siteCheck = useStationSiteCheck(knownStationId, compareOwner !== null);
+  // The owner's "is my station reading right?" advice. Same rule: asked for only when the wallet owns the station.
+  const readingCheck = useStationReadingCheck(knownStationId, compareOwner !== null);
 
   const stationView = useMemo(() => {
     if (!station) return null;
@@ -742,6 +745,14 @@ const StationReportPage: React.FC = () => {
         <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, color: palette.text, mb: 3 }}>
           <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
             <StationRewardTrailCard view={rewardTrailQuery.data} unavailable={rewardTrailQuery.isError} partial={freshnessUnsure} isOwner={compareOwner !== null} />
+          </CardContent>
+        </Card>
+      )}
+
+      {knownStationId && readingCheck && (
+        <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3, color: palette.text, mb: 3 }}>
+          <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+            <StationReadingCheckCard view={readingCheck} />
           </CardContent>
         </Card>
       )}
