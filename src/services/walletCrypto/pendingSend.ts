@@ -58,6 +58,9 @@ function write(address: string, send: PendingSend | null): void {
   listeners.forEach(listener => listener());
 }
 
+/** False while the browser could not save the last send: this tab knows about it, a reload would not. */
+export const pendingSendSaved = (address: string) => !memory.has(keyFor(address));
+
 /** Tells the caller about changes made here and in other tabs. */
 export function subscribePendingSend(listener: () => void): () => void {
   const onStorage = ({ key }: { key: string | null }) => { if (key === null || key.startsWith(PREFIX)) listener(); };

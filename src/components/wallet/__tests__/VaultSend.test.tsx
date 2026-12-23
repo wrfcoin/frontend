@@ -22,6 +22,7 @@ await jest.unstable_mockModule('../../../services/walletCrypto/deviceSession', (
   deviceFallbackMessage: (d: any) => (d && !d.ok && d.reason === 'daily' ? 'Over this device\'s 10 WRF daily limit. Confirm with your recovery phrase password.' : d && !d.ok && d.reason === 'refused' ? 'REFUSED-NOTE' : null),
 }));
 const { default: VaultSend } = await import('../VaultSend');
+const { default: PendingSendNotice } = await import('../PendingSendNotice');
 const { postSignedTransfer } = await import('../../../services/walletCrypto/sendOutcome');
 const { assertCanSend, PENDING_SEND_LIMIT_MS } = await import('../../../services/walletCrypto/pendingSend');
 beforeEach(() => {
@@ -395,6 +396,7 @@ it('after 11 minutes: stays blocked until the chain is read, then allows a send 
     fireEvent.click(reviewButton());
     await screen.findByText('Your last transfer most likely went through');
     expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
+    expect((screen.getByLabelText('Amount in WRF') as HTMLInputElement).value).toBe('');
     expect(submit).toHaveBeenCalledTimes(1);
   } finally { clock.mockRestore(); }
 });
@@ -409,4 +411,49 @@ it('an accepted transfer holds the next one until it is in a block', async () =>
   await openForm();
   expect(screen.getByTestId('pending-send').textContent).toContain('accepted and is not in a block yet');
   expect(reviewButton().disabled).toBe(true);
+});
+
+const VAULT_KEY = `wrfcoin.pending-send.v1.testnet.none.${p.from}`;
+it.each([
+  ['password', false, 'lost'], ['device key', true, 'lost'], ['password', false, 'accepted'], ['device key', true, 'accepted'],
+] as const)('%s (device: %s): another tab sees the account move on, then the answer is %s: the amount is empty', async (_name, device, answer) => {
+  let settle!: () => void;
+  deviceCheck.mockResolvedValue({ ok: device });
+  (device ? deviceSubmit : submit).mockImplementationOnce(async () => ({
+    txHash: await postSignedTransfer(p, () => new Promise((resolve, reject) => {
+      settle = () => (answer === 'lost' ? reject(new TypeError('Failed to fetch')) : resolve({ hash: 'id-1' }));
+    })),
+  }));
+  await review();
+  if (!device) fireEvent.change(screen.getByLabelText('Wallet password for this send'), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm & Send' }));
+  await waitFor(() => expect(settle).toBeDefined());
+  await act(async () => {
+    localStorage.setItem(VAULT_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(VAULT_KEY)!), state: 'passed' }));
+    window.dispatchEvent(new window.StorageEvent('storage', { key: VAULT_KEY }));
+  });
+  await act(async () => { settle(); });
+  if (answer === 'accepted') {
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByText('Transfer submitted')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
+  }
+  expect((await screen.findByTestId('pending-send')).textContent).toContain('most likely went through');
+  expect((screen.getByLabelText('Amount in WRF') as HTMLInputElement).value).toBe('');
+});
+
+it('says that a reload forgets the send when the browser cannot save it', async () => {
+  const save = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('off'); });
+  try {
+    await sendWithNoAnswer();
+    expect(screen.getByTestId('pending-send').textContent).toContain('A reload will forget it');
+  } finally { save.mockRestore(); }
+});
+
+it.each([['posted', true], ['accepted', true], ['overdue', true], ['passed', false]] as const)('a send that could not be saved, %s: warns about a reload = %s', (view, warns) => {
+  for (const saved of [false, true]) {
+    render(<PendingSendNotice view={view} saved={saved} lookAt="your balance" onDismiss={() => {}} />);
+    expect(screen.getByTestId('pending-send').textContent!.includes('A reload will forget it')).toBe(warns && !saved);
+    cleanup();
+  }
 });

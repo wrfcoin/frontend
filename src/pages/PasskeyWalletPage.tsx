@@ -130,11 +130,8 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
   // This account's last send, also from another tab or before a reload: a new one waits for it.
   const pending = usePendingSend(address, getPasskeyNonce);
   const pendingPassed = pending.view === 'passed';
-  // The amount in the form is the one of an unclear send, not typed since.
-  const amountAlreadySent = useRef(false);
   useEffect(() => {
     if (!pendingPassed) return;
-    if (amountAlreadySent.current) setAmount('');
     setBalanceRead(n => n + 1);
   }, [pendingPassed]);
   const unlockedPhraseAddress = useOwnedFirstPartyAddress();
@@ -183,6 +180,8 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
   const send = useCallback(async () => {
     if (!record || !address || pending.blocks) return;
     setBusy('send'); setError(null); setSent(null);
+    // Unless it was changed meanwhile. Done with the result, not later: another tab may already know the account moved on.
+    const clearAmount = () => setAmount(current => (current === amount ? '' : current));
     try {
       if (noFunds) throw new Error('NO_FUNDS');
       if (exceeds) throw new Error('EXCEEDS_AVAILABLE');
@@ -201,12 +200,12 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
       });
       const result = await submitPasskeyTransfer(body);
       setSent(result.txHash);
-      setAmount('');
+      clearAmount();
       setBalanceRead(n => n + 1);
     } catch (e) {
-      if (e instanceof SendUnclearError) amountAlreadySent.current = true;
-      // Both are shown by the notice about the last send.
-      if (!(e instanceof SendUnclearError) && !(e instanceof SendWaitsError)) setError(describeError(e));
+      // Both are shown by the notice about the last send, and the next one always starts with a new amount.
+      if (e instanceof SendUnclearError || e instanceof SendWaitsError) clearAmount();
+      else setError(describeError(e));
     } finally { setBusy(false); }
   }, [record, address, pending.blocks, to, amount, noFunds, exceeds, guard]);
 
@@ -320,9 +319,9 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
             </Typography>
           )}
           <WrfInput label="Recipient address" value={to} onChange={(e) => setTo(e.target.value)} placeholder="0x…" autoComplete="off" inputProps={{ style: { fontFamily: mono } }} />
-          <WrfInput label="Amount (WRF)" value={amount} onChange={(e) => { amountAlreadySent.current = false; setAmount(e.target.value); }} inputMode="decimal" autoComplete="off" />
+          <WrfInput label="Amount (WRF)" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" autoComplete="off" />
           {allowlistRefusal && <WrfAlert severity="error" data-testid="passkey-allowlist-refusal">{allowlistRefusal}</WrfAlert>}
-          {busy !== 'send' && <PendingSendNotice view={pending.view} lookAt="your balance" note={BALANCE_NOTE} onDismiss={pending.dismiss} />}
+          {busy !== 'send' && <PendingSendNotice view={pending.view} saved={pending.saved} lookAt="your balance" note={BALANCE_NOTE} onDismiss={pending.dismiss} />}
           <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
             <WrfButton variant="primary" onClick={() => void send()} disabled={locked || pending.blocks || !to.trim() || !amount.trim() || noFunds || exceeds || Boolean(allowlistRefusal)}>
               {busy === 'send' ? 'Waiting for your device…' : 'Send with passkey'}

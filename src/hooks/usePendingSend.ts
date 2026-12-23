@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  dismissPendingSend, notePendingNonce, parsePendingSend, pendingSendOverdue, pendingSendSnapshot, readPendingSend,
-  subscribePendingSend,
+  dismissPendingSend, notePendingNonce, parsePendingSend, pendingSendOverdue, pendingSendSaved, pendingSendSnapshot,
+  readPendingSend, subscribePendingSend,
 } from '../services/walletCrypto/pendingSend';
 
 /** A block is made about every 77 s. The passkey number route shares its hourly limit with sends, so read sparingly. */
@@ -49,5 +49,5 @@ export function usePendingSend(address: string | null, readNonce: (address: stri
 
   const dismiss = useCallback(() => { if (address) dismissPendingSend(address); }, [address]);
   const view: PendingSendView = !send ? 'none' : overdue ? 'overdue' : send.state;
-  return { view, blocks: waiting && !overdue, dismiss };
+  return { view, blocks: waiting && !overdue, saved: !address || pendingSendSaved(address), dismiss };
 }
