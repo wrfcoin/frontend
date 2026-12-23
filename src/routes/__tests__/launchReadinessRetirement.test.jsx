@@ -90,6 +90,8 @@ describe('launch-readiness route retirement', () => {
   it('does not link retired routes from the start menu or page navigation', () => {
     for (const file of [
       'src/components/Navigation/StartMenu.jsx',
+      'src/components/Navigation/SiteHeader.jsx',
+      'src/components/Navigation/SiteFooter.jsx',
       'src/hooks/usePageNavigation.js',
     ]) {
       const source = readFileSync(file, 'utf8');

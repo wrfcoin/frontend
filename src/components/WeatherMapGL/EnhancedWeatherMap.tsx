@@ -500,8 +500,7 @@ const EnhancedWeatherMap: React.FC = () => {
   const tileUrl = MAP_TILE_URL;
   const attribution = MAP_TILE_ATTRIBUTION;
 
-  // Phones: fill the screen below the toolbar instead of leaving a band above
-  // the pinned Start bar; clamped so very short viewports still get a usable map.
+  // Phones: fill most of the screen below the header; clamped so very short viewports still get a usable map.
   const mapHeight = compactLayout ? 'clamp(420px, calc(100dvh - 200px), 640px)' : 640;
   const toolbarButton: React.CSSProperties = {
     display: 'inline-flex',

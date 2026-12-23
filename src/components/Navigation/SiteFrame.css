@@ -1,0 +1,149 @@
+/* The public website's frame: header, footer, and a page that scrolls as a document. Colours and type follow the
+   homepage design; the font file is served by this site (public/scenes/fonts, licence beside it). */
+@font-face {
+  font-family: StorySans;
+  src: url('/scenes/fonts/dm.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.site-header,
+.site-footer {
+  --sf-ink: #103638;
+  --sf-quiet: #395b60;
+  --sf-teal: #006e63;
+  --sf-paper: #fafaf4;
+  --sf-panel: #fffffa;
+  --sf-line: rgba(22, 56, 56, 0.16);
+  --sf-pill: #0c3d3b;
+  --sf-pill-ink: #ffffff;
+  --sf-focus: #bf5700;
+  color: var(--sf-ink);
+  background: var(--sf-paper);
+  font-family: StorySans, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+}
+:is(.site-header, .site-footer)[data-tone='dark'] {
+  --sf-ink: #e5f3f1;
+  --sf-quiet: #b3cbd3;
+  --sf-teal: #7de1c4;
+  --sf-paper: #0e202b;
+  --sf-panel: #152f40;
+  --sf-line: rgba(187, 235, 235, 0.24);
+  --sf-pill: #85eccf;
+  --sf-pill-ink: #0e3332;
+  --sf-focus: #ffb27a;
+}
+:is(.site-header, .site-footer) :is(a, button, span, small, strong, p) { font-family: inherit; }
+:is(.site-header, .site-footer) :focus-visible { outline: 3px solid var(--sf-focus); outline-offset: 3px; }
+
+/* Header */
+.site-header { position: sticky; top: 0; z-index: 1200; border-bottom: 1px solid var(--sf-line); }
+.site-header__row {
+  display: flex; align-items: center; gap: clamp(16px, 3vw, 48px);
+  width: min(94%, 1340px); height: 72px; margin: 0 auto;
+}
+.site-brand { display: flex; align-items: center; gap: 10px; color: var(--sf-ink); text-decoration: none; }
+.site-brand img { display: block; width: 38px; height: 38px; border-radius: 12px; }
+.site-brand span { font-size: 23px; font-weight: 800; letter-spacing: -1.2px; line-height: 1; }
+.site-brand small { display: block; margin-top: 3px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--sf-teal); }
+.site-links { display: flex; gap: clamp(16px, 2.4vw, 40px); }
+.site-links a, .site-wallet { color: var(--sf-ink); font-weight: 600; text-decoration: none; white-space: nowrap; }
+:is(.site-links a, .site-wallet):hover { text-decoration: underline; text-underline-offset: 6px; }
+:is(.site-links a, .site-wallet)[aria-current] { color: var(--sf-teal); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
+.site-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.site-start {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 100px;
+  color: var(--sf-pill-ink); background: var(--sf-pill); font-weight: 650; text-decoration: none; white-space: nowrap;
+}
+.site-start:hover { color: var(--sf-pill-ink); text-decoration: underline; text-underline-offset: 4px; }
+.site-menu-button, .site-theme {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 14px;
+  color: var(--sf-ink); background: none; border: 1px solid var(--sf-line); border-radius: 100px; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.site-theme { padding: 0; }
+/* `.site-header` first: older global button rules paint a hovered button blue. */
+.site-header :is(.site-menu-button, .site-theme):is(:hover, :active, :focus) { background: none; border-color: var(--sf-teal); color: var(--sf-teal); box-shadow: none; transform: none; }
+.site-skip {
+  position: absolute; left: 12px; top: 0; z-index: 1; padding: 12px 18px; border-radius: 0 0 12px 12px; clip-path: inset(50%); pointer-events: none;
+  color: var(--sf-pill-ink); background: var(--sf-pill); font-weight: 650;
+}
+.site-skip:focus { color: var(--sf-pill-ink); clip-path: none; pointer-events: auto; }
+
+/* Menu: four lists side by side, two on a tablet, one under the other on a phone. SiteHeader sets its height. */
+.site-menu {
+  position: absolute; right: max(3%, calc((100% - 1340px) / 2)); top: calc(100% + 8px); width: min(94%, 1000px);
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 20px; border: 1px solid var(--sf-line); border-radius: 22px; background: var(--sf-panel); box-shadow: 0 18px 50px rgba(8, 28, 30, 0.22);
+}
+.site-menu[hidden] { display: none; }
+.site-menu__groups { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.site-menu h2 { margin: 0 0 4px; padding: 0 12px; font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; line-height: 1.5; color: var(--sf-quiet); }
+.site-menu ul { margin: 0; padding: 0; list-style: none; }
+.site-menu li a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 12px; border-radius: 12px; color: var(--sf-ink); font-weight: 600; text-decoration: none; }
+.site-menu li a:hover { background: var(--sf-line); }
+.site-menu li a[aria-current] { color: var(--sf-teal); }
+.site-menu li a[aria-current='page'] { box-shadow: inset 0 0 0 2px var(--sf-teal); }
+.site-menu li a:focus-visible { outline-offset: -3px; }
+.site-menu li i { flex: none; font-size: 18px; color: var(--sf-teal); }
+.site-menu .wallet-chip { margin: 6px 12px 4px; }
+.site-menu__tools { padding: 16px 12px 4px; }
+.site-menu__tools .site-theme { padding: 0 16px; }
+
+/* Footer */
+.site-footer { border-top: 1px solid var(--sf-line); }
+.site-footer > * { width: min(94%, 1340px); margin-left: auto; margin-right: auto; }
+.site-footer__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 20px; }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.site-footer a { color: var(--sf-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.site-footer__row > nav:first-child a { padding: 8px 0; }
+.site-footer p { margin-top: 10px; margin-bottom: 0; padding-bottom: 28px; font-size: 14px; color: var(--sf-quiet); }
+.site-footer__row:last-child { padding-bottom: 28px; }
+
+@media (max-width: 959px) {
+  .site-menu__groups { grid-template-columns: 1fr 1fr; gap: 16px 12px; }
+  .site-header__row { height: 64px; gap: 10px; }
+  .site-brand { gap: 8px; }
+  .site-brand img { width: 34px; height: 34px; border-radius: 10px; }
+  .site-brand span { font-size: 19px; letter-spacing: -0.8px; }
+  .site-actions { gap: 8px; }
+  .site-start { padding: 0 14px; font-size: 14px; }
+  .site-menu-button { padding: 0 12px; font-size: 14px; }
+  .site-menu { left: 0; right: 0; top: 100%; width: 100%; border-width: 1px 0; border-radius: 0 0 22px 22px; }
+}
+
+/* The page scrolls as a document, so the browser keeps the place for Back, and nothing is under a fixed bar.
+   Headings that are linked to stop below the header. */
+html:has(.app-shell--site) { scroll-padding-top: 88px; }
+.app-shell.app-shell--site { height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
+.app-shell--site > .app-container { height: auto; min-height: 0; flex-direction: column; overflow: visible; }
+.app-shell--site .main-content { flex: 1 0 auto; height: auto; margin: 0; overflow: visible; }
+.app-shell--site .main-content:focus { outline: none; }
+.app-shell--site .page-container { height: auto; }
+.app-shell--site .page-content { height: auto; margin-top: 0; padding-bottom: 32px; overflow: visible; }
+
+/* The wallet button (multi-wallet builds) in the header's own colours, with its words at every width. */
+.site-header .wallet-chip {
+  display: inline-flex; align-items: center; gap: 8px; width: auto; height: auto; min-height: 44px; max-width: none; margin: 0; padding: 0 16px;
+  color: var(--sf-ink); background: none; border: 1px solid var(--sf-line); border-radius: 100px; font-size: 15px; font-weight: 600;
+}
+.site-header .wallet-chip:hover, .site-header .wallet-chip[aria-expanded='true'] { color: var(--sf-teal); background: none; border-color: var(--sf-teal); }
+.site-header :is(.wallet-chip-kind, .wallet-chip-wide, .wallet-chip-label) { display: inline; color: inherit; }
+.site-header .wallet-chip-narrow { display: none; }
+
+/* The illustrated pages paint to the edges of the window. */
+.app-shell--site .page-content:has(.ws-page) { padding: 0; }
+.app-shell--site .page-content > .ws-page { border-radius: 0; }
+
+/* Bootstrap scrolls smoothly; a page, Back and a linked heading should land at once, not on the way there. */
+html:has(.app-shell--site) { scroll-behavior: auto; }
+
+@media (max-width: 599px) {
+  .site-menu__groups { grid-template-columns: 1fr; }
+}
+@media (max-width: 359px) {
+  .site-header__row { gap: 6px; }
+  .site-brand img { display: none; }
+  .site-start, .site-menu-button { padding: 0 10px; }
+}

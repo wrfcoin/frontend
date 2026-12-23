@@ -19,15 +19,15 @@ Exit code 0 = every capture clean; 1 = at least one problem (listed at the end);
   search, leaderboard, governance list + one proposal, forecast, wallet and
   connect-station locked, downloads, policies and its four old addresses), loaded fresh.
 - Scenarios (`plan.mjs` → `SCENARIOS`): forecast with coordinates entered, home
-  with the testnet banner dismissed (taskbar chip), downloads with the shipped
+  with the testnet banner dismissed, downloads with the shipped
   `public/downloads/manifest.json` (nothing published), wallet unlocked after the
   **real** web-wallet setup and ed25519 login against a stubbed challenge,
   connect-station in that session, and the Send form reviewed (never confirmed).
 - Each at `desktop-1440` (900 px and 2400 px tall) and `phone-390` (844 px and
-  3200 px tall). The app scrolls inside `.page-content`, so a tall viewport is how
-  you see a whole page; Playwright's `fullPage` would not.
+  3200 px tall). A tall viewport shows a whole page; the header stays
+  at its top and is not repeated.
 - Each in both themes. The site defaults to dark and ignores the OS preference;
-  the taskbar toggle stores `light` under `localStorage['wrfcoin-theme-mode']`, so
+  the header toggle stores `light` under `localStorage['wrfcoin-theme-mode']`, so
   the harness seeds that key the way a returning visitor's browser holds it. Dark
   captures keep their names; light ones end in `-light` (`home-desktop-1440-light.png`).
   A capture whose `body` class does not match the requested theme is a problem.

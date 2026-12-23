@@ -28,6 +28,8 @@ import { WrfProtocolTransitionBanner } from './components/DesignSystem';
 import SearchBar from './components/Search/SearchBar';
 import ExpandableSidebar from './components/Sidebar/ExpandableSidebar';
 import StartMenu from './components/Navigation/StartMenu';
+import SiteHeader from './components/Navigation/SiteHeader';
+import SiteFooter from './components/Navigation/SiteFooter';
 import { MiningProvider } from './contexts/MiningContext';
 import { WrfThemeProvider, useThemeMode } from './theme/ThemeProvider';
 
@@ -200,7 +202,7 @@ function AppContent() {
   }
 
   return (
-    <div className="app-container start-menu-layout">
+    <div className={`app-container ${allowShellHiddenFeatures ? 'start-menu-layout' : ''}`}>
       {allowShellHiddenFeatures && (
         <>
           {/* WebSocket Status Indicator */}
@@ -233,12 +235,15 @@ function AppContent() {
         </>
       )}
 
-      {/* Start Menu Component - always visible on all routes */}
-      <StartMenu darkMode={isDark} toggleDarkMode={toggleDarkMode} isFeatureEnabled={isFeatureEnabled} />
+      {/* One frame per build, never both: the desktop frame for operator and full-studio builds, a website header
+          and footer for the public site. */}
+      {allowShellHiddenFeatures
+        ? <StartMenu darkMode={isDark} toggleDarkMode={toggleDarkMode} isFeatureEnabled={isFeatureEnabled} />
+        : <SiteHeader darkMode={isDark} toggleDarkMode={toggleDarkMode} />}
 
       {/* The one <main> landmark: pages render plain containers inside it (axe landmark-one-main /
           landmark-main-is-top-level). */}
-      <main className="main-content" tabIndex={0} aria-label="Page content">
+      <main id="main-content" className="main-content" tabIndex={allowShellHiddenFeatures ? 0 : -1} aria-label="Page content">
         {allowOperatorPreview && (
           <div
             data-testid="operator-preview-banner"
@@ -261,11 +266,13 @@ function AppContent() {
           </Routes>
         </Suspense>
       </main>
+      {!allowShellHiddenFeatures && <SiteFooter darkMode={isDark} />}
     </div>
   );
 }
 
 function App() {
+  const siteFrame = !isFullStudioEnabled(import.meta.env?.VITE_ENABLE_FULL_STUDIO);
   return (
     <ErrorBoundary>
       <WrfThemeProvider>
@@ -279,7 +286,7 @@ function App() {
                     v7_relativeSplatPath: true,
                   }}
                 >
-                  <div className="app-shell">
+                  <div className={`app-shell ${siteFrame ? 'app-shell--site' : ''}`}>
                     {/* The testnet banner belongs to the testnet build only. */}
                     {!IS_MAINNET && <TestnetNotice />}
                     <AppContent />

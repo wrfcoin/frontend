@@ -112,7 +112,7 @@ describe('StartMenu in the public build', () => {
     expect(publicNonMenuPathsFor(false)).toBe(PUBLIC_NON_MENU_PATHS);
     // The helper must not drift from the policy sets themselves.
     expect(new Set(allPublicPolicyPaths())).toEqual(
-      new Set(['/', '/policies', '/terms', '/privacy', '/api-terms', '/security', '/downloads', '/docs', '/mainnet', ...PUBLIC_READONLY_PATHS, ...PUBLIC_ONBOARDING_PATHS]),
+      new Set(['/', '/policies', '/terms', '/privacy', '/api-terms', '/security', '/downloads', '/docs', '/mainnet', '/useful-work', ...PUBLIC_READONLY_PATHS, ...PUBLIC_ONBOARDING_PATHS]),
     );
   });
 });

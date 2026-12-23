@@ -38,7 +38,7 @@ export const WRFCOIN_NETWORK_ID: NetworkId = CONFIGURED_NETWORK_ID ?? 'testnet';
 /** True for the mainnet build. */
 export const IS_MAINNET = WRFCOIN_NETWORK_ID === 'mainnet';
 
-/** Short label shown next to balances, addresses and in the taskbar: "Mainnet" or "Testnet". */
+/** Short label shown next to balances, addresses and in the site header: "Mainnet" or "Testnet". */
 export const NETWORK_LABEL = IS_MAINNET ? 'Mainnet' : 'Testnet';
 
 /** Human-readable name of the active WRFCoin network. */

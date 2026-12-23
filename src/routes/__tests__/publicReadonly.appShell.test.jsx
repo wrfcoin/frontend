@@ -380,7 +380,7 @@ describe('public leaderboard through the real App shell', () => {
     expect(view.container.querySelectorAll('tbody tr')).toHaveLength(2);
     // The row with no badgeLevel from the API gets no invented 'bronze'.
     expect(text).not.toContain('bronze');
-    const hrefs = Array.from(view.container.querySelectorAll('a')).map(a => a.getAttribute('href'));
+    const hrefs = Array.from(view.container.querySelectorAll('main a')).map(a => a.getAttribute('href'));
     expect(hrefs.filter(href => /^\/(impact|referrals|leaderboard|wallet|connect-station|earn)/.test(href ?? '') && href !== '/leaderboard/contributors')).toEqual([]);
   }, 60_000);
 
