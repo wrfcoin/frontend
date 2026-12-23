@@ -1,0 +1,200 @@
+.field-scene {
+  --field-text: #113e40;
+  --field-muted: #355559;
+  --field-accent: #006960;
+  --field-paper: #fffffa;
+  --field-line: #17564f44;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+  align-items: center;
+  gap: 12px;
+  max-width: 1240px;
+  margin: 20px auto;
+  overflow: hidden;
+  border-radius: 24px;
+  background: linear-gradient(115deg, #fffaea 5%, transparent 76%), linear-gradient(#b6e1f1, #ddf1ed 55%, #fff1cc);
+  font:
+    16px/1.55 StorySans,
+    Arial,
+    sans-serif;
+  color: var(--field-text);
+  container-type: inline-size;
+}
+.field-scene[data-tone='dark'] {
+  --field-text: #f0fbfc;
+  --field-muted: #c9dee4;
+  --field-accent: #90efdb;
+  --field-paper: #13303d;
+  --field-line: #96c8c966;
+  background: radial-gradient(ellipse at 76% 58%, #395578, transparent 55%), linear-gradient(#10253b, #142f42);
+}
+.field-copy {
+  padding: clamp(20px, 3vw, 46px);
+  padding-right: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.field-copy h2 {
+  font:
+    620 clamp(30px, 4.7cqw, 60px)/1.12 StorySans,
+    sans-serif;
+  color: var(--field-text);
+  letter-spacing: -0.057em;
+  margin: 0;
+}
+.field-copy em {
+  font:
+    italic 400 1.12em/1 StorySerif,
+    Georgia,
+    serif;
+  color: var(--field-accent);
+  letter-spacing: -0.038em;
+}
+.field-copy p {
+  color: var(--field-text);
+  margin: 14px 0 0;
+}
+.field-copy p[role='status'] {
+  font-weight: 670;
+}
+.field-copy .field-note,
+.field-values dt {
+  color: var(--field-muted);
+  font-size: 14px;
+}
+.field-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--field-line);
+}
+.field-values dd {
+  margin: 2px 0 0;
+  color: var(--field-accent);
+  font:
+    660 clamp(19px, 2.25cqw, 32px)/1.25 StorySans,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.field-art {
+  position: relative;
+  width: 100%;
+  max-width: 700px;
+  justify-self: center;
+  isolation: isolate;
+  aspect-ratio: 1.25;
+}
+.field-shadow {
+  position: absolute;
+  bottom: 0;
+  left: 20%;
+  width: 73%;
+  height: 18%;
+  background: radial-gradient(ellipse, #18393645, transparent 68%);
+  filter: blur(8px);
+}
+.field-art canvas,
+.field-art img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+.field-art canvas {
+  opacity: 0;
+}
+.field-art[data-ready='true'] canvas {
+  opacity: 1;
+}
+.field-art[data-ready='true'] picture {
+  visibility: hidden;
+}
+.field-scene button {
+  font:
+    650 15px/1.3 StorySans,
+    sans-serif;
+  color: var(--field-accent);
+  background: var(--field-paper);
+  border: 1px solid var(--field-line);
+  border-radius: 40px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.field-scene button:enabled:hover {
+  background: var(--field-accent);
+  color: var(--field-paper);
+}
+.field-scene button:focus-visible {
+  outline: 3px solid #cb7923;
+  outline-offset: 3px;
+}
+.field-scene .field-motion {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.sf-sun {
+  position: absolute;
+  width: 22%;
+  aspect-ratio: 1;
+  left: 24%;
+  top: 31%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: linear-gradient(#ffbf50, #ffe494);
+  box-shadow:
+    0 0 0 13px #fffcb529,
+    0 0 55px #ffde8f88;
+}
+.sf-art[data-open='true'] .sf-sun {
+  left: 69%;
+  top: 23%;
+}
+@container (max-width:720px) {
+  .field-copy,
+  .field-art {
+    grid-column: 1/-1;
+  }
+  .field-copy {
+    padding: 22px 22px 0;
+  }
+  .field-art {
+    max-width: 460px;
+  }
+  .field-values {
+    gap: 12px 20px;
+  }
+  .field-copy p {
+    margin-top: 9px;
+  }
+  .field-copy .field-note,
+  .field-values dt {
+    font-size: 13px;
+  }
+}
+@keyframes sf-travel {
+  from {
+    left: 24%;
+    top: 31%;
+  }
+  55% {
+    top: 16%;
+  }
+  to {
+    left: 69%;
+    top: 23%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sf-art[data-open='true'][data-ready='true'] .sf-sun {
+    animation: sf-travel 1.35s ease-out;
+  }
+}
