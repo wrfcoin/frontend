@@ -4,6 +4,9 @@
   padding: 2rem 1rem 4rem;
 }
 
+.lb-page--roles { max-width: 1160px; }
+.lb-station-ranking { margin-top: 1rem; }
+
 /* Hero */
 .lb-hero {
   text-align: center;

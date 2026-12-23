@@ -348,7 +348,7 @@ describe('public leaderboard through the real App shell', () => {
   it('every tab and period sends the one admitted query: metric, period, limit<=30, never a geo parameter', async () => {
     const view = await renderPublicApp('/leaderboard/contributors');
     await soak(2_000);
-    expect(view.container.textContent).toContain('Contributor Leaderboard');
+    expect(view.container.textContent).toContain('Top weather contributors ranked by');
     for (const metric of ['Readings', 'Quality', 'Streak', 'Earnings']) {
       await click(view.container, metric);
       for (const period of ['30 days', 'All time', '7 days']) {
@@ -413,7 +413,7 @@ describe('public leaderboard through the real App shell', () => {
     try {
       const view = await renderPublicApp('/leaderboard/contributors');
       await soak(2_000);
-      expect(view.container.textContent.includes('Contributor Leaderboard')).toBe(mounted);
+      expect(view.container.textContent.includes('Top weather contributors ranked by')).toBe(mounted);
       const reads = fetched.filter(request => request.target.startsWith('/api/weather/leaderboard'));
       expect(reads.length > 0).toBe(mounted);
     } finally {
@@ -430,14 +430,14 @@ describe('public leaderboard through the real App shell', () => {
     });
     const view = await renderPublicApp('/leaderboard/contributors');
     await soak(10_000);
-    expect(view.container.textContent).not.toContain('Contributor Leaderboard');
+    expect(view.container.textContent).not.toContain('Top weather contributors ranked by');
   }, 60_000);
 
   it('subpaths and the operator leaderboard are not mounted', async () => {
     for (const path of ['/leaderboard', '/leaderboard/contributors/x', '/leaderboard/nearby']) {
       const view = await renderPublicApp(path);
       await soak(2_000);
-      expect(view.container.textContent).not.toContain('Contributor Leaderboard');
+      expect(view.container.textContent).not.toContain('Top weather contributors ranked by');
       expect(fetched.filter(request => request.target.startsWith('/api/weather/leaderboard'))).toEqual([]);
       view.unmount();
       appQueryClient.clear();

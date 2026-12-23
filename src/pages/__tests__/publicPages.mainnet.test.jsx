@@ -52,6 +52,11 @@ it('/mainnet does not call this site\'s numbers testnet numbers', () => {
   for (const id of ['mainnet-join-testnet', 'mainnet-testnet-label']) expect(screen.getByTestId(id)).toHaveAttribute('data-network-note', 'testnet');
 });
 
+it('the leaderboard does not say that bonded nodes are paid on mainnet', async () => {
+  const { NODE_PAYMENT_NOTICE } = await import('../../utils/roleEarnings');
+  expect(NODE_PAYMENT_NOTICE).toBe('Node service payments are not enabled at launch.');
+});
+
 it('does not promise a payment per settlement epoch for a mainnet bond', async () => {
   await open(pages.Nodes, 200);
   const ladder = screen.getByTestId('nodes-ladder');

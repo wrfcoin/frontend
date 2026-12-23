@@ -35,7 +35,7 @@ export const PUBLIC_NAV_ENTRIES: readonly PublicNavEntry[] = [
   { name: 'Competition', path: '/competitions', icon: 'bi-award', group: 'main', description: "This week's forecast competition: points for every forecast the chain scores." },
   { name: 'Challenges', path: '/challenges', icon: 'bi-people', group: 'main', description: 'Start a forecast challenge with friends, or join one with a code.' },
   { name: 'Duels', path: '/duels', icon: 'bi-lightning-charge', group: 'main', description: 'Free-play forecast duels: two forecasters, one station, no stakes.' },
-  { name: 'Leaderboard', path: '/leaderboard/contributors', icon: 'bi-trophy', group: 'main', description: 'Top contributors and what they have earned.' },
+  { name: 'Leaderboard', path: '/leaderboard/contributors', icon: 'bi-trophy', group: 'main', description: 'Who has been paid the most WRF, role by role.' },
   { name: 'Governance', path: '/governance/public', icon: 'bi-bank', group: 'main', description: 'Read testnet proposals (read-only).' },
   { name: 'Forecast', path: '/weather/forecast', icon: 'bi-cloud-sun', group: 'main', description: 'Current conditions and a 7-day forecast for a place.' },
   { name: 'Make a forecast', path: '/forecast/new', icon: 'bi-pencil-square', group: 'main', description: 'Forecast the weather at a station from your phrase wallet.' },

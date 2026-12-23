@@ -1,3 +1,5 @@
+import { IS_MAINNET } from '../config/network';
+
 export const EARNING_ROLES = [
   { key: 'contribution', label: 'Weather data' },
   { key: 'attester', label: 'Oracles & attesters' },
@@ -9,7 +11,12 @@ export const EARNING_PERIODS = [
   { key: 'all', label: 'All time' }, { key: '7d', label: '7 days' }, { key: '30d', label: '30 days' },
 ];
 // The earnings list has no node board. Bonded nodes are still paid, so this says what the list lacks.
-export const NODE_PAYMENT_NOTICE = 'Bonded nodes are paid. This list does not show node payments yet.';
+export const NODE_PAYMENT_NOTICE = IS_MAINNET
+  ? 'Node service payments are not enabled at launch.'
+  : 'Bonded nodes are paid. This list does not show node payments yet.';
+
+// The server has no forecasting board yet, so the list says that and asks for nothing.
+export const FORECAST_LIST_NOTICE = 'There is no list for forecasting yet.';
 
 function require(condition) {
   if (!condition) throw new Error('Role payments unavailable');
@@ -32,6 +39,14 @@ export function formatRolePayment(raw) {
   const [whole, decimals] = display.split('.');
   const fraction = decimals.replace(/0+$/, '');
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${fraction ? `.${fraction}` : ''} WRF`;
+}
+
+/** A payment for a narrow list: cut (never rounded up) to two decimals. A payment below 0.01 WRF is not shown as 0. */
+export function shortRolePayment(raw) {
+  const units = exactPaidUnits(raw);
+  if (units === null) return null;
+  if (units > 0n && units < 1000000n) return '<0.01 WRF';
+  return formatRolePayment((units - (units % 1000000n)).toString());
 }
 
 // Display names are supplied by the approved backend map. Never infer a host
