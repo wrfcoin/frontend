@@ -88,7 +88,7 @@ describe('HeaderWalletChip', () => {
     expect(screen.getByTestId('wallet-chip-kind')).toHaveTextContent('Passkey');
     expect(screen.getByTestId('wallet-chip-text')).toHaveTextContent(shortAddress(PASSKEY_ADDRESS));
     fireEvent.click(screen.getByTestId('wallet-chip'));
-    expect(screen.getByTestId('wallet-chip-row-phrase')).toHaveTextContent('Locked');
+    expect(screen.getByTestId('wallet-chip-row-phrase')).toHaveTextContent('Not signed in');
     expect(screen.getByTestId('wallet-chip-row-passkey')).toHaveTextContent('Signed in');
   });
 
@@ -154,7 +154,7 @@ describe('HeaderWalletChip', () => {
     const { container } = mount();
     fireEvent.click(screen.getByTestId('wallet-chip'));
     expect(container.textContent).not.toContain(VAULT_ADDRESS);
-    expect(walletRowStatus('phrase', false)).toBe('Locked');
+    expect(walletRowStatus('phrase', false)).toBe('Not signed in');
     expect(walletRowStatus('passkey', false)).toBe('On this device');
   });
 });
