@@ -186,7 +186,7 @@ export const RecentBlock: React.FC<RecentBlockProps> = ({ block, now, inspection
       <Typography component="span" sx={{ fontSize: '0.8125rem', color: palette.text.secondary }}>
         {date ? <time dateTime={date.toISOString()}>{localTime.format(date)} · {relative}</time> : 'time unavailable'}
       </Typography>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifySelf: 'end', minWidth: 0 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifySelf: 'end', gap: 0.75, minWidth: 0 }}>
         <Typography component="code" title={block.hash ?? undefined} sx={{ fontFamily: mono, fontSize: '0.75rem', color: palette.text.secondary, display: { xs: 'none', sm: 'inline' } }}>
           {block.hash ? shortHash(block.hash) : 'hash unavailable'}
         </Typography>
