@@ -58,6 +58,8 @@ import {
 } from '../services/apiClient';
 import { STATION_NAME_PUBLIC_NOTICE } from '../config/stationNamePublicNotice';
 import { coarsenCoordinate } from '../utils/geo';
+import { isMacTakenError, StationRegisterAttempt, StationUnclearError } from '../services/stationRegisterAttempt';
+import StationFoundNotice from '../components/station/StationFoundNotice';
 import FEATURES from '../config/features';
 import { useOwnedFirstPartyAddress } from '../hooks/useOwnedFirstPartyAddress';
 import { loadStoredPasskey } from '../services/walletCrypto/passkeySend';
@@ -1176,13 +1178,6 @@ interface ConfirmStepProps {
   onBack?: () => void;
 }
 
-/** The backend's refusal for a MAC already bound to another active station (409 MAC_TAKEN). */
-export function isMacTakenError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false;
-  const e = err as { status?: unknown; message?: unknown; details?: { error?: unknown } };
-  return e.status === 409 && (e.message === 'MAC_TAKEN' || e.details?.error === 'MAC_TAKEN');
-}
-
 interface RewardProgressPresentation {
   severity: 'info' | 'success' | 'warning';
   title: string;
@@ -1397,13 +1392,19 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
   const [error, setError] = useState('');
   const [macTaken, setMacTaken] = useState(false);
   const [stationId, setStationId] = useState<string | null>(null);
+  const [foundName, setFoundName] = useState<string | null>(null);
+  // Set when the result is not known; with `likelyDone` there is nothing more to send.
+  const [unclear, setUnclear] = useState<StationUnclearError | null>(null);
+  // Going back to the details makes this step anew, so one attempt covers exactly one filled-in form.
+  const [attempt] = useState(() => new StationRegisterAttempt(stationRegistrationService));
 
   const submit = useCallback(async () => {
     setError('');
     setMacTaken(false);
+    setUnclear(null);
     setSubmitting(true);
     try {
-      const result = await stationRegistrationService.registerStation({
+      const outcome = await attempt.submit({
         name: form.name.trim(),
         latitude: coarsenCoordinate(Number(form.latitude)),
         longitude: coarsenCoordinate(Number(form.longitude)),
@@ -1414,8 +1415,10 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
         hardware: form.hardware.trim() || undefined,
         mac: form.mac,
       });
-      setStationId(result.stationId);
+      if (outcome.kind === 'found') setFoundName(outcome.name);
+      else setStationId(outcome.result.stationId);
     } catch (err) {
+      if (err instanceof StationUnclearError) { setUnclear(err); return; }
       if (isMacTakenError(err)) {
         setMacTaken(true);
         return;
@@ -1424,7 +1427,7 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
     } finally {
       setSubmitting(false);
     }
-  }, [form]);
+  }, [form, attempt]);
 
   if (stationId) {
     return (
@@ -1456,6 +1459,8 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Typography variant="h6" component="h2">Confirm &amp; register</Typography>
+      {foundName !== null && <StationFoundNotice name={foundName} />}
+      {unclear && <WrfAlert severity={unclear.likelyDone ? 'info' : 'warning'}>{unclear.message}</WrfAlert>}
       {error && <WrfAlert severity="error">{error}</WrfAlert>}
       {macTaken && (
         <WrfAlert severity="error" title="This station is already connected">
@@ -1507,7 +1512,7 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
             Back to edit details
           </WrfButton>
         )}
-        <WrfButton variant="primary" onClick={submit} loading={submitting} disabled={submitting || macTaken}>
+        <WrfButton variant="primary" onClick={submit} loading={submitting} disabled={submitting || macTaken || Boolean(unclear?.likelyDone) || foundName !== null}>
           Register Station
         </WrfButton>
       </Box>
