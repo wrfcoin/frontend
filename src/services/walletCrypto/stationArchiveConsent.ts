@@ -26,6 +26,8 @@ export interface ArchiveConsentView {
   answeredAt: number | null;
   archiving: boolean;
   canSayYes: boolean;
+  /** One plain sentence when the station itself cannot join, for example because its public position is too exact. */
+  cannotJoinBecause: string | null;
   stoppedByHand: boolean;
   stationChanged: boolean;
   /** YYYY-MM-DD, UTC. */
@@ -54,6 +56,8 @@ export function normalizeArchiveConsent(raw: unknown, stationId: string): Archiv
   if (r.needsNewId !== false || !notice || !sign || flags.some((key) => typeof r[key] !== 'boolean')) throw bad();
   if (!(r.answer === null ? r.answeredAt === null : (r.answer === 'yes' || r.answer === 'no') && count(r.answeredAt))) throw bad();
   if (r.firstArchivedDay !== null && !/^\d{4}-\d{2}-\d{2}$/.test(String(r.firstArchivedDay))) throw bad();
+  const reason = r.cannotJoinBecause ?? null; // an older backend does not send it
+  if (reason !== null && (typeof reason !== 'string' || reason.trim() === '' || reason.length > 300)) throw bad();
   const paragraphs = notice.paragraphs;
   if (!Array.isArray(paragraphs) || paragraphs.length === 0 || !paragraphs.every((p) => typeof p === 'string' && p.trim() !== '')
     || typeof notice.version !== 'string' || notice.version === '' || notice.sha256 !== noticeSha256(paragraphs)) throw bad();
@@ -68,6 +72,7 @@ export function normalizeArchiveConsent(raw: unknown, stationId: string): Archiv
     answeredAt: r.answeredAt,
     archiving: r.archiving,
     canSayYes: r.canSayYes,
+    cannotJoinBecause: reason,
     stoppedByHand: r.stoppedByHand,
     stationChanged: r.stationChanged,
     firstArchivedDay: r.firstArchivedDay,

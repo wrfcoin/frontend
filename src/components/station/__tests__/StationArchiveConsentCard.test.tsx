@@ -196,6 +196,21 @@ describe('answering', () => {
   });
 });
 
+describe('a station that cannot join', () => {
+  const because = 'This station\'s public position on the chain is more exact than 0.1 degree, so it cannot join the archive.';
+  it('gives the reason, offers only the no, and never a yes', async () => {
+    show([body({ canSayYes: false, cannotJoinBecause: because })]);
+    expect(await card()).toHaveTextContent(because);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['No, don\'t archive them']);
+  });
+
+  it('gives the reason once after a yes, with the stop', async () => {
+    show([body({ ...YES, archiving: false, canSayYes: false, cannotJoinBecause: because }, 2)]);
+    expect((await card()).textContent!.split(because)).toHaveLength(2);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Stop archiving new days']);
+  });
+});
+
 describe('a yes that no longer counts', () => {
   it.each([
     ['stopped by hand', { stoppedByHand: true, firstArchivedDay: '2026-12-23' }, 'We have stopped archiving this station', true],

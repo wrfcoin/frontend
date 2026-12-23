@@ -57,6 +57,11 @@ describe('the backend answer', () => {
     expect(lib.normalizeArchiveConsent({ success: true, needsNewId: true }, ALIAS)).toEqual({ needsNewId: true });
   });
 
+  it('carries the reason a station cannot join, and copes with a backend that sends none', () => {
+    expect(view({ cannotJoinBecause: 'Too exact.' }).cannotJoinBecause).toBe('Too exact.');
+    expect(view().cannotJoinBecause).toBeNull();
+  });
+
   it.each<[string, unknown]>([
     ['text that does not match its hash', raw({}, {}, { paragraphs: ['Other.'] })],
     ['no text', raw({}, {}, { paragraphs: [], sha256: lib.noticeSha256([]) })],
@@ -69,6 +74,7 @@ describe('the backend answer', () => {
     ['a missing flag', raw({ canSayYes: undefined })],
     ['an answer without a date', raw({ answer: 'yes' })],
     ['an unknown answer', raw({ answer: 'maybe', answeredAt: 5 })],
+    ['a reason that is not text', raw({ cannotJoinBecause: { a: 1 } })],
     ['no success', { ...raw(), success: false }],
     ['nothing', null],
   ])('is refused with %s', (_name, body) => {

@@ -641,7 +641,7 @@ async function runViewport(browser, vp, tall, theme) {
         await installRoutes(page, fx);
       } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
-    for (const [name, mode, press] of [['station-detail-archive-ask', 'ask'], ['station-detail-archive-sign', 'ask', 'Yes, archive my readings'], ['station-detail-archive-yes', 'yes'], ['station-detail-archive-stop', 'yes', 'Stop archiving new days'], ['station-detail-archive-changed', 'changed'], ['station-detail-archive-older', 'older']]) {
+    for (const [name, mode, press] of [['station-detail-archive-ask', 'ask'], ['station-detail-archive-sign', 'ask', 'Yes, archive my readings'], ['station-detail-archive-yes', 'yes'], ['station-detail-archive-stop', 'yes', 'Stop archiving new days'], ['station-detail-archive-changed', 'changed'], ['station-detail-archive-exact', 'exact'], ['station-detail-archive-older', 'older']]) {
       if (!want(name)) continue;
       const route = `/weather/station/${ARCHIVE_STATION.alias}`;
       try {

@@ -37,7 +37,7 @@ export function statusLine(view: ArchiveConsentView): string {
   if (view.stoppedByHand) return `${given} We have stopped archiving this station since then. ${YES_AGAIN}`;
   if (view.stationChanged) return `${given} The station's ownership or settings changed on the chain after that, so this yes has ended. ${YES_AGAIN}`;
   if (view.firstArchivedDay === null) return `${given} The notice has changed since then. ${YES_AGAIN}`;
-  if (!view.archiving) return `${given} The station is not active or cannot be checked right now, so no new days are archived.`;
+  if (!view.archiving) return `${given} No new days are archived. ${view.cannotJoinBecause ?? 'The station is not active or cannot be checked right now.'}`;
   return `${given} Archiving starts with ${dayOf(view.firstArchivedDay)} (UTC).`;
 }
 
@@ -111,8 +111,10 @@ function Answer({ view, stationId, onSent }: { view: ArchiveConsentView; station
               </Button>
             )}
           </Stack>
-          {!view.canSayYes && view.answer !== 'yes' && (
-            <Typography sx={{ color: text, mt: 1.5 }}>This station is not active right now, so it cannot join the archive.</Typography>
+          {!view.canSayYes && !running && (
+            <Typography sx={{ color: text, mt: 1.5 }} data-testid="archive-cannot-join">
+              {view.cannotJoinBecause ?? 'This station cannot join the archive right now.'}
+            </Typography>
           )}
           <Typography variant="body2" sx={{ color: textSecondary, mt: 1.5 }}>
             {view.answer === 'yes'
