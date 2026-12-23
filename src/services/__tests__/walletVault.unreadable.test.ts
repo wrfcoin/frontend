@@ -137,3 +137,14 @@ it('removing a copy is its own step and can only remove a copy', async () => {
   expect(vault.unreadableCopies()).toEqual([]);
   expect(localStorage.getItem(KEY)).toBe(good);
 });
+
+it('nothing about the record is logged, and no error message quotes it', async () => {
+  const raw = '{"words":"SECRET-MARKER one two three"';
+  localStorage.setItem(KEY, raw);
+  const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map(name => jest.spyOn(console, name).mockImplementation(() => {}));
+  refuse(key => key.startsWith('wrfcoin_wallet_unreadable_'));
+  const failure = await vault.replaceUnreadableVault(mnemonic, address, PASSWORD, { seen: seen(), now: NOW }).catch((e: Error) => e);
+  expect(String(failure)).toContain('could not be copied');
+  expect(String(failure)).not.toContain('SECRET-MARKER');
+  for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+}, 60_000);
