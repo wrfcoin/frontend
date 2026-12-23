@@ -67,13 +67,14 @@ function Side({ duel, entry, label, you, winner }) {
   );
 }
 
-export function DuelCard({ duel, you, link = true }) {
+/** `heading`: h3 in a list, under its h2; h2 on the page of one duel, where it follows the h1. */
+export function DuelCard({ duel, you, link = true, heading: Heading = 'h3' }) {
   const winner = duel.outcome?.winner ?? null;
   return (
     <article className="du-board" data-testid="duel-card" aria-label={`Duel on ${duel.stationAlias}`}>
       <header className="du-board-head">
         <div>
-          <h3>{link ? <Link to={`/duels/${duel.id}`}>Station {duel.stationAlias}</Link> : <>Station {duel.stationAlias}</>}</h3>
+          <Heading>{link ? <Link to={`/duels/${duel.id}`}>Station {duel.stationAlias}</Link> : <>Station {duel.stationAlias}</>}</Heading>
           <div className="du-meta">
             <span>Target hour <When value={duel.targetAt} withTime /></span>
             <span>Lock <When value={duel.lockAt} withTime /></span>

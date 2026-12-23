@@ -101,7 +101,7 @@ needs to `fixtures.mjs`.
 
 ## Accessibility audit
 
-Run `npm run qa:visual -- --axe --no-tall --out /tmp/public-a11y` to inject the lockfile-installed axe-core into all 19 fixture routes and interactive states at both widths. This mode requires a loopback server. Serious/critical violations make the command fail; moderate/minor and incomplete checks stay in report.json for manual review. The station-details form is also opened without entering provider credentials or registering a station. Wallet review records twelve Tab stops and rejects focus escaping its dialog. This does not submit a transfer.
+Run `npm run qa:visual -- --axe --no-tall --out /tmp/public-a11y` to inject the lockfile-installed axe-core into all 19 fixture routes and interactive states at both widths. This mode requires a loopback server. Serious/critical violations make the command fail; moderate and minor ones are printed next to each capture and counted at the end, and so is every rule that crashed and therefore proves nothing. Incomplete checks stay in report.json for manual review. The station-details form is also opened without entering provider credentials or registering a station. Wallet review records twelve Tab stops and rejects focus escaping its dialog. This does not submit a transfer.
 
 For a focused follow-up, `--axe-rules color-contrast,button-name` restricts the rules; such a run is partial coverage. Automated results do not establish WCAG conformance or replace keyboard/screen-reader review.
 

@@ -29,9 +29,9 @@
 .du-board { border: 1px solid var(--fc-border); border-radius: var(--fc-r-lg, 12px); background: var(--fc-bg-secondary); overflow: hidden; margin-bottom: 16px; }
 .du-list .du-board { margin-bottom: 0; }
 .du-board-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 20px 8px; }
-.du-board-head h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; }
-.du-board-head h3 a { color: var(--fc-text); text-decoration: none; }
-.du-board-head h3 a:hover { color: var(--fc-primary-light); }
+.du-board-head :is(h2, h3) { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+.du-board-head :is(h2, h3) a { color: var(--fc-text); text-decoration: none; }
+.du-board-head :is(h2, h3) a:hover { color: var(--fc-primary-light); }
 .du-meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 0.8125rem; color: var(--fc-text-secondary); }
 .du-phase { flex: none; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--fc-border); white-space: nowrap; color: var(--fc-info-light); }
 .du-phase--resolved { color: var(--fc-success-light); }

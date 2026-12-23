@@ -42,7 +42,8 @@ function Bar({ value, max }) {
   return <span className="ch-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>;
 }
 
-export function ChallengeCard({ challenge, you, footer = null }) {
+/** `heading`: h3 in a list, under its h2; h2 on the page of one challenge, where it follows the h1. */
+export function ChallengeCard({ challenge, you, footer = null, heading: Heading = 'h3' }) {
   const top = Math.max(1, challenge.targetScore ?? 1);
   const teams = challenge.format === 'team'
     ? Object.entries(challenge.participants.reduce((acc, p) => ({ ...acc, [p.teamName || 'No team']: (acc[p.teamName || 'No team'] ?? 0) + p.score }), {}))
@@ -51,7 +52,7 @@ export function ChallengeCard({ challenge, you, footer = null }) {
     <article className="ch-board" data-testid="challenge-card" aria-label={challenge.title}>
       <header className="ch-board-head">
         <div>
-          <h3>{challenge.title}</h3>
+          <Heading>{challenge.title}</Heading>
           {challenge.description ? <p className="ch-desc">{challenge.description}</p> : null}
         </div>
         <span className={`ch-status ch-status--${challenge.status}`}>{STATUS_LABEL[challenge.status] ?? challenge.status}</span>

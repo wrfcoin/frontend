@@ -20,6 +20,7 @@
 .cp-past li:last-child { border-bottom: 0; }
 .cp-past-week { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 0; background: transparent; padding: 0;
   font: inherit; color: var(--fc-text); cursor: pointer; text-align: left; }
+.cp-past-week:hover { background: transparent; }
 .cp-past-week:hover .cp-past-title { color: var(--fc-primary-light); }
 .cp-past-week:focus-visible { outline: 2px solid var(--fc-primary-light); outline-offset: 2px; border-radius: 4px; }
 .cp-past-title { font-weight: 600; }

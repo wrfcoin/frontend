@@ -81,6 +81,7 @@ export default function FriendChallengeBoardPage() {
         </div>
       </header>
       <ChallengeCard
+        heading="h2"
         challenge={challenge}
         you={you}
         footer={(

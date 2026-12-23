@@ -273,3 +273,13 @@ describe('handing in a record', () => {
     expect(form()).not.toBeNull();
   });
 });
+
+it('the duel is a second-level heading on its own page, and one below its group in the list', async () => {
+  globalThis.fetch = jest.fn(() => reply(200, { duel: duel() }));
+  renderAt(`/duels/${ID}`);
+  expect(await screen.findByRole('heading', { level: 2, name: /^Station st_/ })).toBeInTheDocument();
+  cleanup();
+  globalThis.fetch = jest.fn(() => reply(200, { open: [duel()], live: [], finished: [] }));
+  renderAt('/duels');
+  expect(await screen.findByRole('heading', { level: 3, name: /^Station st_/ })).toBeInTheDocument();
+});
