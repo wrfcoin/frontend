@@ -1,3 +1,4 @@
+import ApiError from '../utils/apiError';
 import { ApiClient } from './apiClient/client';
 import { clearAuthToken, setAuthToken } from './authTokenStore';
 import { beforeWalletLogin, multiWalletSessionRule } from './walletSessionSwitch';
@@ -18,6 +19,15 @@ import {
 export const WALLET_LOGIN_MESSAGE_PREFIX = 'WRFCoin wallet login nonce: ';
 const REFRESH_SKEW_SECONDS = 60;
 const MIN_REFRESH_DELAY_MS = 1_000;
+/** Pause before a renewal that could not be checked is tried again; doubles each time up to the longest. */
+const RENEWAL_RETRY_MS = 30_000;
+const LONGEST_RENEWAL_RETRY_MS = 5 * 60_000;
+
+/** The backend said no. A server fault, a busy server or a lost connection says nothing about the session. */
+function endsSession(error: unknown): boolean {
+  const status = error instanceof ApiError ? error.status : 0;
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
 
 export interface WalletLoginResponse {
   address: string;
@@ -171,14 +181,17 @@ export class WalletAuthService {
   }
 
   private scheduleRefresh(expiresIn: number): void {
-    this.clearRefreshTimer();
+    this.renewAfter(this.getRefreshDelayMs(expiresIn), RENEWAL_RETRY_MS);
+  }
 
-    const delayMs = this.getRefreshDelayMs(expiresIn);
+  private renewAfter(delayMs: number, retryMs: number): void {
+    this.clearRefreshTimer();
     this.refreshTimer = setTimeout(() => {
       void this.refreshAccessToken().catch(error => {
         // A refresh overtaken by a sign-out or a switch has nothing of its own left to clear.
         if (error instanceof StaleWalletSessionError) return;
-        this.clearSession();
+        if (endsSession(error)) this.clearSession();
+        else this.renewAfter(retryMs, Math.min(retryMs * 2, LONGEST_RENEWAL_RETRY_MS));
       });
     }, delayMs);
     (this.refreshTimer as unknown as { unref?: () => void }).unref?.();
