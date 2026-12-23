@@ -91,7 +91,7 @@ test('the parts are links: Back returns to the part before', async () => {
 test('an invitation survives wallet setup: setup is told to return to it, and the friends part still offers it', async () => {
   open(`/challenges/${CODE}`);
   fireEvent.click(await screen.findByRole('link', { name: 'Sign in with your wallet to join' }));
-  expect(url()).toBe('/onboarding');
+  expect(url()).toBe('/onboarding#wallet');
   expect(unlockReturnPath(at.state)).toBe(`/challenges/${CODE}`);
   // A visitor who takes another way through setup finds it on the games page.
   act(() => go('/competitions#challenges'));

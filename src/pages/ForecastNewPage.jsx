@@ -19,6 +19,7 @@ import ForecastWalletNotice, { forecastWalletNoticeReplaces, useForecastWallets 
 import './PublicForecastersPage.css';
 import './FriendChallengesPage.css';
 import './ForecastNewPage.css';
+import { WALLET_SETUP_PATH } from '../config/setupPaths';
 
 /**
  * Make a forecast from the website (/forecast/new; design 2026-11-05, epic 7, demo week of 12-07).
@@ -282,11 +283,11 @@ export default function ForecastNewPage() {
         <WrfCard component="section" aria-label="Sign in" className="fc-section" noPadding>
           <div className="ch-signin">
             <p><strong>Sign in with a phrase wallet</strong> with 12 or 24 recovery words. Passkey wallets can't sign a forecast yet.</p>
-            <Link className="ch-action" to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Open your wallet</Link>
+            <Link className="ch-action" to={WALLET_SETUP_PATH} state={UNLOCK_RETURN_STATE.forecastNew}>Open your wallet</Link>
           </div>
           <div className="ch-signin ch-signin--code">
             <p>New wallets default to 24 words. Keep them offline and private. Setup brings you back here.</p>
-            <Link className="ch-action ch-action--ghost" to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Create a phrase wallet</Link>
+            <Link className="ch-action ch-action--ghost" to={WALLET_SETUP_PATH} state={UNLOCK_RETURN_STATE.forecastNew}>Create a phrase wallet</Link>
           </div>
         </WrfCard>
       ) : null}
@@ -295,7 +296,7 @@ export default function ForecastNewPage() {
         <>
           {!canSign && !noticeReplaces ? (
             <WrfAlert severity="info" role="status" className="ch-notice">
-              Use a wallet with 12 or 24 recovery words on this device. This browser has no phrase wallet for the signed-in address. <Link to="/onboarding" state={UNLOCK_RETURN_STATE.forecastNew}>Set one up or open it</Link>. Passkeys can't sign a forecast yet.
+              Use a wallet with 12 or 24 recovery words on this device. This browser has no phrase wallet for the signed-in address. <Link to={WALLET_SETUP_PATH} state={UNLOCK_RETURN_STATE.forecastNew}>Set one up or open it</Link>. Passkeys can't sign a forecast yet.
             </WrfAlert>
           ) : null}
           <WrfCard component="section" aria-label="New forecast" className="fc-section" header={<div className="fc-section-head"><h2>New forecast</h2></div>} noPadding>

@@ -12,13 +12,14 @@ import { loadStoredPasskey } from '../../services/walletCrypto/passkeySend';
 import { passkeyRecordAddress } from '../../services/walletCrypto/passkey';
 import { palette } from '../DesignSystem/tokens';
 import { WALLETS_CHANGED_EVENT } from './activeWallet';
+import { WALLET_SETUP_PATH } from '../../config/setupPaths';
 
 export type WalletKind = 'passkey' | 'phrase';
 
 export const PASSKEY_WALLET_PATH = '/wallet/passkey';
 export const PHRASE_WALLET_PATH = '/wallet';
 /** Where "Add" goes for a 12-word wallet: wallet setup creates, imports or unlocks it. */
-export const PHRASE_SETUP_PATH = '/onboarding';
+export const PHRASE_SETUP_PATH = WALLET_SETUP_PATH;
 
 /** `0x1234…abcd`: short enough for two tabs side by side at phone width. */
 export const shortAddress = (address: string): string =>

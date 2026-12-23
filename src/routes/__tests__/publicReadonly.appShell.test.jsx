@@ -237,7 +237,8 @@ const ROUTES = [
   { path: '/explore/block/24356', expect: ['/api/blockchain/blocks/24356'], text: 'Block 24,356' },
   { path: '/map', expect: ['/api/weather/stations'], text: 'Weather Network Map' },
   // frontend#437: the onboarding loop, with no keys on the web.
-  { path: '/onboarding', expect: [], text: 'Create New Wallet' },
+  { path: '/onboarding', expect: [], text: 'Become a forecaster' },
+  { path: '/onboarding#wallet', expect: [], text: 'Create New Wallet' },
   // Owner ruling 2026-10-08: the public leaderboard; the edge admits only the one query grammar.
   { path: '/leaderboard/contributors', expect: ['/api/weather/leaderboard?metric=earnings&period=7d&limit=25'], text: '90,071,992.54740993 WRF' },
   {
@@ -619,7 +620,7 @@ describe('public onboarding loop through the real App shell', () => {
     setAuthToken('synthetic-retained-login');
     const connect = jest.spyOn(walletProviderManager, 'connect');
     try {
-      const view = await renderPublicApp('/onboarding');
+      const view = await renderPublicApp('/onboarding#wallet');
       await soak(5_000);
       expect(view.container.textContent).toContain('Unlock Wallet');
       expect(connect).not.toHaveBeenCalled();
@@ -638,7 +639,7 @@ describe('public onboarding loop through the real App shell', () => {
     const before = storageSnapshot();
     const spies = walletSpies();
     try {
-      const view = await renderPublicApp('/onboarding');
+      const view = await renderPublicApp('/onboarding#wallet');
       await soak(5_000);
       expect(view.container.textContent).toContain('Create New Wallet');
       expect(view.container.textContent).not.toContain('0x1111111111111111111111111111111111111111');
@@ -657,7 +658,7 @@ describe('public onboarding loop through the real App shell', () => {
     const before = storageSnapshot();
     const spies = walletSpies();
     try {
-      await renderPublicApp('/onboarding');
+      await renderPublicApp('/onboarding#wallet');
       await soak(5_000);
       expect(request).not.toHaveBeenCalled();
       expect(spies.autoConnect).toHaveBeenCalled();
@@ -705,7 +706,7 @@ describe('public onboarding loop through the real App shell', () => {
 
   it('/onboarding: saved progress cannot bypass wallet setup in a new session', async () => {
     localStorage.setItem('wrfcoin_onboarding', JSON.stringify({ currentStep: 2, completedSteps: { 0: { walletAddress: '0x1111111111111111111111111111111111111111' } }, walletAddress: '0x1111111111111111111111111111111111111111' }));
-    const view = await renderPublicApp('/onboarding');
+    const view = await renderPublicApp('/onboarding#wallet');
     await soak(5_000);
     expect(view.container.textContent).toContain('Create New Wallet');
     expect(view.container.textContent).not.toContain('0x1111111111111111111111111111111111111111');
@@ -713,7 +714,7 @@ describe('public onboarding loop through the real App shell', () => {
   }, 60_000);
 
   it('/onboarding: offers first-party create/import with backup, without browser or social wallets', async () => {
-    const view = await renderPublicApp('/onboarding');
+    const view = await renderPublicApp('/onboarding#wallet');
     await soak(5_000);
     const text = view.container.textContent ?? '';
     expect(text).toContain('Create New Wallet');
@@ -787,7 +788,7 @@ describe('public onboarding loop through the real App shell', () => {
   it('/onboarding: unsupported encryption shows the vault notice without wallet inputs', async () => {
     Object.defineProperty(globalThis, 'crypto', { value: undefined, configurable: true });
     try {
-      const view = await renderPublicApp('/onboarding');
+      const view = await renderPublicApp('/onboarding#wallet');
       await soak(5_000);
       const setup = view.container.querySelector('[aria-label="Web wallet setup"]');
       expect(setup.textContent).toContain('This browser cannot store a wallet securely here');

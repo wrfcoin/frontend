@@ -14,6 +14,7 @@ import { DOWNLOADS_MANIFEST_PATH, fileNameOf, formatBytes, loadDownloadsManifest
 import { IS_MAINNET, WRFCOIN_CHAIN_ID } from '../config/network';
 import { SUPPORT_URL } from '../config/community';
 import './PublicDownloadsPage.css';
+import { STATION_SETUP_PATH } from '../config/setupPaths';
 
 /**
  * Public Downloads page (frontend#574, owner-approved mock-up `mockups/downloads.html`).
@@ -67,7 +68,7 @@ export const LINKS = {
   statusPageWork: 'https://github.com/wrfcoin/docs/blob/main/testnet/node-status.md',
   androidReleases: 'https://github.com/wrfcoin/mobile/releases',
   cliGuide: 'https://github.com/wrfcoin/core4/blob/main/docs/WRFCOIN_CLI_GUIDE.md',
-  connectStation: '/connect-station',
+  connectStation: STATION_SETUP_PATH,
   apiReference: 'https://github.com/wrfcoin/core4/blob/main/docs/api/launch-api.openapi.yaml',
   rustSdk: 'https://github.com/wrfcoin/core4/tree/main/sdks/generated/rust',
   allRepos: 'https://github.com/wrfcoin',

@@ -25,7 +25,7 @@ it('internal onboarding preserves its retained generic browser provider', async 
   window.ethereum = { isMetaMask: true, request: jest.fn(async ({ method }) => method === 'eth_chainId' ? '0x309'
     : method === 'eth_getBalance' ? '0x0' : [address]), on: jest.fn(), removeListener: jest.fn() };
   setActiveProvider('metamask');
-  render(<MemoryRouter initialEntries={['/onboarding']}><Routes>{walletRoutes()}</Routes></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/onboarding#wallet']}><Routes>{walletRoutes()}</Routes></MemoryRouter>);
   expect(await screen.findByText(address)).toBeInTheDocument();
   expect(getActiveProvider()).toBe('metamask');
   expect(walletProviderManager.getActiveProvider().getType()).toBe('metamask');

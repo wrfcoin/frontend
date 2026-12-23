@@ -30,6 +30,7 @@ import WalletSwitcher, { shortAddress } from '../components/wallet/WalletSwitche
 import { stationBound } from '../services/stationBoundWallets';
 import { useOwnedFirstPartyAddress } from '../hooks/useOwnedFirstPartyAddress';
 import { UNSUPPORTED_MESSAGE, SECURITY_KEY_UNSUPPORTED_MESSAGE } from './passkeyMessages';
+import { WALLET_SETUP_PATH } from '../config/setupPaths';
 
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 const LAUNCH_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -233,7 +234,7 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
         <Box sx={{ display: 'grid', gap: 1.5, justifyItems: 'start' }}>
           {IS_MAINNET ? (
             <>
-              <Typography>Use an existing passkey here. For a new mainnet wallet, <a href="/onboarding">start with recovery words</a>.</Typography>
+              <Typography>Use an existing passkey here. For a new mainnet wallet, <a href={WALLET_SETUP_PATH}>start with recovery words</a>.</Typography>
               {previewHost && (
                 <Typography data-testid="passkey-preview-host" sx={{ color: palette.text.secondary }}>
                   A passkey for wrfcoin.com cannot open your wallet on this preview address. Use the site where you registered it.
@@ -342,7 +343,7 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
 
       {address && (
         <Typography variant="body2" sx={{ mt: 2, color: palette.text.secondary }} data-testid="passkey-forecast-note">
-          Passkeys can't sign a forecast yet. To make forecasts, use a <a href="/onboarding">phrase wallet</a>, then go to <a href="/forecast/new">Make a forecast</a>.
+          Passkeys can't sign a forecast yet. To make forecasts, use a <a href={WALLET_SETUP_PATH}>phrase wallet</a>, then go to <a href="/forecast/new">Make a forecast</a>.
         </Typography>
       )}
 

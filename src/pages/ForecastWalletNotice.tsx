@@ -5,6 +5,7 @@ import { WrfButton } from '../components/DesignSystem/WrfButton';
 import { readSavedWallets, shortAddress, type SavedWallets } from '../components/wallet/WalletSwitcher';
 import { clearWalletAuthSession } from '../services/walletAuthService';
 import { UNLOCK_RETURN_STATE } from './unlockReturn';
+import { WALLET_SETUP_PATH } from '../config/setupPaths';
 
 const mono: React.CSSProperties = { fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace' };
 
@@ -26,7 +27,7 @@ interface Props {
  */
 export default function ForecastWalletNotice({ you, canSign, saved }: Props) {
   const navigate = useNavigate();
-  const openSetup = () => navigate('/onboarding', { state: UNLOCK_RETURN_STATE.forecastNew });
+  const openSetup = () => navigate(WALLET_SETUP_PATH, { state: UNLOCK_RETURN_STATE.forecastNew });
 
   if (you && canSign) {
     return (

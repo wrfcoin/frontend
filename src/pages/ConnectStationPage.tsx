@@ -68,10 +68,11 @@ import { readVault } from '../services/walletVault';
 import { UNLOCK_RETURN_STATE } from './unlockReturn';
 import { darkDisabledButton, lightDisabledButton } from '../theme';
 import { IS_MAINNET, WRFCOIN_NETWORK_ID, faucetOpenFrom } from '../config/network';
+import { WALLET_SETUP_PATH } from '../config/setupPaths';
 
 /**
  * The public build (W28, owner ruling 2026-10-02 #14): a station joins with the visitor's ONE wallet, the one
- * set up, imported or unlocked at /onboarding. This page never creates a second, unsaved wallet there.
+ * set up, imported or unlocked in wallet setup. This page never creates a second, unsaved wallet there.
  */
 function isPublicBuild(): boolean {
   return Boolean(FEATURES.publicReadonly) && !FEATURES.fullStudio;
@@ -388,7 +389,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
                 ? 'Stations join with your phrase wallet, not your passkey wallet. Unlock it with the password you set in this browser, then you come back here.'
                 : 'Unlock it with the password you set in this browser, then you come back here.'}
             </Typography>
-            <WrfButton variant="primary" onClick={() => navigate('/onboarding', { state: UNLOCK_RETURN_STATE.connectStation })}>
+            <WrfButton variant="primary" onClick={() => navigate(WALLET_SETUP_PATH, { state: UNLOCK_RETURN_STATE.connectStation })}>
               Unlock phrase wallet
             </WrfButton>
           </WrfCard>
@@ -399,7 +400,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
               the words down), then come back here. Station rewards go to that wallet, and you can send them to
               your passkey wallet any time.
             </Typography>
-            <WrfButton variant="primary" onClick={() => navigate('/onboarding')}>
+            <WrfButton variant="primary" onClick={() => navigate(WALLET_SETUP_PATH)}>
               Open wallet setup
             </WrfButton>
           </WrfAlert>
@@ -409,7 +410,7 @@ function WalletStep({ onAuthenticated }: WalletStepProps) {
               Create, import or unlock your wallet in wallet setup, then come back here. A station joins with
               the same wallet; this page does not create another one.
             </Typography>
-            <WrfButton variant="primary" onClick={() => navigate('/onboarding')}>
+            <WrfButton variant="primary" onClick={() => navigate(WALLET_SETUP_PATH)}>
               Open wallet setup
             </WrfButton>
           </WrfAlert>
@@ -1471,34 +1472,34 @@ export function ConfirmStep({ address, form, ownerKind = 'phrase', ownershipSign
       )}
       <WrfCard variant="outlined">
         <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 2, rowGap: 1 }}>
-          <Typography variant="body2" color="text.secondary">Owner</Typography>
-          <Typography variant="body2" sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>
+          <Typography component="dt" variant="body2" color="text.secondary">Owner</Typography>
+          <Typography component="dd" variant="body2" sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}>
             {address}{ownerKind === 'passkey' ? ' (passkey wallet)' : ''}
           </Typography>
-          <Typography variant="body2" color="text.secondary">Name</Typography>
-          <Typography variant="body2">{form.name}</Typography>
-          <Typography variant="body2" color="text.secondary">Coordinates</Typography>
-          <Typography variant="body2">
+          <Typography component="dt" variant="body2" color="text.secondary">Name</Typography>
+          <Typography component="dd" variant="body2">{form.name}</Typography>
+          <Typography component="dt" variant="body2" color="text.secondary">Coordinates</Typography>
+          <Typography component="dd" variant="body2">
             {toRegistrationCoordinate(Number(form.latitude))}, {toRegistrationCoordinate(Number(form.longitude))} (rounded to 0.1°)
           </Typography>
           {form.location && (
             <>
-              <Typography variant="body2" color="text.secondary">Location</Typography>
-              <Typography variant="body2">{form.location}</Typography>
+              <Typography component="dt" variant="body2" color="text.secondary">Location</Typography>
+              <Typography component="dd" variant="body2">{form.location}</Typography>
             </>
           )}
           {form.hardware && (
             <>
-              <Typography variant="body2" color="text.secondary">Hardware</Typography>
-              <Typography variant="body2">{form.hardware}</Typography>
+              <Typography component="dt" variant="body2" color="text.secondary">Hardware</Typography>
+              <Typography component="dd" variant="body2">{form.hardware}</Typography>
             </>
           )}
-          <Typography variant="body2" color="text.secondary">Provider</Typography>
-          <Typography variant="body2">{BRAND_COPY[brandOf(form)].label}</Typography>
+          <Typography component="dt" variant="body2" color="text.secondary">Provider</Typography>
+          <Typography component="dd" variant="body2">{BRAND_COPY[brandOf(form)].label}</Typography>
           {form.mac && (
             <>
-              <Typography variant="body2" color="text.secondary">Device MAC</Typography>
-              <Typography variant="body2" sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }} data-testid="confirm-device-mac">
+              <Typography component="dt" variant="body2" color="text.secondary">Device MAC</Typography>
+              <Typography component="dd" variant="body2" sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }} data-testid="confirm-device-mac">
                 {form.mac}
               </Typography>
             </>
@@ -1601,7 +1602,7 @@ export default function ConnectStationPage() {
             setOwnerKind(kind);
             holdOwnershipSigner(signer);
             // The faucet step claims for the phrase wallet; a passkey wallet has its own faucet button on
-            // /wallet/passkey and needs no WRF to register, so it goes straight to the station. On mainnet there
+            // its own page and needs no WRF to register, so it goes straight to the station. On mainnet there
             // is no faucet, so every wallet does.
             setActiveStep(kind === 'passkey' || IS_MAINNET ? STATION_STEP : FUND_STEP);
           }}

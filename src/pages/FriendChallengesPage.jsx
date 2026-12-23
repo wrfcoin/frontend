@@ -6,6 +6,7 @@ import { unlockReturnTo } from './unlockReturn';
 import { ChallengeCard, INVITE_CODE_RE, POINTS_NOTE, pendingInvite, useSignedInWallet } from './friendChallengesShared';
 import './PublicForecastersPage.css';
 import './FriendChallengesPage.css';
+import { WALLET_SETUP_PATH } from '../config/setupPaths';
 
 /**
  * Friend challenges, the "With friends" part of /competitions (PublicForecastGamesPage; backend#249, owner demo queue 2026-11-01 item 8): "two friends start a
@@ -139,7 +140,7 @@ export default function FriendChallengesPage() {
         <WrfCard component="section" aria-label="Sign in" className="fc-section" noPadding>
           <div className="ch-signin">
             <p><strong>Sign in with your wallet</strong> to start or join a challenge. Your wallet is your account: no email or name is asked for.</p>
-            <Link className="ch-action" to="/onboarding" state={unlockReturnTo('/competitions#challenges')}>Open your wallet</Link>
+            <Link className="ch-action" to={WALLET_SETUP_PATH} state={unlockReturnTo('/competitions#challenges')}>Open your wallet</Link>
           </div>
           <div className="ch-signin ch-signin--code"><p>Have an invite code? Anyone can look at a challenge board.</p><OpenByCode /></div>
         </WrfCard>

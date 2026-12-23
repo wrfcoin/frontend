@@ -8,6 +8,7 @@ import { CopyButton, useForecasterThemeVars } from './publicForecastersShared';
 import { ChallengeCard, POINTS_NOTE, challengeBoardPath, pendingInvite, rememberInvite, useSignedInWallet } from './friendChallengesShared';
 import './PublicForecastersPage.css';
 import './FriendChallengesPage.css';
+import { WALLET_SETUP_PATH } from '../config/setupPaths';
 
 /**
  * One friend challenge's public board (/challenges/:code; backend#249, demo item 8): the link a player
@@ -86,7 +87,7 @@ export default function FriendChallengeBoardPage() {
           <span className="ch-share">
             <CopyButton text={shareUrl} label="Copy link to this board" />
             {canJoin ? <button type="button" className="ch-action" onClick={() => void join()}>Join this challenge</button> : null}
-            {!you && challenge.status !== 'completed' ? <Link className="fc-guide" to="/onboarding" state={unlockReturnTo(`/challenges/${challenge.inviteCode}`)}>Sign in with your wallet to join</Link> : null}
+            {!you && challenge.status !== 'completed' ? <Link className="fc-guide" to={WALLET_SETUP_PATH} state={unlockReturnTo(`/challenges/${challenge.inviteCode}`)}>Sign in with your wallet to join</Link> : null}
           </span>
         )}
       />

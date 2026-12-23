@@ -20,7 +20,7 @@ The public build includes the pages below. Live values depend on the configured 
 | Public route | What it provides |
 | --- | --- |
 | `/` | Testnet overview and navigation. |
-| `/onboarding`, `/wallet` | Wallet setup, own-address balances, receive and client-signed testnet Send (subject to the Send switch and API readiness). |
+| `/onboarding`, `/wallet` | Get started: ways to take part, wallet setup (`#wallet`) and connecting a station (`#station`); own-address balances, receive and client-signed testnet Send (subject to the Send switch and API readiness). |
 | `/map`, `/weather/station/:stationId` | One map with two views, Stations and Coverage gaps (`/coverage` leads to the second), and station details. |
 | `/explore` | Recent blocks, and one search box for a transaction, an address or a block. `/explorer` and `/search?q=…` lead here or to the result. |
 | `/leaderboard/contributors`, `/contributor/:key` | Payments by role, one short list per role under one time range, station rankings, and contributor profiles. |
@@ -29,7 +29,7 @@ The public build includes the pages below. Live values depend on the configured 
 | `/forecast/new` | Unpaid browser practice when forecasts are open. Use a wallet with 12 or 24 recovery words (24 by default). Passkey wallets cannot sign forecasts yet. |
 | `/competitions` | Forecast games: this week, one-on-one duels (`/duels` leads here) and challenges with friends (`/challenges` leads here). Weekly activity counts scored station forecasts. **Forecast accuracy** reads a local public WRFComp `wrfcomp-accuracy-v1` report or an [opt-in synthetic example](src/data/forecastAccuracy/report-v1.json). The viewer checks the report format and displays the supplied scores and evidence hashes without verifying their origin. Simulated points have no payout. |
 | `/forecasters` | Forecast results: how close forecasts came (`/forecast-check` leads here), who made them, and research (`/forecast-skill` leads here). Research: Published forecast-skill test result for one candidate (station-corrected NOAA GEFS), formatted from a checksum-pinned copy of the `wrfcoin/wrfcomp` results file. Static; payouts are a paper ledger only. |
-| `/connect-station` | Station connection flow; `/earn` is an alias. |
+| `/connect-station`, `/earn` | Redirect to the station part of Get started (`/onboarding#station`). |
 | `/downloads` | Software catalog (`public/downloads/manifest.json`): the Android APK, the Windows node preview and source, with checksums and verification guidance. |
 | `/policies` | Terms, privacy, API terms and security reporting, one heading each. `/terms`, `/privacy`, `/api-terms` and `/security` lead to their heading. |
 

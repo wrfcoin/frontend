@@ -27,7 +27,7 @@ export type PublicNavEntry = {
 
 export const PUBLIC_NAV_ENTRIES: readonly PublicNavEntry[] = [
   { name: 'Home', path: '/', icon: 'bi-house', group: 'main', description: 'Testnet overview and live chain numbers.' },
-  { name: 'Get started', path: '/onboarding', icon: 'bi-rocket-takeoff', group: 'main', description: 'Create or open a wallet and join the testnet.' },
+  { name: 'Get started', path: '/onboarding', icon: 'bi-rocket-takeoff', group: 'main', description: 'Create or open a wallet, connect a weather station, make forecasts or run a node.' },
   { name: 'Weather map', path: '/map', icon: 'bi-globe-americas', group: 'main', description: 'Weather stations on a map, and the areas where stations are missing.' },
   { name: 'Explore', path: '/explore', icon: 'bi-boxes', group: 'main', description: 'Look through the latest blocks on the testnet, or find a transaction, an address or a block.' },
   { name: 'Nodes', path: '/nodes', icon: 'bi-hdd-network', group: 'main', description: 'Who produces blocks, who is bonded, and who checks readings.' },
@@ -38,7 +38,6 @@ export const PUBLIC_NAV_ENTRIES: readonly PublicNavEntry[] = [
   { name: 'Forecast', path: '/weather/forecast', icon: 'bi-cloud-sun', group: 'main', description: 'Current conditions and a 7-day forecast for a place.' },
   { name: 'Make a forecast', path: '/forecast/new', icon: 'bi-pencil-square', group: 'main', description: 'Forecast the weather at a station from your phrase wallet.' },
   { name: 'Wallet', path: '/wallet', icon: 'bi-wallet2', group: 'main', description: 'View your own testnet address and balance.' },
-  { name: 'Connect a station', path: '/connect-station', icon: 'bi-broadcast-pin', group: 'main', description: 'Link your weather station to your wallet.' },
   { name: 'Mainnet', path: '/mainnet', icon: 'bi-flag', group: 'main', description: 'Target date, how WRF is earned, and launch documents. No sale.' },
   { name: 'Downloads', path: '/downloads', icon: 'bi-download', group: 'main', description: 'What you can install, where it works, and how to verify it.' },
   { name: 'Policies', path: '/policies', icon: 'bi-shield-check', group: 'legal', description: 'Terms, privacy, API terms, and how to report a security problem.' },
@@ -93,14 +92,13 @@ export const PASSKEY_WALLET_NAV_ENTRY: PublicNavEntry = {
  */
 export const MAINNET_NAV_DESCRIPTIONS: Readonly<Record<string, string>> = {
   '/': 'Mainnet overview, and what to know before you begin.',
-  '/onboarding': 'Create or open a wallet. A new mainnet wallet starts at zero.',
+  '/onboarding': 'Create or open a wallet, or connect a station. A new mainnet wallet starts at zero.',
   '/explore': 'Look through the latest blocks, or find a transaction, an address or a block.',
   '/competitions': 'This week\'s forecast competition, one-on-one duels, and challenges with friends: points only, no prizes.',
   '/governance/public': 'Read proposals (read-only).',
   '/forecast/new': 'Practice: forecast the weather at a station from your phrase wallet. Forecasts are not paid.',
   '/wallet': 'View your own mainnet address and balance.',
   '/wallet/passkey': 'Open an existing passkey wallet.',
-  '/connect-station': 'Link your weather station to your wallet. Testnet stations register again here.',
   '/mainnet': 'Launch status, how WRF is earned, and launch documents. No sale.',
 };
 
@@ -119,7 +117,7 @@ export type PublicMenuGroup = { name: string; entries: PublicNavEntry[] };
 
 /** The website menu: four short lists, wallet first. */
 const MENU_GROUPS: ReadonlyArray<{ name: string; paths: readonly string[] }> = [
-  { name: 'Wallet & setup', paths: ['/wallet', '/wallet/passkey', '/onboarding', '/connect-station', '/downloads'] },
+  { name: 'Wallet & setup', paths: ['/wallet', '/wallet/passkey', '/onboarding', '/downloads'] },
   { name: 'Weather', paths: ['/map', '/weather/forecast', '/forecast/new'] },
   { name: 'Games & results', paths: ['/competitions', '/forecasters', '/leaderboard/contributors'] },
   { name: 'Network & site', paths: ['/', '/explore', '/nodes', '/governance/public', '/mainnet', '/policies'] },
@@ -157,7 +155,8 @@ export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/docs': 'redirects to /downloads (keeps old docs links from ending in a 404)',
   '/weather/station/:stationId': 'detail page reached from the map and lists, not a destination',
   '/useful-work': 'Origin story linked from Home and Forecast',
-  '/earn': 'alias of /connect-station (same page)',
+  '/connect-station': 'redirects to its part of /onboarding (old link; same content)',
+  '/earn': 'redirects to the station part of /onboarding (old link; same content)',
   '/governance/public/:proposalId': 'proposal detail reached from the governance list, not a destination',
   '/governance': 'redirects to /governance/public (old link; same page)',
   '/governance/comprehensive': 'redirects to /governance/public (old link; same page)',

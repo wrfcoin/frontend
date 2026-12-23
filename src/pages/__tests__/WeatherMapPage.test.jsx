@@ -155,7 +155,7 @@ it('shows the chain rule and the cells from the one public read, without cookies
   expect(cells).toEqual(['×1 paid · 4 active registered stations in this cell', '×1.5 paid · 1 active registered station in this cell', '×1.5 paid · 2 active registered stations in this cell', '×1 paid · 3 active registered stations in this cell']);
   expect(coverageReads()).toHaveLength(1);
   expect(globalThis.fetch).toHaveBeenCalledWith('/api/weather/coverage-zones', expect.objectContaining({ credentials: 'omit' }));
-  expect(screen.getByRole('link', { name: 'Connect it' })).toHaveAttribute('href', '/connect-station');
+  expect(screen.getByRole('link', { name: 'Connect it' })).toHaveAttribute('href', '/onboarding#station');
 });
 
 it('never asks for the visitor\'s location and says so', async () => {

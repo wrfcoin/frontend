@@ -231,11 +231,11 @@ describe('OnboardingPage', () => {
     beforeEach(() => { saved = { publicReadonly: flags.publicReadonly, fullStudio: flags.fullStudio }; flags.publicReadonly = true; flags.fullStudio = false; });
     afterEach(() => { flags.publicReadonly = saved.publicReadonly; flags.fullStudio = saved.fullStudio; });
 
-    it('sent from /connect-station: goes back there after the unlock', () => {
-      mockLocationState = { returnTo: '/connect-station' };
+    it('sent from connecting a station: goes back there after the unlock', () => {
+      mockLocationState = { returnTo: '/onboarding#station' };
       renderPage();
       fireEvent.click(screen.getByText('Finish 12-word setup'));
-      expect(mockNavigate).toHaveBeenCalledWith('/connect-station');
+      expect(mockNavigate).toHaveBeenCalledWith('/onboarding#station');
     });
 
     it('sent from /forecast/new with passkeys on: says why, hides the passkey card, opens the 12-word wallet, goes back', () => {
@@ -259,7 +259,7 @@ describe('OnboardingPage', () => {
       const previous = FEATURES.passkeyWallet;
       try {
         (FEATURES as { passkeyWallet: boolean }).passkeyWallet = true;
-        mockLocationState = { returnTo: '/connect-station' };
+        mockLocationState = { returnTo: '/onboarding#station' };
         renderPage();
         expect(screen.queryByText(FORECAST_NEEDS_PHRASE)).toBeNull();
         expect(screen.getByTestId('onboarding-passkey-primary')).toBeInTheDocument();

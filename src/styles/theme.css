@@ -302,7 +302,8 @@ button,
   transition: all var(--transition-speed) var(--transition-timing);
 }
 
-button:hover,
+/* Not the design system's buttons: they bring their own colours, and white text on their pale hover could not be read. */
+button:where(:not(.MuiButtonBase-root)):hover,
 .button:hover {
   background-color: var(--primary-color);
   color: white;

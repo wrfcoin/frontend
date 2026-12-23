@@ -7,6 +7,7 @@ import { MAINNET_FACTS, MAINNET_STATUS_PATH } from '../config/mainnetFacts';
 import { NETWORK_NAME, OTHER_NETWORK_LABEL, OTHER_NETWORK_URL, WRFCOIN_CHAIN_ID } from '../config/network';
 import { LAUNCH } from './PublicMainnetLaunchPage';
 import './PublicTestnetLandingPage.css';
+import { STATION_SETUP_PATH, WALLET_SETUP_PATH } from '../config/setupPaths';
 
 /**
  * Home page of the mainnet build (chain 111). The testnet build keeps PublicTestnetLandingPage.
@@ -106,8 +107,8 @@ export default function PublicMainnetHomePage() {
           {MAINNET_FACTS.map(fact => <li key={fact}>{fact}</li>)}
         </ul>
         <p className="public-testnet__mainnet" data-testid="mainnet-home-join">
-          {published('/onboarding') && <><Link to="/onboarding">Set up a wallet</Link>. </>}
-          {published('/connect-station') && <><Link to="/connect-station">Register a station</Link>. </>}
+          {published('/onboarding') && <><Link to={WALLET_SETUP_PATH}>Set up a wallet</Link>. </>}
+          {published('/onboarding') && <><Link to={STATION_SETUP_PATH}>Register a station</Link>. </>}
           {OTHER_NETWORK_URL
             ? <>To practise with coins that have no value, use the separate <a href={OTHER_NETWORK_URL}>{OTHER_NETWORK_LABEL} site</a>.</>
             : <>To practise with coins that have no value, use the separate {OTHER_NETWORK_LABEL} site.</>}

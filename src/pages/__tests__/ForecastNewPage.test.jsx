@@ -74,9 +74,9 @@ it('signed out: explains both phrase lengths and the passkey limit', async () =>
   renderPage();
   expect(await screen.findByText(/Sign in with a phrase wallet/)).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Sign in' })).toHaveTextContent(/12 or 24 recovery words.*Passkey wallets can't sign/);
-  expect(screen.getByRole('link', { name: 'Create a phrase wallet' })).toHaveAttribute('href', '/onboarding');
+  expect(screen.getByRole('link', { name: 'Create a phrase wallet' })).toHaveAttribute('href', '/onboarding#wallet');
   // Both links go through wallet setup, which comes back here once the wallet is open and signed in.
-  expect(screen.getByRole('link', { name: 'Open your wallet' })).toHaveAttribute('href', '/onboarding');
+  expect(screen.getByRole('link', { name: 'Open your wallet' })).toHaveAttribute('href', '/onboarding#wallet');
 });
 
 it('lists only the stations the server takes forecasts for, and picks an open one first', async () => {

@@ -105,7 +105,7 @@ describe('ConnectStationPage joins with the visitor\'s one wallet (W28)', () => 
     expect(screen.queryByText('Create a new wallet')).toBeNull();
     expect(screen.queryByText(/recovery phrase/)).toBeNull();
     fireEvent.click(screen.getByText('Open wallet setup'));
-    expect(navigateMock).toHaveBeenCalledWith('/onboarding');
+    expect(navigateMock).toHaveBeenCalledWith('/onboarding#wallet');
   });
 
   it('signed in with a passkey wallet saved too: the signed-in 12-word wallet is still offered', () => {
@@ -124,7 +124,7 @@ describe('ConnectStationPage joins with the visitor\'s one wallet (W28)', () => 
     expect(screen.queryByText('Set up or unlock your wallet first')).toBeNull();
     expect(screen.queryByText('Use this wallet')).toBeNull();
     fireEvent.click(screen.getByText('Open wallet setup'));
-    expect(navigateMock).toHaveBeenCalledWith('/onboarding');
+    expect(navigateMock).toHaveBeenCalledWith('/onboarding#wallet');
   });
 
   it('passkey AND a locked 12-word wallet saved: offers to unlock the 12-word one and come back, not to make another', () => {
@@ -137,7 +137,7 @@ describe('ConnectStationPage joins with the visitor\'s one wallet (W28)', () => 
     expect(screen.queryByText('Stations need a phrase wallet')).toBeNull();
     expect(screen.queryByText('Use this wallet')).toBeNull();
     fireEvent.click(screen.getByText('Unlock phrase wallet'));
-    expect(navigateMock).toHaveBeenCalledWith('/onboarding', { state: { returnTo: '/connect-station' } });
+    expect(navigateMock).toHaveBeenCalledWith('/onboarding#wallet', { state: { returnTo: '/onboarding#station' } });
   });
 
   it('only a locked 12-word wallet saved: offers to unlock it', () => {

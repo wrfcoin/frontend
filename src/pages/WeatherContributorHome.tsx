@@ -47,6 +47,7 @@ import PublicViewerNotice from '../components/common/PublicViewerNotice';
 import { blockchainAPI } from '../services/api';
 import { IS_MAINNET, NETWORK_NAME, WRFCOIN_CHAIN_ID } from '../config/network';
 import { MAINNET_FACTS, MAINNET_STATUS_PATH } from '../config/mainnetFacts';
+import { STATION_SETUP_PATH } from '../config/setupPaths';
 
 /**
  * Live network strip fed by GET /api/blockchain/status — the one chain-status
@@ -378,7 +379,7 @@ export default function WeatherContributorHome() {
                   fullWidth
                   variant="outlined"
                   sx={{ mt: 2 }}
-                  onClick={() => navigate('/connect-station')}
+                  onClick={() => navigate(STATION_SETUP_PATH)}
                 >
                   + Register New Station
                 </Button>

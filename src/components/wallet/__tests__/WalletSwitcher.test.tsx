@@ -77,7 +77,7 @@ describe('WalletSwitcher', () => {
     savePasskey();
     mount('passkey');
     expect(screen.getByTestId('wallet-switcher-phrase')).toHaveTextContent('Add');
-    expect(screen.getByTestId('wallet-switcher-phrase')).toHaveAttribute('href', '/onboarding');
+    expect(screen.getByTestId('wallet-switcher-phrase')).toHaveAttribute('href', '/onboarding#wallet');
     expect(screen.queryByTestId('wallet-switcher-note')).toBeNull();
     fireEvent.click(screen.getByTestId('wallet-switcher-phrase'));
     expect(screen.getByText('setup page')).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe('WalletSwitcher', () => {
     localStorage.removeItem('wrfcoin_wallet_vault_v1');
     act(() => { window.dispatchEvent(new Event('wrfcoin:wallets-changed')); });
     expect(screen.getByTestId('wallet-switcher-phrase')).toHaveTextContent('Add');
-    expect(screen.getByTestId('wallet-switcher-phrase')).toHaveAttribute('href', '/onboarding');
+    expect(screen.getByTestId('wallet-switcher-phrase')).toHaveAttribute('href', '/onboarding#wallet');
     expect(screen.getByTestId('wallet-switcher-passkey')).toHaveTextContent(shortAddress(passkeyAddress));
   });
 

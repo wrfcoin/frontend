@@ -85,7 +85,7 @@ describe('SiteHeader', () => {
     openMenu();
     const lists = within(screen.getByRole('navigation', { name: 'All pages' })).getAllByRole('list');
     expect(lists.map(list => [document.getElementById(list.getAttribute('aria-labelledby')).textContent, [...list.querySelectorAll('a')].map(a => a.textContent)])).toEqual([
-      ['Wallet & setup', ['Wallet', 'Passkey wallet', 'Get started', 'Connect a station', 'Downloads']],
+      ['Wallet & setup', ['Wallet', 'Passkey wallet', 'Get started', 'Downloads']],
       ['Weather', ['Weather map', 'See forecast', 'Make a forecast']],
       ['Games & results', ['Forecast games', 'Forecast results', 'Leaderboard']],
       ['Network & site', ['Home', 'Explore', 'Nodes', 'Governance', 'Mainnet', 'Policies']],
