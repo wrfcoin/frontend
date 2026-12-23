@@ -71,6 +71,7 @@
     { "name": "wolfram_reading_check", "path": "^/api/integrations/wolfram/reading-check$", "query": [""], "requiresBearer": false, "contentType": "application/json", "maxBytes": 2048, "gate": "PUBLIC_READONLY_API=on" },
     { "name": "public_area_warnings_subscribe", "path": "^/api/area-warnings/subscriptions$", "query": [""], "requiresBearer": false, "contentType": "application/json", "maxBytes": 4096, "gate": "PUBLIC_READONLY_API=on" },
     { "name": "public_area_warnings_unsubscribe", "path": "^/api/area-warnings/unsubscribe$", "query": [""], "requiresBearer": false, "contentType": "application/json", "maxBytes": 4096, "gate": "PUBLIC_READONLY_API=on" },
+    { "name": "public_page_counts", "path": "^/api/page-counts$", "query": [""], "requiresBearer": false, "contentType": "text/plain", "maxBytes": 64, "gate": "PUBLIC_READONLY_API=on" },
     { "name": "public_notifications_subscribe", "path": "^/api/notifications/subscriptions$", "query": [""], "requiresBearer": true, "contentType": "application/json", "maxBytes": 4096, "gate": "PUBLIC_READONLY_API=on" },
     { "name": "public_notifications_test", "path": "^/api/notifications/subscriptions/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/test$", "query": [""], "requiresBearer": true, "maxBytes": 1024, "gate": "PUBLIC_READONLY_API=on" },
     { "name": "public_notifications_unsubscribe", "path": "^/api/notifications/unsubscribe$", "query": [""], "contentType": "application/json", "maxBytes": 4096, "gate": "PUBLIC_READONLY_API=on" },
