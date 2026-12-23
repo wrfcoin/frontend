@@ -1,14 +1,24 @@
 .lb-role-payments {
   margin: 1.5rem 0;
-  padding: 1.25rem;
-  border: 1px solid rgba(128, 128, 128, .3);
+}
+.lb-role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.lb-role-card {
+  min-width: 0;
+  padding: 1rem;
+  background: var(--color-surface, #172033);
+  border: 1px solid var(--color-border, rgba(255, 255, 255, .08));
   border-radius: .75rem;
-  overflow-x: auto;
 }
-.lb-role-payments .lb-tab[aria-selected="true"] {
-  background: rgba(59, 130, 246, .18);
-  border-color: #3b82f6;
-}
+.lb-role-card h3 { margin: 0 0 .5rem; font-size: 1.1rem; }
+.lb-role-note { margin: 0 0 .5rem; font-size: .8rem; color: var(--color-text-secondary, #aaa); }
+.lb-role-card td { overflow-wrap: break-word; }
+.lb-role-card .lb-td--num { font-size: .875rem; white-space: nowrap; }
+.lb-role-card .lb-table + .lb-tab { margin-top: .75rem; }
 .lb-role-payments button, .role-payment-summary button {
   cursor: pointer;
   padding: .5rem .75rem;
@@ -23,7 +33,7 @@
   text-align: left;
 }
 .lb-role-payments th, .lb-role-payments td {
-  padding: .75rem .5rem;
+  padding: .5rem .35rem;
 }
 .role-payment-summary dl {
   display: grid;
@@ -38,3 +48,6 @@
 .lb-role-payments .lb-addr {
   display: block;
 }
+/* Readable links on the dark cards; the light theme keeps a dark blue. */
+.lb-role-card a { color: #93c5fd; }
+body.light-mode .lb-role-card a { color: #1d4ed8; }

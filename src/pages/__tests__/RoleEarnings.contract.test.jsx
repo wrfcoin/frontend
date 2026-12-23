@@ -21,31 +21,33 @@ const { CapabilitiesProvider } = await import('../../contexts/CapabilitiesContex
 const { default: Page } = await import('../ContributorLeaderboardPage');
 const { default: Recap } = await import('../WeatherRecapPage');
 const { default: GlobalLeaderboard } = await import('../../components/Leaderboard/GlobalLeaderboard');
-const { earningsQuery, EARNING_ROLES, EARNING_PERIODS, NODE_PAYMENT_NOTICE, validateWeatherBoard, weatherBoardQuery } = await import('../../utils/roleEarnings');
+const { earningsQuery, EARNING_ROLES, EARNING_PERIODS, NODE_PAYMENT_NOTICE, shortRolePayment, validateWeatherBoard, weatherBoardQuery } = await import('../../utils/roleEarnings');
 const response = (body, status = 200) => ({ ok: status === 200, status, json: async () => body });
 const legacy = () => response({ entries: [], updatedAt: '2026-10-11T12:01:00Z' });
 const serve = handler => { global.fetch = jest.fn((url, options) => String(url).startsWith('/api/earnings/') ? handler(String(url), options) : Promise.resolve(legacy())); };
 const mount = component => render(<CapabilitiesProvider>{component ?? <Page />}</CapabilitiesProvider>);
 const roleSection = () => screen.getByRole('region', { name: 'Payments by role' });
-const selectRole = name => fireEvent.click(within(roleSection()).getByRole('tab', { name }));
+const card = name => within(roleSection()).getByRole('region', { name });
+const producers = () => card('Block producers');
+const selectPeriod = name => fireEvent.click(within(roleSection()).getByRole('button', { name }));
+const roleOf = url => new URL(url, 'http://x').searchParams.get('role');
+const periodOf = url => new URL(url, 'http://x').searchParams.get('period');
+const reads = () => global.fetch.mock.calls.map(([url]) => String(url)).filter(url => url.includes('/leaderboard?'));
 beforeEach(() => {
   Object.assign(state, { leaderboard: 'configured', earnings: 'configured', loading: false, error: null });
   globalThis.__VITE_ENV__ = { VITE_PUBLIC_READONLY_PATHS: 'true' };
-  serve(async () => response(board()));
+  serve(async url => response(board(roleOf(url), periodOf(url))));
 });
 afterEach(() => { cleanup(); jest.restoreAllMocks(); });
 
 test('mounted public page fetches exact B2 grammar and lossless amounts, profile links use the opaque key only', async () => {
   serve(async () => response(board('producer', 'all', { rows: [row({ displayName: 'N5 node' }), row({ rank: 2, profileKey: 'c_abcdef0123456789abcdef01', displayName: 'Operator-abcdef01', paidBaseUnits: '1', paidDisplay: '0.00000001' })] })));
   const view = mount();
-  expect(await within(roleSection()).findByText('N5 node')).toBeTruthy();
-  expect(within(roleSection()).getByText('90,071,992.54740993 WRF')).toBeTruthy();
-  expect(within(roleSection()).getByText('0.00000001 WRF')).toBeTruthy();
-  expect(global.fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/earnings/')).map(([url]) => url))
-    .toEqual(['/api/earnings/leaderboard?role=producer&period=all&limit=30']);
-  expect(within(roleSection()).getAllByRole('tab')).toHaveLength(8);
+  expect(await within(producers()).findByText('N5 node')).toBeTruthy();
+  expect(within(producers()).getByTitle('90,071,992.54740993 WRF')).toBeTruthy();
+  expect(within(producers()).getByTitle('0.00000001 WRF')).toBeTruthy();
   // S6: public profile links go to /contributor/<c_ key>; never /impact, never an address.
-  expect([...roleSection().querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([
+  expect([...producers().querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([
     '/contributor/c_0123456789abcdef01234567',
     '/contributor/c_abcdef0123456789abcdef01',
   ]);
@@ -65,22 +67,22 @@ test('all role/period/limit queries match ordered admitted grammar, no extra fil
 
 test.each(['N5 node', 'Mango', 'Workstation', 'Operator-01234567'])('displays backend label %s', async label => {
   serve(async () => response(board('producer', 'all', { rows: [row({ displayName: label })] })));
-  mount(); expect(await within(roleSection()).findByText(label)).toBeTruthy();
+  mount(); expect(await within(producers()).findByText(label)).toBeTruthy();
 });
 
 test('unapproved label remains neutral; no hostname, badge or wallet inference', async () => {
   serve(async () => response(board('producer', 'all', { rows: [row({ displayName: 'arbitrary-private-host' })] })));
-  mount(); expect(await within(roleSection()).findByText('Unknown operator')).toBeTruthy();
+  mount(); expect(await within(producers()).findByText('Unknown operator')).toBeTruthy();
   expect(roleSection().textContent).not.toMatch(/arbitrary-private-host|Mango|Workstation/);
 });
 
 test('operator preview permits only the opaque profile key link', async () => {
   globalThis.__VITE_ENV__ = { VITE_ENABLE_FULL_STUDIO: 'true' };
   mount();
-  expect(await within(roleSection()).findByRole('link', { name: 'Operator-01234567' })).toHaveAttribute('href', `/impact/${row().profileKey}`);
+  expect(await within(producers()).findByRole('link', { name: 'Operator-01234567' })).toHaveAttribute('href', `/impact/${row().profileKey}`);
 });
 
-test.each(['unavailable', 'reachable', 'simulated', undefined])('earnings capability %s hides role tabs and prevents new fetch', async status => {
+test.each(['unavailable', 'reachable', 'simulated', undefined])('earnings capability %s hides the role lists and prevents new fetch', async status => {
   state.earnings = status; mount();
   await waitFor(() => expect(global.fetch).toHaveBeenCalled());
   expect(screen.queryByRole('region', { name: 'Payments by role' })).toBeNull();
@@ -88,7 +90,7 @@ test.each(['unavailable', 'reachable', 'simulated', undefined])('earnings capabi
 });
 
 test.each(['operational', 'degraded', 'configured'])('accepts read-ready earnings capability %s', async status => {
-  state.earnings = status; mount(); expect(await within(roleSection()).findByText('90,071,992.54740993 WRF')).toBeTruthy();
+  state.earnings = status; mount(); expect(await within(producers()).findByTitle('90,071,992.54740993 WRF')).toBeTruthy();
 });
 
 test.each(['leaderboard-off', 'loading', 'poll-error'])('existing leaderboardRead remains required: %s', async mode => {
@@ -104,11 +106,11 @@ test('the old "not implemented" node text is gone', () => {
   expect(NODE_PAYMENT_NOTICE).not.toMatch(/not implemented/i);
 });
 
-describe('Weather data tab reads the weather board', () => {
+describe('the Weather data list reads the weather board', () => {
   const weatherUrl = period => `/api/weather/leaderboard?metric=earnings&period=${period}&limit=30`;
   const serveWeather = handler => { global.fetch = jest.fn(async url => {
     const target = String(url);
-    if (target.startsWith('/api/earnings/')) return response(board());
+    if (target.startsWith('/api/earnings/')) return response(board(roleOf(target), periodOf(target)));
     if (target.startsWith('/api/weather/leaderboard') && target.includes('limit=30')) return handler(target);
     return legacy();
   }); };
@@ -120,25 +122,24 @@ describe('Weather data tab reads the weather board', () => {
       weatherEntry({ rank: 2, profileKey: 'c_abcdef0123456789abcdef01', displayName: 'Harbor station', isYou: true, walletAddress: `0x${'b2'.repeat(20)}`, earningsBaseUnits: '9007199254740993', earningsWrf: '90071992.54740993' }),
     ] })));
     mount();
-    selectRole('Weather data');
-    expect(await within(roleSection()).findByText('Ridge Road station')).toBeTruthy();
-    expect(within(roleSection()).getByText('1,234.5 WRF')).toBeTruthy();
-    expect(within(roleSection()).getByText('90,071,992.54740993 WRF')).toBeTruthy();
-    expect(within(roleSection()).getByText('you')).toBeTruthy();
-    expect(within(roleSection()).getByText(/Lifetime amounts paid to real stations/)).toBeTruthy();
-    expect(within(roleSection()).queryByText(/Confirmed canonical/)).toBeNull();
-    expect(within(roleSection()).queryByText(/Role payments unavailable/)).toBeNull();
+    expect(await within(card('Weather data')).findByText('Ridge Road station')).toBeTruthy();
+    expect(within(card('Weather data')).getByText('1,234.5 WRF')).toBeTruthy();
+    expect(within(card('Weather data')).getByTitle('90,071,992.54740993 WRF')).toBeTruthy();
+    expect(within(card('Weather data')).getByText('you')).toBeTruthy();
+    expect(within(card('Weather data')).getByText(/Amounts are lifetime totals/)).toBeTruthy();
+    expect(within(card('Weather data')).queryByText(/Counted up to block/)).toBeNull();
+    expect(within(card('Weather data')).queryByText(/unavailable/)).toBeNull();
     expect(calls()).toContain(weatherUrl('all'));
     expect(calls().some(url => url.includes('role=contribution'))).toBe(false);
   });
 
   test.each(['7d', '30d'])('period %s asks the board for that period', async period => {
     serveWeather(async target => response(weatherBoard(new URL(target, 'http://x').searchParams.get('period'))));
-    mount(); selectRole('Weather data');
-    await within(roleSection()).findByText('Ridge Road station');
-    fireEvent.click(within(roleSection()).getByRole('tab', { name: period === '7d' ? '7 days' : '30 days' }));
+    mount();
+    await within(card('Weather data')).findByText('Ridge Road station');
+    selectPeriod(period === '7d' ? '7 days' : '30 days');
     await waitFor(() => expect(calls()).toContain(weatherUrl(period)));
-    expect(await within(roleSection()).findByText('Ridge Road station')).toBeTruthy();
+    expect(await within(card('Weather data')).findByText('Ridge Road station')).toBeTruthy();
   });
 
   test('every query is in the shape the edge admits', () => {
@@ -152,19 +153,19 @@ describe('Weather data tab reads the weather board', () => {
 
   test('an empty clean answer has its own message', async () => {
     serveWeather(async () => response(weatherBoard('all', { entries: [] })));
-    mount(); selectRole('Weather data');
-    expect(await within(roleSection()).findByText('No station rewards have been paid yet.')).toBeTruthy();
-    expect(within(roleSection()).queryByRole('table')).toBeNull();
+    mount();
+    expect(await within(card('Weather data')).findByText('No station rewards have been paid yet.')).toBeTruthy();
+    expect(within(card('Weather data')).queryByRole('table')).toBeNull();
   });
 
   test('a failure shows Retry, and Retry fetches again', async () => {
     let status = 503;
     serveWeather(async () => (status === 200 ? response(weatherBoard()) : response({ success: false, unavailable: ['earnings'] }, status)));
-    mount(); selectRole('Weather data');
-    expect(await within(roleSection()).findByRole('alert')).toBeTruthy();
+    mount();
+    expect(await within(card('Weather data')).findByRole('alert')).toBeTruthy();
     status = 200;
-    fireEvent.click(within(roleSection()).getByRole('button', { name: 'Retry role payments' }));
-    expect(await within(roleSection()).findByText('Ridge Road station')).toBeTruthy();
+    fireEvent.click(within(card('Weather data')).getByRole('button', { name: /^Retry/ }));
+    expect(await within(card('Weather data')).findByText('Ridge Road station')).toBeTruthy();
   });
 
   test.each([
@@ -197,28 +198,83 @@ describe('Weather data tab reads the weather board', () => {
   });
 });
 
-test('unsupported nodes show exact notice and no ranking/zero payment', async () => {
-  serve(async url => response(url.includes('role=node') ? unsupported() : board()));
-  mount(); await within(roleSection()).findByText('90,071,992.54740993 WRF'); selectRole('Nodes');
-  expect(await within(roleSection()).findByText('Bonded nodes are paid. This list does not show node payments yet.')).toBeTruthy();
-  expect(within(roleSection()).queryByRole('table')).toBeNull();
-  expect(roleSection().textContent).not.toContain('0 WRF');
+test('nodes have no list: the notice, no request, no ranking and no zero payment', async () => {
+  mount(); await within(producers()).findByTitle('90,071,992.54740993 WRF');
+  const nodes = card('Nodes');
+  expect(within(nodes).getByText('Bonded nodes are paid. This list does not show node payments yet.')).toBeTruthy();
+  expect(within(nodes).queryByRole('table')).toBeNull();
+  expect(nodes.textContent).not.toContain('0 WRF');
+  expect(reads().some(url => url.includes('role=node'))).toBe(false);
 });
 
-test('forecast is unavailable under merged B2; only complete zero-observed coverage can claim empty payments', async () => {
-  let proven = false;
-  serve(async url => response(url.includes('role=forecast') ? board('forecast', 'all', proven ? { rows: [] } : { status: 'unavailable', complete: false, effectiveScope: null, coverage: null, asOf: null, finalityPolicy: null, rows: [], paidBaseUnits: null }) : board()));
-  mount(); await within(roleSection()).findByText('90,071,992.54740993 WRF'); selectRole('Forecasting');
-  await within(roleSection()).findByRole('button', { name: 'Retry role payments' });
-  expect(within(roleSection()).queryByText('No forecast payments observed')).toBeNull();
-  proven = true; fireEvent.click(within(roleSection()).getByRole('button', { name: 'Retry role payments' }));
-  expect(await within(roleSection()).findByText('No forecast payments observed')).toBeTruthy();
+test('forecasting has no list yet: it says so, asks for nothing and offers no Retry', async () => {
+  mount(); await within(producers()).findByRole('table');
+  const forecasting = card('Forecasting');
+  expect(forecasting).toHaveTextContent('There is no list for forecasting yet.');
+  expect(within(forecasting).queryByRole('button')).toBeNull();
+  expect(reads().some(url => url.includes('role=forecast'))).toBe(false);
+});
+
+test('one list that cannot be read says so by itself; the others stand', async () => {
+  serve(async url => (roleOf(url) === 'attester' ? response({}, 503) : response(board(roleOf(url), periodOf(url)))));
+  mount(); await within(producers()).findByRole('table');
+  expect(await within(card('Oracles & attesters')).findByRole('alert')).toHaveTextContent('This list is unavailable right now.');
+  expect(within(producers()).queryByRole('alert')).toBeNull();
+});
+
+test.each([
+  ['1583978588754', '15,839.78 WRF'], ['1', '<0.01 WRF'], ['999999', '<0.01 WRF'], ['1000000', '0.01 WRF'], ['0', '0 WRF'], ['120000000', '1.2 WRF'], ['9007199254740993', '90,071,992.54 WRF'], ['x', null],
+])('a list shows %s base units as %s', (units, text) => expect(shortRolePayment(units)).toBe(text));
+
+describe('every role at once', () => {
+  const weather = '/api/weather/leaderboard?metric=earnings&period=all&limit=30';
+  const all = period => [weather, ...['attester', 'producer'].map(role => `/api/earnings/leaderboard?role=${role}&period=${period}&limit=30`)].map(url => url.replace('period=all', `period=${period}`));
+  beforeEach(() => { global.fetch = jest.fn(async url => response(String(url).startsWith('/api/earnings/') ? board(roleOf(url), periodOf(url)) : weatherBoard(periodOf(url)))); });
+
+  test('one page view makes exactly three list reads, one per role that has a list', async () => {
+    mount(); await within(producers()).findByRole('table');
+    expect(EARNING_ROLES.map(({ label }) => card(label).getAttribute('aria-label'))).toEqual(['Weather data', 'Oracles & attesters', 'Block producers', 'Nodes', 'Forecasting']);
+    expect(reads().sort()).toEqual(all('all').sort());
+    expect(roleSection().textContent).toMatch(/there is no overall winner/);
+  });
+
+  test('one time range moves every list, and going back to a range already seen asks nothing', async () => {
+    mount(); await within(producers()).findByRole('table');
+    selectPeriod('7 days'); await within(producers()).findByRole('table');
+    expect(reads().slice(3).sort()).toEqual(all('7d').sort());
+    selectPeriod('All time');
+    expect(within(producers()).getByRole('table')).toBeTruthy();
+    selectPeriod('7 days');
+    await act(async () => {});
+    expect(reads()).toHaveLength(6);
+    expect(within(roleSection()).getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a list shows five rows and your own, and the rest on request without a read', async () => {
+    const rows = Array.from({ length: 8 }, (_, i) => row({ rank: i + 1, profileKey: `c_${String(i).repeat(24)}`, displayName: `Operator-0000000${i}`, isYou: i === 6 }));
+    global.fetch = jest.fn(async url => response(String(url).startsWith('/api/earnings/') ? board(roleOf(url), 'all', { rows }) : weatherBoard()));
+    mount(); await within(producers()).findByRole('table');
+    const ranks = () => [...producers().querySelectorAll('tbody tr')].map(tr => tr.cells[0].textContent);
+    expect(ranks()).toEqual(['1', '2', '3', '4', '5', '7']);
+    fireEvent.click(within(producers()).getByRole('button', { name: 'Show all 8 · Block producers' }));
+    expect(ranks()).toHaveLength(8);
+    expect(reads()).toHaveLength(3);
+  });
+
+  test('stations by readings, quality or streak load only when opened, for the same time range, without a second earnings list', async () => {
+    mount(); await within(producers()).findByRole('table');
+    selectPeriod('30 days'); await within(producers()).findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Rank stations by readings, quality or streak' }));
+    await waitFor(() => expect(reads()).toHaveLength(7));
+    expect(reads().at(-1)).toBe('/api/weather/leaderboard?metric=submissions&period=30d&limit=25');
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Readings', 'Quality', 'Streak']);
+  });
 });
 
 test.each(['incomplete', 'bad-row', 'scope', 'units', 'mismatched-display', 'http-503'])('no partial ranking on %s; Retry restores complete response', async failure => {
   let ready = false;
-  serve(async () => {
-    if (ready) return response(board());
+  serve(async url => {
+    if (ready || roleOf(url) !== 'producer') return response(board(roleOf(url), periodOf(url)));
     const data = board();
     if (failure === 'incomplete') data.coverage.complete = false;
     if (failure === 'bad-row') data.rows.push(row({ rank: 2, paidBaseUnits: null }));
@@ -227,28 +283,26 @@ test.each(['incomplete', 'bad-row', 'scope', 'units', 'mismatched-display', 'htt
     if (failure === 'mismatched-display') data.rows[0].paidDisplay = '1.00000000';
     return response(data, failure === 'http-503' ? 503 : 200);
   });
-  mount(); await within(roleSection()).findByRole('button', { name: 'Retry role payments' });
-  expect(within(roleSection()).queryByRole('table')).toBeNull();
-  expect(within(roleSection()).queryByText('90,071,992.54740993 WRF')).toBeNull();
-  ready = true; fireEvent.click(within(roleSection()).getByRole('button', { name: 'Retry role payments' }));
-  expect(await within(roleSection()).findByText('90,071,992.54740993 WRF')).toBeTruthy();
+  mount(); await within(producers()).findByRole('button', { name: 'Retry · Block producers' });
+  expect(within(producers()).queryByRole('table')).toBeNull();
+  expect(within(producers()).queryByTitle('90,071,992.54740993 WRF')).toBeNull();
+  ready = true; fireEvent.click(within(producers()).getByRole('button', { name: 'Retry · Block producers' }));
+  expect(await within(producers()).findByTitle('90,071,992.54740993 WRF')).toBeTruthy();
 });
 
-test.each(['role', 'period'])('%s switch ignores stale fetch even if transport ignores AbortSignal', async mode => {
+test('a time range switch ignores a stale answer even if transport ignores AbortSignal', async () => {
   let resolveOld; let oldSignal;
   serve((url, options) => {
     if (url === earningsQuery('producer', 'all')) { oldSignal = options.signal; return new Promise(resolve => { resolveOld = resolve; }); }
-    return Promise.resolve(response(mode === 'role' ? board('attester', 'all', { rows: [row({ displayName: 'Mango' })] }) : board('producer', '7d', { rows: [row({ displayName: 'Workstation' })] })));
+    return Promise.resolve(response(board(roleOf(url), periodOf(url), { rows: [row({ displayName: 'Workstation' })] })));
   });
   mount(); await waitFor(() => expect(resolveOld).toBeDefined());
-  if (mode === 'role') selectRole('Oracles & attesters');
-  else fireEvent.click(within(roleSection()).getByRole('tab', { name: '7 days' }));
-  const newName = mode === 'role' ? 'Mango' : 'Workstation';
-  expect(await within(roleSection()).findByText(newName)).toBeTruthy();
+  selectPeriod('7 days');
+  expect(await within(producers()).findByText('Workstation')).toBeTruthy();
   expect(oldSignal.aborted).toBe(true);
   await act(async () => { resolveOld(response(board('producer', 'all', { rows: [row({ displayName: 'N5 node' })] }))); });
-  expect(within(roleSection()).queryByText('N5 node')).toBeNull();
-  expect(within(roleSection()).getByText(newName)).toBeTruthy();
+  expect(within(producers()).queryByText('N5 node')).toBeNull();
+  expect(within(producers()).getByText('Workstation')).toBeTruthy();
 });
 
 test('capability OFF unmounts role rows and aborts outstanding request', async () => {
@@ -291,9 +345,9 @@ test('role totals hidden when capability is OFF, including cached role payload',
 });
 
 test('internal GlobalLeaderboard reads the same role contract even when its legacy weather read fails', async () => {
-  global.fetch = jest.fn(async url => String(url).startsWith('/api/earnings/') ? response(board()) :
+  global.fetch = jest.fn(async url => String(url).startsWith('/api/earnings/') ? response(board(roleOf(url), periodOf(url))) :
     new Response(JSON.stringify({ error: 'unavailable' }), { status: 503, headers: { 'content-type': 'application/json' } }));
   mount(<GlobalLeaderboard />);
-  expect(await within(roleSection()).findByText('90,071,992.54740993 WRF')).toBeTruthy();
+  expect(await within(producers()).findByTitle('90,071,992.54740993 WRF')).toBeTruthy();
   expect(global.fetch.mock.calls.some(([url]) => url === earningsQuery('producer', 'all'))).toBe(true);
 });

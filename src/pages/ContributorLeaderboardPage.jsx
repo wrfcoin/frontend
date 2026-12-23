@@ -1,6 +1,9 @@
 /**
  * ContributorLeaderboardPage — /leaderboard/contributors
  *
+ * Every earning role at once under one time range (RoleEarningsBoard), then, on request, stations ranked by readings,
+ * quality or streak. A server without role lists gets the station table alone, opened on earnings.
+ *
  * Regional contributor leaderboard (#151). Global rankings work today via
  * GET /api/weather/leaderboard; region filtering is wired for backend#695
  * (geographic extension to weather-leaderboard-routes.ts) and gated behind
@@ -25,6 +28,7 @@ import { CONTRIBUTOR_KEY_RE } from '../services/publicReadonlyApi';
 import { mayBeWallet, profileSegment, sameWallet, shortAddr } from '../utils/publicAddress';
 import './ContributorLeaderboardPage.css';
 import RoleEarningsBoard from '../components/Leaderboard/RoleEarnings';
+import { useRoleEarningsEnabled } from '../hooks/useRoleEarnings';
 
 const METRICS = [
   { key: 'earnings', label: 'Earnings' },
@@ -107,7 +111,8 @@ function TabBar({ options, value, onChange }) {
   );
 }
 
-export default function ContributorLeaderboardPage() {
+/** The station table. With `sharedPeriod` it follows the page's time range and leaves earnings to the role lists. */
+function StationRanking({ sharedPeriod }) {
   // Routed without a WalletProvider in the public build (frontend#302): a visitor with no wallet is fine.
   const account = useOptionalWallet()?.account ?? null;
   // Full-studio/preview builds keep the richer /impact page; the public build links the opaque-key page (S6).
@@ -119,8 +124,10 @@ export default function ContributorLeaderboardPage() {
   const regionOptions = REGION_TABS;
   const defaultRegion = 'Global';
 
-  const [metric, setMetric] = useState('earnings');
-  const [period, setPeriod] = useState('7d');
+  const metrics = sharedPeriod ? METRICS.filter(m => m.key !== 'earnings') : METRICS;
+  const [metric, setMetric] = useState(metrics[0].key);
+  const [ownPeriod, setPeriod] = useState('7d');
+  const period = sharedPeriod ?? ownPeriod;
   const [region, setRegion] = useState(defaultRegion);
 
   const isEarnings = metric === 'earnings';
@@ -161,14 +168,7 @@ export default function ContributorLeaderboardPage() {
   }, [userEntry, metric]);
 
   return (
-    <div className="lb-page">
-      <div className="lb-hero">
-        <h1 className="lb-title">Contributor Leaderboard</h1>
-        <p className="lb-subtitle">Top weather contributors ranked by WRF earned, readings, quality, and consistency.</p>
-      </div>
-
-      <RoleEarningsBoard />
-
+    <>
       {/* Region selector */}
       <div className="lb-controls">
         {!isEarnings && regionsEnabled && (<div className="lb-control-group">
@@ -190,9 +190,9 @@ export default function ContributorLeaderboardPage() {
         </div>)}
         <div className="lb-control-group">
           <span className="lb-control-label">Ranked by</span>
-          <TabBar options={METRICS} value={metric} onChange={setMetric} />
+          <TabBar options={metrics} value={metric} onChange={setMetric} />
         </div>
-        {!isEarnings && (<div className="lb-control-group">
+        {!isEarnings && !sharedPeriod && (<div className="lb-control-group">
           <span className="lb-control-label">Period</span>
           <TabBar options={PERIODS} value={period} onChange={setPeriod} />
         </div>)}
@@ -334,6 +334,33 @@ export default function ContributorLeaderboardPage() {
           Updated {updatedAt.toLocaleTimeString()}
         </div>
       )}
+    </>
+  );
+}
+
+function StationRankingOnRequest({ period }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section aria-label="Station rankings">
+      <button type="button" className="lb-tab" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Hide station rankings' : 'Rank stations by readings, quality or streak'}
+      </button>
+      {open && <div className="lb-station-ranking"><StationRanking sharedPeriod={period} /></div>}
+    </section>
+  );
+}
+
+export default function ContributorLeaderboardPage() {
+  const rolesListed = useRoleEarningsEnabled();
+  return (
+    <div className={`lb-page ${rolesListed ? 'lb-page--roles' : ''}`}>
+      <div className="lb-hero">
+        <h1 className="lb-title">Leaderboard</h1>
+        <p className="lb-subtitle">
+          {rolesListed ? 'Who has been paid the most WRF, role by role.' : 'Top weather contributors ranked by WRF earned, readings, quality, and consistency.'}
+        </p>
+      </div>
+      {rolesListed ? <RoleEarningsBoard more={period => <StationRankingOnRequest period={period} />} /> : <StationRanking />}
     </div>
   );
 }

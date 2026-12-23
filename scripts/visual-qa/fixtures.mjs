@@ -57,13 +57,30 @@ export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_
       lat, lng, radius: 111, type: n < 3 ? 'sparse' : 'covered', rewardMultiplier: n < 3 ? 1.5 : 1, stationCount: n,
     })),
   };
-  const LEADERBOARD = {
-    metric: 'earnings', amountUnits: { available: true }, updatedAt: iso(3_600_000),
+  // GET /api/weather/leaderboard, in the shape validateWeatherBoard (src/utils/roleEarnings.js) accepts.
+  const wrf = units => { const t = units.padStart(9, '0'); return `${t.slice(0, -8)}.${t.slice(-8)}`; };
+  const STATION_BOARD = (metric, period) => ({
+    success: true, metric, period, updatedAt: iso(3_600_000), earningsScope: 'lifetime',
+    amountUnits: { denomination: 'WRF', baseUnitDecimals: 8, baseUnitsPerUnit: '100000000', available: true,
+      fields: { 'entries[].earningsBaseUnits': 'base_units', 'entries[].earningsWrf': 'display_units' } },
     entries: [
-      ['Hilltop', '0xa1a1…a1a1', 'c_0123456789abcdef01234567', '1583978588754', 'gold'], ['Valley', '0xb2b2…b2b2', 'c_89abcdef0123456789abcdef', '912400000000', 'silver'],
-      ['Riverside', '0xc3c3…c3c3', 'c_0123456789abcdef0123456a', '480250000000', 'bronze'], ['North Field', '0xd4d4…d4d4', 'c_0123456789abcdef0123456b', '125000000000', null],
-      ['Lakeshore', '0xe5e5…e5e5', 'c_0123456789abcdef0123456c', '36250000000', null],
-    ].map(([displayName, walletAddress, profileKey, units, badgeLevel], i) => ({ rank: i + 1, displayName, walletAddress, profileKey, value: Number(units) / 1e8, earningsBaseUnits: units, earningsWrf: (Number(units) / 1e8).toFixed(8), ...(badgeLevel ? { badgeLevel } : {}) })),
+      ['Hilltop', 'a1', '1583978588754', 'gold', 4210], ['Valley', 'b2', '912400000000', 'silver', 3988], ['Riverside', 'c3', '480250000000', 'bronze', 2875],
+      ['North Field', 'd4', '125000000000', null, 1640], ['Lakeshore', 'e5', '36250000000', null, 912], ['Old Mill', 'f6', '9100000000', null, 455], ['Quarry Road', 'a7', '250000000', null, 61],
+    ].map(([displayName, b, units, badgeLevel, readings], i) => ({ rank: i + 1, displayName, walletAddress: `0x${b.repeat(2)}\u2026${b.repeat(2)}`, profileKey: `c_0123456789abcdef012345${b}`, isYou: false,
+      value: metric === 'submissions' ? readings : metric === 'quality_score' ? 98 - i * 3 : metric === 'streak' ? 41 - i * 5 : Number(units) / 1e8, earningsBaseUnits: units, earningsWrf: wrf(units), badgeLevel })),
+  });
+  // GET /api/earnings/leaderboard: producers and attesters have lists; forecasting answers "unavailable", as the backend does today.
+  const ROLE_BOARD = (role, period) => {
+    const units = { currency: 'WRF', decimals: 8, scale: '100000000' };
+    if (role !== 'producer' && role !== 'attester') return { success: true, units, role, requestedScope: period, status: 'unavailable', complete: false, effectiveScope: null, coverage: null, asOf: null, finalityPolicy: null, rows: [] };
+    const at = iso(120_000);
+    const share = { all: 1n, '30d': 3n, '7d': 12n }[period] ?? 1n;
+    const rows = (role === 'producer' ? [['N5 node', '11', 9250000000000n], ['Mango', '22', 6120000000000n], ['Workstation', '33', 5871250000000n]]
+      : [['Mango', '22', 184000000000n], ['N5 node', '11', 171500000000n], ['Operator-0a1b2c3d', '44', 2250000000n]]);
+    return { success: true, units, role, requestedScope: period, effectiveScope: period, status: 'available', complete: true,
+      coverage: { fromHeight: '1', throughHeight: String(TIP), complete: true }, asOf: { height: String(TIP), hash: 'ab'.repeat(32), time: at, checkedAt: at }, finalityPolicy: 'confirmed-canonical-with-rollback',
+      window: { from: period === 'all' ? null : iso((period === '7d' ? 7 : 30) * 86_400_000), through: at },
+      rows: rows.map(([displayName, b, amount], i) => { const paid = String(amount / share); return { rank: i + 1, profileKey: `c_89abcdef0123456789abcd${b}`, shortAddress: `0x${b.repeat(2)}\u2026${b.repeat(2)}`, displayName, paidBaseUnits: paid, paidDisplay: wrf(paid), isYou: false }; }) };
   };
   const PROPOSALS = [
     ['WIP-12', 'Raise the weather reward share for verified stations', 'ACTIVE', 'parameter', 1240, 310, 20, 2 * 86_400_000],
@@ -421,7 +438,7 @@ export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_
     { stationAlias: 'st_41c0de9a7b22', day: dayOf(0), probs: [0, 0, 1000, 6000, 3000, 0, 0, 0], submittedAt: iso(26 * 3_600_000), closesAt: bucketQ('st_41c0de9a7b22', 0, 'today').closesAt, status: 'settled', buckets: BUCKET_LABELS, result: { highC: '12.48', highF: '54.5', bucket: 3, points: 962500, chanceOnOutcome: 6000 } },
     { stationAlias: 'st_7d29a4c1e0b8', day: dayOf(-1), probs: [0, 0, 0, 2000, 6000, 2000, 0, 0], submittedAt: iso(50 * 3_600_000), closesAt: iso(40 * 3_600_000), status: 'settled', buckets: BUCKET_LABELS, result: { highC: '13.9', highF: '57.0', bucket: 4, points: 940000, chanceOnOutcome: 6000 } },
   ] };
-  return { TIP, chainId, BUCKET_STATUS, BUCKET_QUESTIONS, BUCKET_LEADERS, BUCKET_MINE, EXPLORE_TX, EXPLORE_TX_ANSWER, EXPLORE_BLOCK_ANSWER, NETWORK_NODES, NETWORK_STATUS, PEER, jwtFor, challengeFor, BLOCKS, STATIONS, ZONES, LEADERBOARD, PROPOSALS, TREASURY, CURRENT, hourly, daily, wallet, OBSERVATIONS, SUBMISSIONS, PROFILE, FORECASTERS, FORECASTERS_EMPTY, FORECASTER, COMPETITIONS, COMPETITION, BOND_GRANTS, PROOF_COMMIT, PROOF_CARD, WOLFRAM_ANSWER, CALIBRATION, FORECAST_CHECK, FORECAST_CHECK_EMPTY, MY_FORECASTS, CHALLENGE_CODE, CHALLENGE: challengeFor_, TEAM_CHALLENGE, DUEL_ID, DUELS, DUEL_DECIDED, downloadsManifest: readFixture('downloads-manifest.json') };
+  return { TIP, chainId, BUCKET_STATUS, BUCKET_QUESTIONS, BUCKET_LEADERS, BUCKET_MINE, EXPLORE_TX, EXPLORE_TX_ANSWER, EXPLORE_BLOCK_ANSWER, NETWORK_NODES, NETWORK_STATUS, PEER, jwtFor, challengeFor, BLOCKS, STATIONS, ZONES, STATION_BOARD, ROLE_BOARD, PROPOSALS, TREASURY, CURRENT, hourly, daily, wallet, OBSERVATIONS, SUBMISSIONS, PROFILE, FORECASTERS, FORECASTERS_EMPTY, FORECASTER, COMPETITIONS, COMPETITION, BOND_GRANTS, PROOF_COMMIT, PROOF_CARD, WOLFRAM_ANSWER, CALIBRATION, FORECAST_CHECK, FORECAST_CHECK_EMPTY, MY_FORECASTS, CHALLENGE_CODE, CHALLENGE: challengeFor_, TEAM_CHALLENGE, DUEL_ID, DUELS, DUEL_DECIDED, downloadsManifest: readFixture('downloads-manifest.json') };
 }
 
 /**
@@ -523,7 +540,7 @@ export async function installRoutes(page, fx, options = {}) {
     if (p === '/downloads/manifest.json') return manifestMode === 'shipped' ? route.fallback() : json(route, fx.downloadsManifest);
     if ((m = /^\/api\/auth\/nonce\/(0x[0-9a-fA-F]{40})$/.exec(p))) { const nonce = `qa-${hex(16)}`; return json(route, { nonce, message: fx.challengeFor(m[1], nonce), scheme: 'ed25519' }); }
     if (p === '/api/auth/wallet-login' && req.method() === 'POST') { const body = JSON.parse(req.postData() || '{}'); fx.lastLoginAddress = String(body.address || '').toLowerCase(); return json(route, { jwt: fx.jwtFor(body.address), refreshToken: `r-${hex(16)}`, expiresIn: 3600 }); }
-    if (p === '/api/capabilities') return json(route, { features: { leaderboard: { status: 'configured', reasonCode: 'unverified' } }, readiness: {} });
+    if (p === '/api/capabilities') return json(route, { features: { leaderboard: { status: 'configured', reasonCode: 'unverified' }, earningsRead: { status: 'configured' } }, readiness: {} });
     if (p === '/api/blockchain/status') return json(route, { success: true, blockHeight: 44812, height: 44812, status: 'synced', network: 'testnet' });
     if (p === '/api/blockchain/blocks') return json(route, { success: true, blocks: fx.BLOCKS, data: fx.BLOCKS, total: 44813, pagination: { page: 1, limit: 25, offset: 0, total: 44813, hasNext: true, hasPrev: false } });
     if (/^\/api\/area-warnings\/-?\d/.test(p)) {
@@ -538,7 +555,8 @@ export async function installRoutes(page, fx, options = {}) {
     }
     if (p === '/api/weather/coverage-zones') return json(route, fx.ZONES);
     if (p === '/api/weather/stations') return json(route, { stations, total: stations.length, hasMore: false, nextCursor: null, source: 'wrfcoin-contributors' });
-    if (p === '/api/weather/leaderboard') return json(route, fx.LEADERBOARD);
+    if (p === '/api/weather/leaderboard') return json(route, fx.STATION_BOARD(url.searchParams.get('metric'), url.searchParams.get('period')));
+    if (p === '/api/earnings/leaderboard') return json(route, fx.ROLE_BOARD(url.searchParams.get('role'), url.searchParams.get('period')));
     if (p === '/api/governance/proposals') return json(route, { success: true, proposals: fx.PROPOSALS, total: fx.PROPOSALS.length, hasMore: false });
     if ((m = /^\/api\/governance\/proposals\/([^/]+)$/.exec(p))) { const pr = fx.PROPOSALS.find(x => x.id === decodeURIComponent(m[1])); return pr ? json(route, { success: true, proposal: pr }) : json(route, { success: false }, 404); }
     if (p === '/api/governance/treasury') return json(route, fx.TREASURY);
