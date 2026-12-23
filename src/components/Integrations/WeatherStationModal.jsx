@@ -86,7 +86,7 @@ const WeatherStationModal = ({ isOpen, onClose, platform, onConnect }) => {
         {
           key: 'macAddress',
           label: 'Device MAC Address',
-          placeholder: '00:0E:C6:23:90:DC',
+          placeholder: '02:00:00:00:00:01',
           required: true,
         },
       ],
