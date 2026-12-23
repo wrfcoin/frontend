@@ -67,7 +67,7 @@ describe('StartMenu in the public build', () => {
     const names = items.map(el => el.dataset.testid.replace('start-menu-item-', ''));
     expect(names).toEqual([
       'Home', 'Get started', 'Weather map', 'Explore', 'Nodes', 'Forecasters', 'Competition', 'Challenges', 'Duels', 'Search',
-      'Leaderboard', 'Governance', 'Forecast', 'Make a forecast', 'Forecast check', 'Forecast skill', 'Coverage', 'Wallet', 'Connect a station', 'Mainnet', 'Downloads', 'Terms', 'Privacy', 'API terms', 'Security',
+      'Leaderboard', 'Governance', 'Forecast', 'Make a forecast', 'Forecast check', 'Forecast skill', 'Coverage', 'Wallet', 'Connect a station', 'Mainnet', 'Downloads', 'Policies',
     ]);
     const paths = renderedPaths();
     expect(paths).not.toContain(undefined);
@@ -76,7 +76,7 @@ describe('StartMenu in the public build', () => {
     }
     for (const required of ['/', '/map', '/explore', '/search',
       '/leaderboard/contributors', '/wallet', '/onboarding', '/connect-station',
-      '/terms', '/privacy', '/security']) {
+      '/policies']) {
       expect(paths).toContain(required);
     }
   });
@@ -95,7 +95,7 @@ describe('StartMenu in the public build', () => {
   it('without the read-only flag, shows only core routes (no unreachable link)', () => {
     openMenu({});
     const paths = renderedPaths();
-    expect(paths).toEqual(['/', '/mainnet', '/downloads', '/terms', '/privacy', '/api-terms', '/security']);
+    expect(paths).toEqual(['/', '/mainnet', '/downloads', '/policies']);
     for (const path of paths) expect(isPublicTestnetPath(path, false, false, false)).toBe(true);
   });
 
@@ -112,7 +112,7 @@ describe('StartMenu in the public build', () => {
     expect(publicNonMenuPathsFor(false)).toBe(PUBLIC_NON_MENU_PATHS);
     // The helper must not drift from the policy sets themselves.
     expect(new Set(allPublicPolicyPaths())).toEqual(
-      new Set(['/', '/terms', '/privacy', '/api-terms', '/security', '/downloads', '/docs', '/mainnet', ...PUBLIC_READONLY_PATHS, ...PUBLIC_ONBOARDING_PATHS]),
+      new Set(['/', '/policies', '/terms', '/privacy', '/api-terms', '/security', '/downloads', '/docs', '/mainnet', ...PUBLIC_READONLY_PATHS, ...PUBLIC_ONBOARDING_PATHS]),
     );
   });
 });
@@ -139,7 +139,7 @@ describe('StartMenu with the passkey wallet flag', () => {
 
   it('flag on without the read-only flag: still no passkey entry (the route policy does not admit it)', () => {
     openMenu({ VITE_ENABLE_PASSKEY_WALLET: 'true' });
-    expect(renderedPaths()).toEqual(['/', '/mainnet', '/downloads', '/terms', '/privacy', '/api-terms', '/security']);
+    expect(renderedPaths()).toEqual(['/', '/mainnet', '/downloads', '/policies']);
   });
 });
 

@@ -50,6 +50,7 @@ function hasNotFoundPage(container) {
 
 const PUBLIC_PATHS = new Set([
   '/',
+  '/policies',
   '/terms',
   '/privacy',
   '/api-terms',

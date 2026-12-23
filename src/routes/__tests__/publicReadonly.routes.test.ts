@@ -72,7 +72,7 @@ describe('Stage 1.5 public route policy', () => {
 
   it('leaves the default public route set unchanged when disabled', () => {
     const routeInventory = [
-      '/', '/terms', '/privacy', '/api-terms', '/security',
+      '/', '/policies', '/terms', '/privacy', '/api-terms', '/security',
       ...PUBLIC_READONLY_PATHS,
       '/wallet', '/governance', '/network/status', '/unlisted', '*',
       '/earnings',

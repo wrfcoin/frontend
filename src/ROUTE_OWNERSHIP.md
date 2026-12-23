@@ -282,10 +282,11 @@ Routes are extracted from `App.jsx`. The "Feature Flag" column shows the guard f
 | `/settings` | Settings | always | settings | active |
 | `/settings/preferences` | UserPreferencesPage | always | settings | active |
 | `/settings/privacy` | PrivacyPage | always | settings | active |
-| `/terms` | PublicPolicyPage | always | resources | active |
-| `/privacy` | PublicPolicyPage | always | resources | active |
-| `/api-terms` | PublicPolicyPage | always | resources | active |
-| `/security` | PublicPolicyPage | always | resources | active |
+| `/policies` | PublicPolicyPage | always | resources | active |
+| `/terms` | → `/policies#terms` | always | resources | redirect |
+| `/privacy` | → `/policies#privacy` | always | resources | redirect |
+| `/api-terms` | → `/policies#api-terms` | always | resources | redirect |
+| `/security` | → `/policies#security` | always | resources | redirect |
 | `/settings/network` | NetworkPage | always | settings | active |
 | `/settings/security` | SecurityPage | always | settings | active |
 | `/settings/integrations` | IntegrationsPage | always | settings | active |

@@ -17,7 +17,7 @@ Exit code 0 = every capture clean; 1 = at least one problem (listed at the end);
 
 - Every route in `plan.mjs` → `ROUTES` (home, onboarding, map, explore, explorer,
   search, leaderboard, governance list + one proposal, forecast, wallet and
-  connect-station locked, downloads, the four policy pages), loaded fresh.
+  connect-station locked, downloads, policies and its four old addresses), loaded fresh.
 - Scenarios (`plan.mjs` → `SCENARIOS`): forecast with coordinates entered, home
   with the testnet banner dismissed (taskbar chip), downloads with the shipped
   `public/downloads/manifest.json` (nothing published), wallet unlocked after the

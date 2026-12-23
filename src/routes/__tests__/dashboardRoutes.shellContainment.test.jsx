@@ -110,7 +110,7 @@ describe('dashboard route policy', () => {
     // Links come from the policy-filtered public nav list (S0), not literals.
     expect(source).toMatch(/getPublicNavEntries\(/);
     const nav = readFileSync(new URL('../../config/publicNavigation.ts', import.meta.url), 'utf8');
-    for (const path of ['/security', '/terms', '/privacy', '/api-terms']) {
+    for (const path of ['/policies', '/policies#terms', '/policies#privacy', '/policies#api-terms', '/policies#security']) {
       expect(nav).toContain(`path: '${path}'`);
     }
   });

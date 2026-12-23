@@ -8,9 +8,11 @@ import { Navigate, useLocation } from 'react-router';
  * provider (or a simple listener in devtools) can track deprecated-route hits
  * without coupling this component to a specific analytics SDK.
  *
- * @param {{ to: string }} props
+ * With `keepQuery` the query string of the old address is carried over, for a page that moved into another one.
+ *
+ * @param {{ to: string, keepQuery?: boolean }} props
  */
-const DeprecatedRedirect = ({ to }) => {
+const DeprecatedRedirect = ({ to, keepQuery = false }) => {
   const location = useLocation();
 
   useEffect(() => {
@@ -25,7 +27,9 @@ const DeprecatedRedirect = ({ to }) => {
     );
   }, [location.pathname, to]);
 
-  return <Navigate to={to} replace />;
+  if (!keepQuery) return <Navigate to={to} replace />;
+  const [pathname, hash] = to.split('#');
+  return <Navigate to={{ pathname, search: location.search, hash: hash ? `#${hash}` : '' }} replace />;
 };
 
 export default DeprecatedRedirect;

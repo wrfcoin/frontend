@@ -72,7 +72,7 @@ afterEach(() => { cleanup(); jest.restoreAllMocks(); });
 const pages = [
   ['home', () => render(<MemoryRouter><PublicTestnetLandingPage /></MemoryRouter>), () => screen.findByRole('heading', { level: 1 })],
   ['governance', () => render(<MemoryRouter initialEntries={['/governance/public']}><Routes><Route path="/governance/public" element={<PublicGovernanceListPage />} /></Routes></MemoryRouter>), () => screen.findAllByRole('heading')],
-  ['terms', () => render(<MemoryRouter initialEntries={['/terms']}><PublicPolicyPage /></MemoryRouter>), () => screen.findByRole('heading', { level: 1 })],
+  ['policies', () => render(<MemoryRouter initialEntries={['/policies']}><PublicPolicyPage /></MemoryRouter>), () => screen.findByRole('heading', { level: 1 })],
   ['downloads', () => render(<MemoryRouter initialEntries={['/downloads']}><PublicDownloadsPage /></MemoryRouter>), () => screen.findAllByRole('heading')],
   ['forecasters', () => render(<MemoryRouter><PublicForecastersPage /></MemoryRouter>), () => screen.findAllByTestId('forecaster-row')],
   ['competitions', () => render(<MemoryRouter><PublicCompetitionsPage /></MemoryRouter>), () => screen.findAllByTestId('competition-row')],

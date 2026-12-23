@@ -1,7 +1,9 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import './PublicPolicyPage.css';
 import { IS_MAINNET } from '../config/network';
+import { PUBLIC_POLICY_LINKS } from '../config/publicNavigation';
+import { useHeadingFromHash } from '../hooks/useHeadingFromHash';
 
 type PolicySection = {
   heading: string;
@@ -18,7 +20,7 @@ type Policy = {
 const effectiveDate = 'August 16, 2026';
 
 const policies: Record<string, Policy> = {
-  '/terms': {
+  terms: {
     title: 'Testnet Terms of Use',
     summary: 'WRFCoin is an experimental public testnet. These terms describe the risks and acceptable-use rules for this test environment.',
     sections: [
@@ -60,7 +62,7 @@ const policies: Record<string, Policy> = {
       },
     ],
   },
-  '/privacy': {
+  privacy: {
     title: 'Testnet Privacy Notice',
     summary: 'This notice describes the categories of data the current WRFCoin testnet may process. It does not claim certification under any privacy framework.',
     sections: [
@@ -102,7 +104,7 @@ const policies: Record<string, Policy> = {
       },
     ],
   },
-  '/api-terms': {
+  'api-terms': {
     title: 'Public API Terms',
     summary: 'The public API surface is deliberately narrow and is provided for testnet participation and verification.',
     sections: [
@@ -130,7 +132,7 @@ const policies: Record<string, Policy> = {
       },
     ],
   },
-  '/security': {
+  security: {
     title: 'Security & Vulnerability Disclosure',
     summary: 'Responsible reports are welcome. Protect users and the live testnet while investigating.',
     sections: [
@@ -168,50 +170,54 @@ function pendingPolicy(title: string): Policy {
 }
 
 const mainnetPolicies: Record<string, Policy> = {
-  '/terms': pendingPolicy('Mainnet Terms of Use'),
-  '/privacy': pendingPolicy('Mainnet Privacy Notice'),
-  '/api-terms': pendingPolicy('Mainnet API Terms'),
-  '/security': pendingPolicy('Mainnet Security and Reporting'),
+  terms: pendingPolicy('Mainnet Terms of Use'),
+  privacy: pendingPolicy('Mainnet Privacy Notice'),
+  'api-terms': pendingPolicy('Mainnet API Terms'),
+  security: pendingPolicy('Mainnet Security and Reporting'),
 };
 
 export default function PublicPolicyPage() {
-  const { pathname } = useLocation();
+  useHeadingFromHash(PUBLIC_POLICY_LINKS.map(link => link.id));
   const texts: Record<string, Policy> = IS_MAINNET ? mainnetPolicies : policies;
-  const policy = texts[pathname] ?? texts['/terms'];
 
   return (
     <article className="public-policy" aria-labelledby="policy-title">
       <p className="public-policy__eyebrow">{IS_MAINNET ? 'Mainnet · Chain 111' : 'WRFCoin public testnet'}</p>
-      <h1 id="policy-title">{policy.title}</h1>
-      <p className="public-policy__effective">{IS_MAINNET ? 'Pending review' : `Effective ${effectiveDate}`}</p>
-      <p className="public-policy__summary">{policy.summary}</p>
-
-      {policy.sections.map(section => (
-        <section key={section.heading}>
-          <h2>{section.heading}</h2>
-          {section.paragraphs?.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
-          {section.bullets && (
-            <ul>
-              {section.bullets.map(item => <li key={item}>{item}</li>)}
-            </ul>
-          )}
-        </section>
-      ))}
-
-      {pathname === '/security' && (
-        <p>
-          <a href="mailto:security@wrfcoin.com">
-            Email the security team privately
-          </a>
-        </p>
-      )}
-
+      <h1 id="policy-title">Policies</h1>
       <nav className="public-policy__links" aria-label="Public policies">
-        <Link to="/terms">Terms</Link>
-        <Link to="/privacy">Privacy</Link>
-        <Link to="/api-terms">API Terms</Link>
-        <Link to="/security">Security</Link>
+        {PUBLIC_POLICY_LINKS.map(link => <Link key={link.id} to={link.path}>{link.name}</Link>)}
       </nav>
+
+      {PUBLIC_POLICY_LINKS.map(({ id }) => {
+        const policy = texts[id];
+        return (
+          <section key={id} className="public-policy__part" aria-labelledby={id}>
+            <h2 id={id} tabIndex={-1}>{policy.title}</h2>
+            <p className="public-policy__effective">{IS_MAINNET ? 'Pending review' : `Effective ${effectiveDate}`}</p>
+            <p className="public-policy__summary">{policy.summary}</p>
+
+            {policy.sections.map(section => (
+              <section key={section.heading}>
+                <h3>{section.heading}</h3>
+                {section.paragraphs?.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+                {section.bullets && (
+                  <ul>
+                    {section.bullets.map(item => <li key={item}>{item}</li>)}
+                  </ul>
+                )}
+              </section>
+            ))}
+
+            {id === 'security' && (
+              <p>
+                <a href="mailto:security@wrfcoin.com">
+                  Email the security team privately
+                </a>
+              </p>
+            )}
+          </section>
+        );
+      })}
     </article>
   );
 }

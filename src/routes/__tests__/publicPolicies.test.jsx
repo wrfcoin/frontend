@@ -10,7 +10,7 @@ jest.unstable_mockModule('../../config/features', () => {
 
 const { default: platformRoutes } = await import('../platformRoutes');
 
-const publicPolicyPaths = ['/terms', '/privacy', '/api-terms', '/security'];
+const publicPolicyPaths = ['/policies', '/terms', '/privacy', '/api-terms', '/security'];
 
 function collectRoutePaths(node, paths = []) {
   if (!React.isValidElement(node)) return paths;

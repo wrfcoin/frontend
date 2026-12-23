@@ -74,7 +74,7 @@ export const LINKS = {
   contributing: 'https://github.com/wrfcoin/core4/blob/main/CONTRIBUTING.md',
   reportBug: SUPPORT_URL,
   signPath: 'https://signpath.org',
-  securityPolicy: '/security',
+  securityPolicy: '/policies#security',
 };
 
 export const JOIN_COMMAND = 'git clone https://github.com/wrfcoin/infra.git wrfcoin/infra && bash wrfcoin/infra/testnet/join.sh';

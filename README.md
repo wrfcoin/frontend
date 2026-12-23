@@ -31,7 +31,7 @@ The public build includes the pages below. Live values depend on the configured 
 | `/forecast-skill` | Published forecast-skill test result for one candidate (station-corrected NOAA GEFS), formatted from a checksum-pinned copy of the `wrfcoin/wrfcomp` results file. Static; payouts are a paper ledger only. |
 | `/connect-station` | Station connection flow; `/earn` is an alias. |
 | `/downloads` | Software catalog (`public/downloads/manifest.json`): the Android APK, the Windows node preview and source, with checksums and verification guidance. |
-| `/terms`, `/privacy`, `/api-terms`, `/security` | Public policies and reporting information. |
+| `/policies` | Terms, privacy, API terms and security reporting, one heading each. `/terms`, `/privacy`, `/api-terms` and `/security` lead to their heading. |
 
 The [route policy](src/config/contractSurfacePolicy.ts) admits the data, onboarding and wallet routes when `VITE_PUBLIC_READONLY_PATHS=true`; the name does not mean the wallet cannot submit a transfer. Home, Downloads and policy pages remain available without that flag. Operator-preview and full-studio modules are not the public product.
 

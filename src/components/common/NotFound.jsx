@@ -23,16 +23,16 @@ const NotFound = () => {
           <h3>Looking for something?</h3>
           <ul>
             <li>
-              <Link to="/terms">Terms</Link>
+              <Link to="/policies#terms">Terms</Link>
             </li>
             <li>
-              <Link to="/security">Security Notice</Link>
+              <Link to="/policies#security">Security Notice</Link>
             </li>
             <li>
-              <Link to="/privacy">Privacy</Link>
+              <Link to="/policies#privacy">Privacy</Link>
             </li>
             <li>
-              <Link to="/api-terms">API Terms</Link>
+              <Link to="/policies#api-terms">API Terms</Link>
             </li>
           </ul>
         </div>

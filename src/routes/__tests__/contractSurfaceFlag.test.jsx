@@ -45,6 +45,7 @@ const CONTRACT_FEATURE_KEYS = new Set([
 
 const PUBLIC_CORE_PATHS = new Set([
   '/',
+  '/policies',
   '/terms',
   '/privacy',
   '/api-terms',
