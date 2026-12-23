@@ -11,6 +11,7 @@ import {
 import ReleaseFacts, { CommandLine, CopyButton } from '../components/downloads/ReleaseFacts';
 import HardwareExpectations from '../components/downloads/HardwareExpectations';
 import { DOWNLOADS_MANIFEST_PATH, fileNameOf, formatBytes, loadDownloadsManifest } from '../services/downloadsManifest';
+import FEATURES from '../config/features';
 import { IS_MAINNET, WRFCOIN_CHAIN_ID } from '../config/network';
 import { SUPPORT_URL } from '../config/community';
 import './PublicDownloadsPage.css';
@@ -477,6 +478,7 @@ export default function PublicDownloadsPage() {
         <>
           <p className="dl-secondary">{IS_MAINNET ? 'Build from the public repositories:' : 'Build on the testnet from the public repositories:'} the Rust node, the backend API, the website and the app.</p>
           <ul className="dl-links">
+            {FEATURES.apiTry && <li><Link to="/try-the-api">Try the API in your browser</Link> <span className="dl-muted">public reads, no wallet needed</span></li>}
             <li><ExternalLink href={LINKS.apiReference}>Node API description</ExternalLink> <span className="dl-muted">OpenAPI file for the node's main routes</span></li>
             <li><ExternalLink href={LINKS.rustSdk}>Rust SDK</ExternalLink> <span className="dl-muted">generated from the backend portal's API description; it does not describe the testnet node's API</span></li>
             <li><span className="dl-strong">Prometheus metrics</span> <span className="dl-muted"><span className="dl-mono">GET /metrics</span> on your node</span></li>

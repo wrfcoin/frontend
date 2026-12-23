@@ -1,0 +1,24 @@
+/* Try the API (/try-the-api). Builds on PublicForecastersPage.css and its --fc-* tokens. */
+.ta-budget { margin: 0 0 16px; padding: 14px 20px; border: 1px solid var(--fc-border); border-radius: var(--fc-r-lg); background: var(--fc-bg-secondary); }
+.ta-budget strong { font-variant-numeric: tabular-nums; }
+.ta-budget p { margin: 4px 0 0; font-size: 0.875rem; color: var(--fc-text-secondary); }
+
+.ta-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ta-list > li { min-width: 0; }
+.ta-card h2 { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+.ta-what { margin: 4px 0 10px; font-size: 0.875rem; color: var(--fc-text-secondary); }
+.ta-path { margin: 0 0 12px; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.ta-page code, .ta-page pre { font-family: var(--fc-mono); font-size: 0.8125rem; color: var(--fc-text); background: none; }
+.ta-get { font-weight: 700; color: var(--fc-text-secondary); }
+.ta-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.ta-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; color: var(--fc-text-secondary); }
+.ta-field select, .ta-field input { min-height: 36px; padding: 6px 10px; border: 1px solid var(--fc-border); border-radius: 8px; background: var(--fc-bg-primary); color: var(--fc-text); font: inherit; }
+.ta-field :is(select, input):focus-visible, .ta-answer pre:focus-visible { outline: 2px solid var(--fc-primary-light); outline-offset: 1px; }
+.ta-hint { margin: 8px 0 0; font-size: 0.8125rem; color: var(--fc-error-light); }
+.ta-curl { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 12px 0; padding: 8px 10px; border: 1px solid var(--fc-border); border-radius: 8px; background: var(--fc-bg-primary); }
+.ta-curl code { min-width: 0; overflow-wrap: anywhere; }
+.ta-curl .fc-copy { flex: none; }
+.ta-meta { margin: 0 0 6px; font-size: 0.8125rem; color: var(--fc-text-secondary); }
+.ta-answer pre { margin: 0; max-height: 320px; overflow: auto; padding: 12px; border: 1px solid var(--fc-border); border-radius: 8px; background: var(--fc-bg-primary); }
+
+@media (max-width: 900px) { .ta-list { grid-template-columns: minmax(0, 1fr); } }
