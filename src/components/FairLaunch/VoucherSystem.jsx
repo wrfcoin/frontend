@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './VoucherSystem.css';
+import { DISCORD_INVITE, SUPPORT_URL } from '../../config/community';
 
 /**
  * VoucherSystem Component
@@ -352,19 +353,18 @@ const VoucherSystem = ({
             <div className="help-content">
               <p>Here are some ways to connect with community members:</p>
               <ul>
-                <li>Join the WRFCoin Discord server</li>
-                <li>Participate in community forums</li>
                 <li>Attend virtual meetups and events</li>
                 <li>Contribute to open-source projects</li>
                 <li>Connect with local weather enthusiasts</li>
               </ul>
               <div className="help-links">
-                <a
-                  href="https://discord.gg/wrfcoin"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Join Discord
+                {DISCORD_INVITE && (
+                  <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer">
+                    Join Discord
+                  </a>
+                )}
+                <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
+                  Ask for help
                 </a>
                 <a href="/community" target="_blank" rel="noopener noreferrer">
                   Browse Community

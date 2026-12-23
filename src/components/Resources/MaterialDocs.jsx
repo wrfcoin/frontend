@@ -753,7 +753,6 @@ When your application is ready for deployment, you can:
 - **Documentation**: Comprehensive guides and API references
 - **Sample Applications**: Example code demonstrating key features
 - **Community Forums**: Connect with other developers
-- **Developer Discord**: Get real-time assistance from the Wrfcoin team
 - **Monthly Webinars**: Learn about new features and best practices
       `,
       updated: 'May 18, 2025',
@@ -1018,10 +1017,8 @@ To minimize these risks:
 
 ## Community and Support
 
-- **Wrfcoin Node Operators Telegram**: Join other node operators for advice and support
 - **GitHub Issues**: Report bugs or suggest improvements
 - **Wrfcoin Forum**: Discuss governance and network updates
-- **Wrfcoin Discord**: Get real-time assistance from the Wrfcoin team
       `,
       updated: 'May 18, 2025',
     },
