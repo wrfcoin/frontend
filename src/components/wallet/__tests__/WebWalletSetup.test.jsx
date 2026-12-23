@@ -441,3 +441,106 @@ it('imports the shared 24-word wallet and reopens it with the same address', asy
   fireEvent.click(screen.getByRole('button', { name: 'Unlock Wallet' }));
   await waitFor(() => expect(done).toHaveBeenCalledWith(vector24.address));
 });
+
+// An earlier version of the site saved a wallet under localStorage['wrfcoin_wallet']. It can be the only copy.
+describe('an old saved wallet record', () => {
+  const OLD_KEY = 'wrfcoin_wallet';
+  const RECORDS = {
+    // Unusual spacing on purpose: the record must stay the same byte for byte.
+    'without words': `{ "type": "created",  "address": "0x${'44'.repeat(20)}" }`,
+    'with words': `{ "type":"imported", "address": "${vector24.address}",\n "mnemonic": "${vector24.mnemonic}" }`,
+  };
+  const kinds = Object.keys(RECORDS);
+  const setup = async button => {
+    render(<PublicWalletSetupProvider><WebWalletSetup onComplete={done} /></PublicWalletSetupProvider>);
+    await screen.findByRole('button', { name: button });
+  };
+  const walletPage = async () => {
+    const auto = jest.spyOn(walletProviderManager, 'autoConnect');
+    render(<MemoryRouter><FirstPartyWalletProvider><OwnWalletAddress /></FirstPartyWalletProvider></MemoryRouter>);
+    await waitFor(() => expect(auto).toHaveBeenCalled());
+    await auto.mock.results[0].value;
+    auto.mockRestore();
+  };
+  // A new tab: nothing in memory, an empty session storage, the same localStorage.
+  const newTab = async () => {
+    cleanup(); await walletProviderManager.disconnect(); walletManager.lockWallet(); clearAuthToken(); sessionStorage.clear();
+  };
+  const isUntouched = kind => expect(localStorage.getItem(OLD_KEY) === RECORDS[kind]).toBe(true);
+  beforeEach(() => { walletProviderManager.autoConnect.mockRestore(); });
+
+  it.each(kinds)('%s: opening setup, again and in new tabs, leaves it exactly as it was', async kind => {
+    localStorage.setItem(OLD_KEY, RECORDS[kind]);
+    for (let visit = 0; visit < 3; visit += 1) {
+      await setup('Create New Wallet');
+      expect(screen.queryAllByRole('note')).toHaveLength(kind === 'without words' ? 1 : 0);
+      isUntouched(kind);
+      cleanup();
+      await setup('Create New Wallet');
+      isUntouched(kind);
+      await newTab();
+    }
+  });
+
+  it.each(kinds.flatMap(kind => ['create', 'import', 'unlock'].map(how => [kind, how])))('%s: to %s another wallet keeps it', async (kind, how) => {
+    localStorage.setItem(OLD_KEY, RECORDS[kind]);
+    if (how === 'unlock') {
+      await saveVault(vector.mnemonic, vector.address, password);
+      await setup('Unlock Wallet');
+      fireEvent.change(screen.getByLabelText('Browser password'), { target: { value: password } });
+      fireEvent.click(screen.getByRole('button', { name: 'Unlock Wallet' }));
+    } else {
+      await setup('Create New Wallet');
+      await prepare(how); verify(); fireEvent.click(screen.getByRole('button', { name: 'Save and Connect Wallet' }));
+    }
+    await waitFor(() => expect(done).toHaveBeenCalledWith(vector.address));
+    isUntouched(kind);
+    // The tab goes on with the wallet just opened, not with the old one.
+    expect(getSecureWallet().address).toBe(vector.address);
+    cleanup();
+    await walletPage();
+    expect(walletProviderManager.getLoginIdentity().address).toBe(vector.address);
+    await newTab();
+    isUntouched(kind);
+  });
+
+  it('with words: a plain visit to the wallet page signs nobody in, now and in a new tab', async () => {
+    localStorage.setItem(OLD_KEY, RECORDS['with words']);
+    for (let visit = 0; visit < 2; visit += 1) {
+      await walletPage();
+      expect(login).not.toHaveBeenCalled();
+      expect(walletProviderManager.getActiveProvider()).toBeNull();
+      isUntouched('with words');
+      await newTab();
+    }
+  });
+
+  it('with words and the old "last used" marker: the first visit connects as before, a new tab does not', async () => {
+    localStorage.setItem(OLD_KEY, RECORDS['with words']);
+    localStorage.setItem('wrfcoin_active_provider', 'custom');
+    login.mockResolvedValue({ token: 'synthetic-login-token' });
+    await walletPage();
+    await waitFor(() => expect(login).toHaveBeenCalledTimes(1));
+    expect(login.mock.calls[0][0]).toBe(vector24.address);
+    await newTab();
+    await walletPage();
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(walletProviderManager.getActiveProvider()).toBeNull();
+  });
+
+  it('this tab\'s own copy cannot be read: no wallet, never the old one in its place', async () => {
+    localStorage.setItem(OLD_KEY, RECORDS['with words']);
+    sessionStorage.setItem('wrfcoin_wallet_secure', '{broken');
+    secureStorage.setActiveProvider('custom');
+    expect(getSecureWallet() === null).toBe(true);
+    await walletPage();
+    expect(login).not.toHaveBeenCalled();
+    expect(walletProviderManager.getActiveProvider()).toBeNull();
+  });
+
+  it('an old imported record is kept as well', () => {
+    localStorage.setItem('wrfcoin_wallet_imported', '{ "a": 1 }');
+    secureStorage.setSecureImportedWallet({ address: vector.address, publicKey: 'ab' });
+    expect(localStorage.getItem('wrfcoin_wallet_imported')).toBe('{ "a": 1 }');
+  });
+});

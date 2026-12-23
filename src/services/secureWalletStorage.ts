@@ -36,35 +36,32 @@ function decryptPayload<T>(raw: string | null): T | null {
   }
 }
 
+/**
+ * This tab's wallet. An older version of the site saved a wallet in localStorage['wrfcoin_wallet'], sometimes the only
+ * copy there is, so neither saving nor reading a wallet here moves, changes or deletes that record. Only the person
+ * may remove it.
+ */
 export function setSecureWallet(payload: unknown): void {
   if (!canUseStorage()) return;
   sessionStorage.setItem(WALLET_KEY, encryptPayload(payload));
-  localStorage.removeItem('wrfcoin_wallet');
 }
 
+/** This tab's wallet or, when the tab has none, the old saved record, read where it is. */
 export function getSecureWallet<T = Record<string, unknown>>(): T | null {
   if (!canUseStorage()) return null;
-  const inSession = decryptPayload<T>(sessionStorage.getItem(WALLET_KEY));
-  if (inSession) return inSession;
-
-  const legacy = localStorage.getItem('wrfcoin_wallet');
-  if (legacy) {
-    try {
-      const parsed = JSON.parse(legacy) as T;
-      setSecureWallet(parsed);
-      return parsed;
-    } catch {
-      return null;
-    }
+  const inSession = sessionStorage.getItem(WALLET_KEY);
+  // A copy that cannot be read is no wallet: the old record may be a different one, so it never takes its place.
+  if (inSession) return decryptPayload<T>(inSession);
+  try {
+    return JSON.parse(localStorage.getItem('wrfcoin_wallet') ?? 'null') as T | null;
+  } catch {
+    return null;
   }
-
-  return null;
 }
 
 export function setSecureImportedWallet(payload: unknown): void {
   if (!canUseStorage()) return;
   sessionStorage.setItem(IMPORTED_KEY, encryptPayload(payload));
-  localStorage.removeItem('wrfcoin_wallet_imported');
 }
 
 export function getSecureImportedWallet<T = Record<string, unknown>>(): T | null {
