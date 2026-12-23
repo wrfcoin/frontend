@@ -81,7 +81,7 @@ const PublicTestnetLandingPage = () => {
           )}
           {enabled('/connect-station') && (
             <Link className="ws-secondary" to="/connect-station">
-              Share weather data <span aria-hidden="true">↗</span>
+              Share weather data <span aria-hidden="true">→</span>
             </Link>
           )}
         </div>
@@ -110,7 +110,7 @@ const PublicTestnetLandingPage = () => {
             )}
           </p>
         )}
-        <details>
+        <details open>
           <summary>The chain right now</summary>
           {stats.state === 'loading' && <p role="status">Reading live numbers from the testnet…</p>}
           {stats.state === 'unavailable' && (

@@ -75,7 +75,7 @@ describe('PublicTestnetLandingPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('12,345')).toBeInTheDocument();
+    expect(await screen.findByText('12,345')).toBeVisible();
     expect(screen.getByText('2')).toBeInTheDocument();
     expect(
       document.querySelector('time[datetime="2026-09-09T04:05:06.000Z"]'),
@@ -95,7 +95,7 @@ describe('PublicTestnetLandingPage', () => {
     mockEdge(() => Promise.resolve({ ok: false, status: 404, json: async () => ({}) }));
     renderPage();
 
-    expect(await screen.findByText(/Live numbers unavailable/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Live numbers unavailable/i)).toBeVisible();
     // Keep illustrative steps out of the live data assertion.
     expect(document.querySelector('details dd')).toBeNull();
     expect(document.querySelector('details')).not.toHaveTextContent(/\d/);
@@ -111,7 +111,7 @@ describe('PublicTestnetLandingPage', () => {
 
     renderPage();
 
-    expect(await screen.findByText('12,345')).toBeInTheDocument();
+    expect(await screen.findByText('12,345')).toBeVisible();
     expect(screen.getByText('unavailable')).toBeInTheDocument();
     expect(document.querySelector('time')).not.toBeInTheDocument();
   });
@@ -120,7 +120,8 @@ describe('PublicTestnetLandingPage', () => {
     mockEdge(() => new Promise(() => {}));
     renderPage();
 
-    expect(screen.getByText(/Reading live numbers from the testnet/i)).toBeInTheDocument();
+    expect(screen.getByText('The chain right now').closest('details')).toHaveAttribute('open');
+    expect(screen.getByText(/Reading live numbers from the testnet/i)).toBeVisible();
   });
 
   it('prioritizes the map and station instead of repeating the menu, retaining forecast, help, faucet and policy links', async () => {
@@ -133,7 +134,9 @@ describe('PublicTestnetLandingPage', () => {
       .map(link => link.getAttribute('href'));
     expect(document.querySelector('.public-testnet__cards')).toBeNull();
     expect(screen.getByRole('link', { name: 'Explore the map' })).toHaveAttribute('href','/map');
-    expect(screen.getByRole('link', { name: 'Share weather data' })).toHaveAttribute('href','/connect-station');
+    const share = screen.getByRole('link', { name: 'Share weather data' });
+    expect(share).toHaveAttribute('href', '/connect-station');
+    expect(share).toHaveTextContent('Share weather data →');
     expect(screen.getByRole('link', { name: 'Make a forecast' })).toHaveAttribute('href','/forecast/new');
     expect(screen.getByRole('link', { name: 'Why use computing power for weather?' })).toHaveAttribute('href','/useful-work');
     expect(screen.getByRole('link', { name: 'Get test coins' })).toHaveAttribute('href', '/onboarding');
