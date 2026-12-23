@@ -4,6 +4,7 @@ import './PublicPolicyPage.css';
 import { IS_MAINNET } from '../config/network';
 import { PUBLIC_POLICY_LINKS } from '../config/publicNavigation';
 import { useHeadingFromHash } from '../hooks/useHeadingFromHash';
+import { PAGE_COUNTS_ON } from '../services/pageCounts';
 
 type PolicySection = {
   heading: string;
@@ -17,6 +18,8 @@ type Policy = {
   sections: PolicySection[];
 };
 
+/** Shown in exactly the builds that count (src/services/pageCounts.ts). */
+export const PAGE_COUNTS_NOTICE = 'We count how often each page is opened per day. We do not record who opened it, and we count nothing when your browser asks not to be tracked.';
 const effectiveDate = 'August 16, 2026';
 
 const policies: Record<string, Policy> = {
@@ -74,6 +77,7 @@ const policies: Record<string, Policy> = {
           'Station participation may process a station identifier, owner wallet address, approximate or precise location, weather observations, hardware details, and provider credentials needed to connect the station.',
           'Public blockchain data, including addresses, transactions, contributions, approvals, and rewards, may be visible permanently and cannot be deleted like an ordinary account record.',
           'The browser stores interface preferences and limited workflow/session state locally on your device. You can clear it with your browser controls.',
+          ...(PAGE_COUNTS_ON ? [PAGE_COUNTS_NOTICE] : []),
         ],
       },
       {

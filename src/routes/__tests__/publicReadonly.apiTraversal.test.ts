@@ -292,6 +292,8 @@ describe('Stage 1.5 API traversal', () => {
       // Official weather warnings for a 0.1 degree square: no login, the push address or topic is all there is.
       '^/api/area-warnings/subscriptions$',
       '^/api/area-warnings/unsubscribe$',
+      // Private page counts: one word as plain text, no login and nothing about the visitor.
+      '^/api/page-counts$',
       '^/api/notifications/subscriptions$',
       '^/api/notifications/subscriptions/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/test$',
       '^/api/notifications/unsubscribe$',

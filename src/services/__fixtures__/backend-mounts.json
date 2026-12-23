@@ -1,6 +1,6 @@
 {
-  "backendCommit": "e4c401043394ea26b0d5db4433d09857d8805d5c",
-  "backendShortSha": "e4c401043394",
+  "backendCommit": "731e46345703943543f756be50c9ceccc2acb1cd",
+  "backendShortSha": "731e46345703",
   "sourcePath": "server/enhanced_unified_api_optimized.ts",
   "families": [
     "achievement",
@@ -55,6 +55,7 @@
     "onboarding",
     "operators",
     "oracle",
+    "page-counts",
     "performance",
     "privacy",
     "proofs",
@@ -86,5 +87,5 @@
     "wallet-auth",
     "weather"
   ],
-  "checksum": "01916a0aec9ba7311c960745e782173d82b8e3c60ebe8fd85290a664ed20e3c6"
+  "checksum": "c822018d1a1ad1ecfc0f07251f20b3d85e243cd8d1309562fdd8b528936b3a97"
 }

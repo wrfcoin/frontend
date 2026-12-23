@@ -9,6 +9,7 @@ import {
 } from 'react-router-dom';
 import './utils/errorHandler';
 import { retryDynamicImport } from './utils/retryDynamicImport.js';
+import { usePageCount } from './services/pageCounts';
 
 // Progressive loading components
 import LoadingSpinner from './components/Loading/LoadingSpinner';
@@ -72,6 +73,7 @@ function AppContent() {
   const [wsClient, setWsClient] = useState(null);
   const [appLoaded, setAppLoaded] = useState(false);
   const location = useLocation();
+  usePageCount(location.pathname);
   const { isFeatureEnabled } = useCapabilitiesContext();
   const navigate = useNavigate();
   const validatorOpsReadiness = useFeatureReadiness('validatorOps');
