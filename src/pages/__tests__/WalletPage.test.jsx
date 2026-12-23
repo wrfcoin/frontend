@@ -19,6 +19,8 @@ await jest.unstable_mockModule('../PasskeyWalletPage', () => ({ default: () => <
 const { default: walletRoutes } = await import('../../routes/walletRoutes');
 const { setSecureWallet, setSecureImportedWallet } = await import('../../services/secureWalletStorage');
 const { holdsNoPhraseWallet } = await import('../../services/walletVault');
+// The first mount would wait for this lazy page: that can take longer than waitFor's 1 s default on a busy machine.
+beforeAll(async () => { await import('../WalletPage'); }, 30_000);
 const { setAuthToken, clearAuthToken } = await import('../../services/authTokenStore');
 
 const PHRASE = `0x${'a1'.repeat(20)}`;

@@ -19,6 +19,8 @@ jest.unstable_mockModule('../../components/common/PageWrapper', () => ({ default
 const { walletProviderManager } = await import('../../services/walletProviders/WalletProviderManager.js');
 const { setActiveProvider, getActiveProvider } = await import('../../services/secureWalletStorage');
 const { default: walletRoutes } = await import('../walletRoutes');
+// The first mount would wait for this lazy page: about 0.8 s alone, over findBy's 1 s default on a busy machine.
+beforeAll(async () => { await import('../../pages/GetStartedPage'); }, 30_000);
 afterEach(async () => { cleanup(); await walletProviderManager.disconnect(); sessionStorage.clear(); localStorage.clear(); delete window.ethereum; });
 it('internal onboarding preserves its retained generic browser provider', async () => {
   const address = `0x${'c'.repeat(40)}`;

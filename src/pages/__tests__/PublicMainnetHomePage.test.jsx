@@ -12,6 +12,7 @@ const ENV = {
 };
 Reflect.set(globalThis, '__VITE_ENV__', { ...ENV });
 const { default: dashboardRoutes } = await import('../../routes/dashboardRoutes');
+await import('../PublicMainnetHomePage'); // lazy on "/": the first test must not wait for it within findBy's 1 s
 const { LAUNCH } = await import('../PublicMainnetLaunchPage');
 const { MAINNET_FACTS } = await import('../../config/mainnetFacts');
 const { publicNavEntriesFor } = await import('../../config/publicNavigation');
