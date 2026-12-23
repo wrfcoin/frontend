@@ -35,13 +35,14 @@ it.each(['reduced motion', 'save data'])(
     if (preference === 'save data')
       Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } });
     else window.matchMedia = () => ({ matches: true });
-    const { loader, instance } = setup();
+    const { loader, instance, mount } = setup();
     visible(true);
     expect(loader).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: /Verify/ }));
     expect(screen.getByRole('button', { name: /Verify/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Play animation' }));
     await waitFor(() => expect(instance.play).toHaveBeenCalled());
+    expect(mount.mock.calls[0][1].state.step).toBe(1);
   },
 );
 
