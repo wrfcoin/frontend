@@ -3,6 +3,7 @@ import { Route, Navigate } from 'react-router-dom';
 import lazy from './lazyImport';
 import PageWrapper from '../components/common/PageWrapper';
 import DeprecatedRedirect from '../components/common/DeprecatedRedirect';
+import FirstPartyWalletProvider from '../components/wallet/FirstPartyWalletProvider';
 import FEATURES from '../config/features';
 import PublicTestnetLandingPage from '../pages/PublicTestnetLandingPage';
 import { isFullStudioEnabled } from '../config/contractSurfacePolicy';
@@ -37,7 +38,7 @@ export default function dashboardRoutes() {
     />
 
     {/* Dashboard (moved from /) */}
-    <Route path="/dashboard" element={<PageWrapper tabType="dashboard"><NewDashboard /></PageWrapper>} />
+    <Route path="/dashboard" element={<PageWrapper tabType="dashboard"><FirstPartyWalletProvider><NewDashboard /></FirstPartyWalletProvider></PageWrapper>} />
     <Route path="/dashboard/legacy" element={<DeprecatedRedirect to="/dashboard" />} />
     <Route path="/dashboard/optimized" element={<Navigate to="/dashboard" replace />} />
 

@@ -68,6 +68,11 @@ async function mountDashboardRoutes(isFullStudioEnabledRaw) {
       },
     }));
 
+    jest.unstable_mockModule('../../components/wallet/FirstPartyWalletProvider', () => ({
+      __esModule: true,
+      default: ({ children }) => children,
+    }));
+
     jest.unstable_mockModule('../../components/common/PageWrapper', () => ({
       __esModule: true,
       default: ({ children }) => <div data-testid="page-wrapper">{children}</div>,
