@@ -2,12 +2,11 @@ import { WrfAlert, WrfCard, WrfStatCard } from '../components/DesignSystem';
 import { categoryColors, primary, success, warning } from '../components/DesignSystem/tokens';
 import vendoredSummary from '../data/forecastSkill/summary.json';
 import vendoredSource from '../data/forecastSkill/summary.source.json';
-import { useForecasterThemeVars } from './publicForecastersShared';
 import './PublicForecastersPage.css';
 import './PublicForecastSkillPage.css';
 
 /**
- * Forecast skill (/forecast-skill; owner ruling 2026-11-24): the published result of the wrfcomp forecast
+ * Forecast skill, the "Research" part of /forecasters (PublicForecastResultsPage; owner ruling 2026-11-24): the published result of the wrfcomp forecast
  * competition harness for one candidate, as a static page.
  *
  * It reads nothing over the network. Every figure is formatted from src/data/forecastSkill/summary.json, a
@@ -126,7 +125,7 @@ function YearSection({ y }) {
       component="section"
       aria-label={`Results for ${y.year}`}
       className="fc-section"
-      header={<div className="fc-section-head"><h2>{title}</h2><span className="fc-count">{tally(y)} passed · needs {count(y.required)}</span></div>}
+      header={<div className="fc-section-head"><h3>{title}</h3><span className="fc-count">{tally(y)} passed · needs {count(y.required)}</span></div>}
       noPadding
     >
       <div className="fs-scroll">
@@ -151,7 +150,6 @@ function YearSection({ y }) {
 }
 
 export function ForecastSkillView({ summary, source }) {
-  const themeVars = useForecasterThemeVars();
   const years = yearsOf(summary);
   const stations = years[0]?.quarters[0]?.references?.[REFERENCES[0][0]]?.n_stations;
   const commit = typeof source?.commit === 'string' ? source.commit : '';
@@ -160,10 +158,12 @@ export function ForecastSkillView({ summary, source }) {
   const first = years[0];
 
   return (
-    <div className="public-read-page fc-page fs-page" data-testid="public-forecast-skill" style={themeVars}>
+    <div className="fs-page" data-testid="public-forecast-skill">
       <header className="fc-head">
         <div>
-          <h1>Forecast skill</h1>
+          <p className="fc-note" data-testid="forecast-skill-separate">
+            A separate study of one computer model, with its own dates and baseline. Its result is not the score of anyone listed above.
+          </p>
           <p className="fc-lede">
             Can a forecast beat NOAA&apos;s own? We tested one candidate: NOAA&apos;s GEFS forecast, corrected for each station from
             its recent verified errors. For temperature and dewpoint 1 to 6 hours ahead, it also uses the airport station&apos;s own
@@ -198,7 +198,7 @@ export function ForecastSkillView({ summary, source }) {
         aria-label="Recent airport observation checks"
         className="fc-section"
         data-testid="forecast-skill-recent-checks"
-        header={<div className="fc-section-head"><h2>Recent airport checks (Dec 2026)</h2><span className="fc-count">2 registered targets · read-only</span></div>}
+        header={<div className="fc-section-head"><h3>Recent airport checks (Dec 2026)</h3><span className="fc-count">2 registered targets · read-only</span></div>}
         noPadding
       >
         <div className="fs-scroll">
@@ -236,7 +236,7 @@ export function ForecastSkillView({ summary, source }) {
       </WrfCard>
 
       <div className="fc-grid-2">
-        <WrfCard component="section" aria-label="The rules" className="fc-section" header={<div className="fc-section-head"><h2>The rules</h2></div>}>
+        <WrfCard component="section" aria-label="The rules" className="fc-section" header={<div className="fc-section-head"><h3>The rules</h3></div>}>
           <ol className="fs-list">
             <li>One locked scoring harness scores every candidate the same way.</li>
             <li>
@@ -246,7 +246,7 @@ export function ForecastSkillView({ summary, source }) {
             <li>A second, untouched year must confirm the result.</li>
           </ol>
         </WrfCard>
-        <WrfCard component="section" aria-label="Run it yourself" className="fc-section" header={<div className="fc-section-head"><h2>Run it yourself</h2></div>}>
+        <WrfCard component="section" aria-label="Run it yourself" className="fc-section" header={<div className="fc-section-head"><h3>Run it yourself</h3></div>}>
           <p className="fs-text">
             The harness, the rules and every record behind this page are public:{' '}
             <a className="fc-guide" href={REPO_URL} target="_blank" rel="noreferrer">github.com/wrfcoin/wrfcomp</a> and its{' '}

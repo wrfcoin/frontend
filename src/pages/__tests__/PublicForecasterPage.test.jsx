@@ -64,7 +64,7 @@ test('renders totals, recent decisions and the honest skill placeholders from th
   expect(screen.getByTestId('forecaster-series')).toBeInTheDocument();
   expect(document.body.textContent).not.toContain(FULL);
   expect(screen.queryByRole('link', { name: 'Open your wallet activity' })).toBeNull();
-  expect(screen.getByRole('link', { name: '← All forecasters' })).toHaveAttribute('href', '/forecasters');
+  expect(screen.getByRole('link', { name: '← All forecasters' })).toHaveAttribute('href', '/forecasters#forecasters');
 });
 
 test('the wallet\'s own record shows the full address, You, and a link to the wallet activity', async () => {

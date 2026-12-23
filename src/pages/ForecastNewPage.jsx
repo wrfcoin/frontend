@@ -273,7 +273,7 @@ export default function ForecastNewPage() {
       </header>
 
       {open === 'loading' ? <p className="fc-note">Loading…</p> : null}
-      {open === 'closed' ? <WrfAlert severity="info" role="status" className="ch-notice">Website forecasts are not open yet. They switch on when the network is ready; see <Link to="/forecast-check">how forecasts score</Link> in the meantime.</WrfAlert> : null}
+      {open === 'closed' ? <WrfAlert severity="info" role="status" className="ch-notice">Website forecasts are not open yet. They switch on when the network is ready; see <Link to="/forecasters#accuracy">how forecasts score</Link> in the meantime.</WrfAlert> : null}
       {open === 'error' ? <WrfAlert severity="info" role="status" className="ch-notice">Forecasts are unavailable right now. Try again in a minute.</WrfAlert> : null}
 
       {walletNotice ? <ForecastWalletNotice you={you} canSign={canSign} saved={savedWallets} /> : null}
@@ -350,7 +350,7 @@ export default function ForecastNewPage() {
               Your forecast is {fmtValue(done.value, done.variable)}, {done.leadHours} h ahead.{' '}
               {done.commitTxHash && <>Commit transaction <TxLink hash={done.commitTxHash} />. </>}
               The server attempts the reveal after the commitment is included. You can close this tab. Check My forecasts for progress.
-              After <When value={new Date(done.validAt * 1000).toISOString()} withTime /> see <Link to="/forecast-check">Forecast check</Link> for available scores.
+              After <When value={new Date(done.validAt * 1000).toISOString()} withTime /> see <Link to="/forecasters#accuracy">Forecast results</Link> for available scores.
             </WrfAlert>
           ) : null}
           <ForecastDailyStreak rows={mine.rows} />

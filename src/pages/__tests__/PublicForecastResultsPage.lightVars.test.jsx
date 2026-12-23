@@ -14,13 +14,13 @@ import { textPrimary, textPrimaryLight, bgSecondary, bgSecondaryLight } from '..
 let isDark = true;
 const actualTheme = await import('../../theme/ThemeProvider');
 await jest.unstable_mockModule('../../theme/ThemeProvider', () => ({ ...actualTheme, useIsDarkTheme: () => isDark }));
-const { default: ListPage } = await import('../PublicForecastersPage');
+const { default: ListPage } = await import('../PublicForecastResultsPage');
 const { default: RecordPage } = await import('../PublicForecasterPage');
 beforeEach(() => { globalThis.fetch = jest.fn(() => new Promise(() => {})); });
 afterEach(cleanup);
 
 const pages = [
-  ['leaderboard', 'public-forecasters', () => render(<MemoryRouter><ListPage /></MemoryRouter>)],
+  ['results page', 'forecast-results', () => render(<MemoryRouter><ListPage /></MemoryRouter>)],
   ['track record', 'public-forecaster', () => render(
     <MemoryRouter initialEntries={['/forecasters/c_0123456789abcdef01234567']}>
       <Routes><Route path="/forecasters/:profileKey" element={<RecordPage />} /></Routes>

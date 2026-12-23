@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 Reflect.set(globalThis, '__VITE_ENV__', { VITE_WRFCOIN_CHAIN_ID: '111', VITE_WRFCOIN_NETWORK_ID: 'mainnet' });
 const pages = {
-  Forecasters: (await import('../PublicForecastersPage')).default,
+  'Forecast results': (await import('../PublicForecastResultsPage')).default,
   Competitions: (await import('../PublicForecastGamesPage')).default,
   Governance: (await import('../PublicGovernancePage')).default,
   Nodes: (await import('../PublicNetworkNodesPage')).default,

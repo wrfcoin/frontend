@@ -18,7 +18,7 @@ const { default: PublicTestnetLandingPage } = await import('../pages/PublicTestn
 const { PublicGovernanceListPage } = await import('../pages/PublicGovernancePage');
 const { default: PublicPolicyPage } = await import('../pages/PublicPolicyPage');
 const { default: PublicDownloadsPage } = await import('../pages/PublicDownloadsPage');
-const { default: PublicForecastersPage } = await import('../pages/PublicForecastersPage');
+const { default: PublicForecastersPage } = await import('../pages/PublicForecastResultsPage');
 const { default: PublicCompetitionsPage } = await import('../pages/PublicForecastGamesPage');
 const { default: PublicMainnetLaunchPage } = await import('../pages/PublicMainnetLaunchPage');
 

@@ -1,0 +1,14 @@
+/* Forecast results (/forecasters): three parts on the public forecaster page shell. */
+.fr-page h1 { margin: 0; font-size: 1.875rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; }
+.fr-links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; }
+.fr-part { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--fc-border); }
+.fr-part > h2 { margin: 0 0 8px; font-size: 1.5rem; font-weight: 600; line-height: 1.3; scroll-margin-top: 16px; }
+/* Focused by the page after a link to it, never with Tab: no ring needed. */
+.fr-part > h2:focus { outline: none; }
+@media (max-width: 720px) {
+  .fr-page h1 { font-size: 1.5rem; }
+  .fr-part > h2 { font-size: 1.25rem; }
+}
+/* Links in small text: the page's own link colour, and underlined where they sit among other text. */
+.fr-page .fc-note a { color: var(--fc-primary-light); }
+.fr-page .fv-head-cell .fc-guide { text-decoration: underline; }
