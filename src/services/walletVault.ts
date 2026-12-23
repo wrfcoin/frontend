@@ -125,19 +125,18 @@ export function readVault(): WalletVaultRecord | null {
 
 /**
  * Encrypt the words under the password and store them. Refuses to replace a vault that holds a DIFFERENT
- * address unless `replace` is set (the caller must have made the user confirm that).
+ * address, or a record it cannot read (see replaceUnreadableVault). There is no way past either.
  */
 export async function saveVault(
   mnemonic: string,
   address: string,
   password: string,
-  { replace = false }: { replace?: boolean } = {},
 ): Promise<void> {
   if (password.length < 8) throw new Error('The password must be at least 8 characters');
   subtle();
   return withVaultLock(async () => {
     const before = localStorage.getItem(VAULT_KEY);
-    if (before !== null && !replace) {
+    if (before !== null) {
       const existing = readVault();
       if (!existing) throw new Error('This browser holds a wallet record it cannot read; nothing was replaced');
       if (existing.address.toLowerCase() !== address.toLowerCase()) {
@@ -180,6 +179,10 @@ async function writeRecord(mnemonic: string, address: string, password: string, 
 // The record may be the only trace of someone's wallet, so it is never dropped. A wallet saved in its place (the
 // restored one, or a new one for a person who no longer has the words) first gets the damaged record copied, byte
 // for byte, under its own dated name. Without a proven copy nothing is replaced.
+//
+// This site only ever wrote encrypted words under this name, but what is damaged cannot be vouched for, and a copy
+// whose words part survived is as good as the wallet to someone who guesses the password. So treat a copy as a
+// secret: never show, send or log what is in it. A page may name it and offer to remove it.
 
 const UNREADABLE_COPY_PREFIX = 'wrfcoin_wallet_unreadable_';
 /** `wrfcoin_wallet_unreadable_2026-12-23T12-00-00Z`, with `_2`, `_3` when that second is taken. */

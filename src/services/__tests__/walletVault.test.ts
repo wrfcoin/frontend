@@ -130,7 +130,7 @@ describe('wallet vault writes and address binding (frontend#438 review)', () => 
     expect(vault.readVault()?.address).toBe(winner);
   }, 60000);
 
-  it('a present but unreadable record (below the iteration floor) is never replaced without confirmation', async () => {
+  it('a present but unreadable record (below the iteration floor) is never replaced by a save', async () => {
     await vault.saveVault(VECTOR.mnemonic, VECTOR.address, 'correct horse 1');
     const weakened = JSON.stringify({ ...vault.readVault()!, kdf: { ...vault.readVault()!.kdf, iterations: 1000 } });
     localStorage.setItem(KEY, weakened);
@@ -139,9 +139,14 @@ describe('wallet vault writes and address binding (frontend#438 review)', () => 
     localStorage.setItem(KEY, '{not json');
     await expect(vault.saveVault(VECTOR.mnemonic, VECTOR.address, 'correct horse 1')).rejects.toThrow('cannot read');
     expect(localStorage.getItem(KEY)).toBe('{not json');
-    // Explicit confirmation (the caller asked the user) replaces it.
-    await vault.saveVault(VECTOR.mnemonic, OTHER, 'correct horse 1', { replace: true });
-    expect(vault.readVault()?.address).toBe(OTHER);
+  }, 60000);
+
+  it('a readable wallet is never overwritten by another one, whatever a caller passes', async () => {
+    await vault.saveVault(VECTOR.mnemonic, VECTOR.address, 'correct horse 1');
+    const before = localStorage.getItem(KEY);
+    const save = vault.saveVault as (...args: unknown[]) => Promise<void>;
+    await expect(save(VECTOR.mnemonic, OTHER, 'correct horse 1', { replace: true })).rejects.toThrow('already holds another wallet');
+    expect(localStorage.getItem(KEY)).toBe(before);
   }, 60000);
 
   it('a wallet written by another tab while this save derives its key is kept; this save is refused', async () => {
