@@ -186,6 +186,8 @@ const WeatherMap = () => {
       .map(buildWeatherStationViewModel)
       .filter(stationHasCoordinates);
   }, [snapshotsQuery.data, stationsQuery.data]);
+  // A failed read is not "no stations"; stations read earlier stay on screen.
+  const listFailed = stationsQuery.isError && stations.length === 0;
 
   const layers = [
     { id: 'stations', label: 'Stations', color: '#22C55E' },
@@ -232,7 +234,7 @@ const WeatherMap = () => {
       <div className="map-header">
         <h3>Weather Network</h3>
         <div className="station-count">
-          <span className="count-number">{onlineCount}</span>
+          <span className="count-number">{listFailed ? '—' : onlineCount}</span>
           <span className="count-label">Active Stations</span>
         </div>
       </div>
@@ -241,7 +243,11 @@ const WeatherMap = () => {
         <div style={{ padding: 24, color: '#CBD5E1' }}>Loading live station map...</div>
       )}
 
-      {!stationsQuery.isLoading && stations.length === 0 && (
+      {listFailed && (
+        <div role="alert" style={{ padding: 24, color: '#CBD5E1' }}>The stations could not be loaded. Please try again in a minute.</div>
+      )}
+
+      {!stationsQuery.isLoading && !listFailed && stations.length === 0 && (
         <div style={{ padding: 24, color: '#CBD5E1' }}>No stations connected yet.</div>
       )}
 

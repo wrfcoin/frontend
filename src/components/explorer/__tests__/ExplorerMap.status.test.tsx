@@ -16,9 +16,10 @@ const SLATE = '#94A3B8';
 
 type Station = { id: string; name: string; latitude: number; longitude: number; status: string };
 let stations: Station[] = [];
+let isError = false;
 
 await jest.unstable_mockModule('../../../hooks/api/useWeatherQueries', () => ({
-  useWeatherStationsWithCoords: () => ({ data: stations, isLoading: false }),
+  useWeatherStationsWithCoords: () => ({ data: stations, isLoading: false, isError }),
   useLatestObservations: () => ({ data: [], isLoading: false }),
 }));
 
@@ -84,5 +85,25 @@ describe('/explore map station status', () => {
     fireEvent.click(screen.getByTestId('marker'));
     expect(screen.getByText(label)).toBeTruthy();
     expect(screen.queryByText('Offline')).toBeNull();
+  });
+});
+
+describe('when the station list cannot be read', () => {
+  afterEach(() => { cleanup(); isError = false; });
+  it('says so, and never that there are no stations', () => {
+    isError = true;
+    renderMap([]);
+    expect(screen.getByRole('alert').textContent).toMatch(/could not be loaded/);
+    expect(screen.queryByText(/No weather stations/)).toBeNull();
+  });
+  it('keeps the stations it already had', () => {
+    isError = true;
+    renderMap([{ id: 'a', name: 'Station a', latitude: 46.8, longitude: -92.1, status: 'live' }]);
+    expect(screen.getAllByTestId('marker')).toHaveLength(1);
+  });
+  it('an empty list that was read still says there are none', () => {
+    renderMap([]);
+    expect(screen.getByText(/No weather stations/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

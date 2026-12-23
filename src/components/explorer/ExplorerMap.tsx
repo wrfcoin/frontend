@@ -216,7 +216,7 @@ const ExplorerMap: React.FC = () => {
   const [searchParams] = useSearchParams();
   const isMobile = useMediaQuery('(max-width: 768px)');
 
-  const { data: apiStations, isLoading } = useWeatherStationsWithCoords();
+  const { data: apiStations, isLoading, isError } = useWeatherStationsWithCoords();
   const stations = useMemo(() => apiStations, [apiStations]);
 
   const [selectedStationId, setSelectedStationId] = useState<string | null>(
@@ -269,7 +269,11 @@ const ExplorerMap: React.FC = () => {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '60vh', gap: 2 }}>
         <PlaceIcon sx={{ fontSize: 48, color: colors.text.secondary }} />
-        <Typography sx={{ color: colors.text.secondary }}>No weather stations with location data available</Typography>
+        {isError ? (
+          <Typography role="alert" sx={{ color: colors.text.secondary }}>The stations could not be loaded. Please try again in a minute.</Typography>
+        ) : (
+          <Typography sx={{ color: colors.text.secondary }}>No weather stations with location data available</Typography>
+        )}
       </Box>
     );
   }

@@ -14,9 +14,11 @@ const AMBER = '#F59E0B';
 const SLATE = '#94A3B8';
 
 let stations = [];
+let isError = false;
 
 await jest.unstable_mockModule('../../../hooks/api/useWeatherQueries', () => ({
-  useWeatherStationsWithCoords: () => ({ data: stations, isLoading: false }),
+  useWeatherStationsWithCoords: () => ({ data: stations, isLoading: false, isError }),
+  useWeatherStations: () => ({ data: isError ? undefined : stations, isLoading: false, isError }),
   useWeatherStationSnapshots: () => ({ data: undefined, isLoading: false }),
 }));
 
@@ -34,6 +36,7 @@ await jest.unstable_mockModule('react-leaflet', () => {
 });
 
 const { default: WeatherMap } = await import('../WeatherMap');
+const { default: StationCarousel } = await import('../StationCarousel');
 
 const at = (id, status) => ({ id, name: `Station ${id}`, latitude: 46.8, longitude: -92.1, status });
 
@@ -60,5 +63,23 @@ describe('dashboard WeatherMap station status', () => {
     }
     expect(screen.queryByText('offline')).toBeNull();
     expect(screen.queryByText('Offline')).toBeNull();
+  });
+});
+
+describe.each([['map', WeatherMap], ['carousel', StationCarousel]])('dashboard %s when the station list cannot be read', (_name, Card) => {
+  afterEach(() => { isError = false; });
+  it('says so, and never that there are no stations', () => {
+    stations = [];
+    isError = true;
+    const { container } = render(<Card />);
+    expect(screen.getByRole('alert').textContent).toMatch(/could not be loaded/);
+    expect(screen.queryByText(/No stations connected/)).toBeNull();
+    expect(container.querySelector('.count-number')?.textContent ?? '—').toBe('—');
+  });
+  it('an empty list that was read still says there are none', () => {
+    stations = [];
+    render(<Card />);
+    expect(screen.getByText(/No stations connected yet/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
