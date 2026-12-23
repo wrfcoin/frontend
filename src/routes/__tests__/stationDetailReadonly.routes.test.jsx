@@ -11,7 +11,7 @@ import { collectRoutePaths, filterPublicRouteNodes } from '../publicRouteFilter'
 
 const STATION = '/weather/station/:stationId';
 const PRIOR_READONLY = ['/explore', '/explorer', '/map', '/search'];
-const CORE = ['/', '/policies', '/terms', '/privacy', '/api-terms', '/security', '/downloads', '/docs', '/mainnet', '*'];
+const CORE = ['/', '/policies', '/terms', '/privacy', '/api-terms', '/security', '/downloads', '/docs', '/mainnet', '/useful-work', '*'];
 
 function mounted(publicReadonly) {
   const tree = appRouteElements({ validatorOpsEnabled: true, networkInsightsEnabled: true, isFeatureEnabled: () => true });
@@ -63,4 +63,9 @@ describe('station detail route (Stage 1.5)', () => {
   ])('%s falls through to the 404 route in the read-only build', url => {
     expect(matchedPattern(true, url)).toBe('*');
   });
+});
+
+it.each([true, false])('admits the exact useful work explainer with public reads %p', reads => {
+  expect(matchedPattern(reads, '/useful-work')).toBe('/useful-work');
+  expect(matchedPattern(reads, '/useful-work/other')).toBe('*');
 });
