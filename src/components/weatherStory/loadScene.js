@@ -6,6 +6,7 @@ const modules = {
   useful: () => import('./useful'),
   train: () => import('./train'),
   sealed: () => import('./sealed'),
+  gap: () => import('./gap'),
 };
 
 export async function loadScene(name, signal) {
