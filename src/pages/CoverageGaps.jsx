@@ -4,6 +4,7 @@ import { ScarcityRuleText } from '../components/PoP/ScarcityRulePanel';
 import { useForecasterThemeVars } from './publicForecastersShared';
 import './PublicForecastersPage.css';
 import './CoverageGaps.css';
+import { STATION_SETUP_PATH } from '../config/setupPaths';
 
 /**
  * Where stations are scarce: the text under the "Coverage gaps" view of /map (WeatherMapPage; epic 17 "fill the gap"). Shows today's multiplier per cell, never a
@@ -37,7 +38,7 @@ export default function CoverageGaps({ scarcity }) {
       <WrfCard component="section" aria-label="Add a station" className="fc-section cov-card">
         <h2 className="cov-h2">Add a station in an empty cell</h2>
         <p className="cov-line">
-          Have a home weather station? <Link to="/connect-station">Connect it</Link> with your wallet. It is counted in
+          Have a home weather station? <Link to={STATION_SETUP_PATH}>Connect it</Link> with your wallet. It is counted in
           its cell once it is registered on chain.
         </p>
         <p className="cov-note" data-testid="coverage-privacy">

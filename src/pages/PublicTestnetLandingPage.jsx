@@ -10,6 +10,7 @@ import { useIsDarkTheme } from '../theme/ThemeProvider';
 import { MAINNET_TARGET_DATE } from '../config/mainnetFacts';
 import { WRFCOIN_CHAIN_ID } from '../config/network';
 import WeatherStory from '../components/weatherStory/WeatherStory';
+import { STATION_SETUP_PATH, WALLET_SETUP_PATH } from '../config/setupPaths';
 
 const stages = [
   {
@@ -78,8 +79,8 @@ const PublicTestnetLandingPage = () => {
               Downloads <span aria-hidden="true">→</span>
             </Link>
           )}
-          {enabled('/connect-station') && (
-            <Link className="ws-secondary" to="/connect-station">
+          {enabled('/onboarding') && (
+            <Link className="ws-secondary" to={STATION_SETUP_PATH}>
               Share weather data <span aria-hidden="true">→</span>
             </Link>
           )}
@@ -98,7 +99,7 @@ const PublicTestnetLandingPage = () => {
         )}
         {enabled('/onboarding') && (
           <p data-testid="landing-faucet">
-            <Link to="/onboarding">Get test coins</Link> from the faucet. When funded, it offers 10 test WRF per
+            <Link to={WALLET_SETUP_PATH}>Get test coins</Link> from the faucet. When funded, it offers 10 test WRF per
             claim, one claim per address every 24 hours.
             {enabled('/wallet/passkey') && (
               <>

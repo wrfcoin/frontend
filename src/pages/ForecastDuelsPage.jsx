@@ -8,6 +8,7 @@ import { unlockReturnTo } from './unlockReturn';
 import { DuelCard, FREE_PLAY_NOTE, useSignedInWallet } from './forecastDuelsShared';
 import './PublicForecastersPage.css';
 import './ForecastDuelsPage.css';
+import { WALLET_SETUP_PATH } from '../config/setupPaths';
 
 /**
  * Free-play forecast duels, the "One-on-one" part of /competitions (PublicForecastGamesPage; backend#228 and #1424, owner demo queue 2026-11-01 item 10): "two
@@ -106,7 +107,7 @@ export default function ForecastDuelsPage() {
         <>
           <WrfCard component="section" aria-label="Open a duel" className="fc-section" header={<div className="fc-section-head"><h2>Open a duel</h2></div>} noPadding>
             {you ? <OpenDuel onOpened={load} /> : (
-              <div className="du-signin"><p><strong>Sign in with your wallet</strong> to open or accept a duel. Your wallet is your account.</p><Link className="du-action" to="/onboarding" state={unlockReturnTo('/competitions#duels')}>Open your wallet</Link></div>
+              <div className="du-signin"><p><strong>Sign in with your wallet</strong> to open or accept a duel. Your wallet is your account.</p><Link className="du-action" to={WALLET_SETUP_PATH} state={unlockReturnTo('/competitions#duels')}>Open your wallet</Link></div>
             )}
           </WrfCard>
           {loading && !board ? <p className="fc-count" role="status">Loading duels…</p> : null}

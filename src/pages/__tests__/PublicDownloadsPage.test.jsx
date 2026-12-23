@@ -168,7 +168,7 @@ it('links in-app destinations by router link and external ones with noopener', a
   mount();
   await screen.findByTestId('manifest-json');
   expect(screen.getByRole('link', { name: 'Open the web wallet' })).toHaveAttribute('href', '/wallet');
-  expect(screen.getByRole('link', { name: 'Connect a station' })).toHaveAttribute('href', '/connect-station');
+  expect(screen.getByRole('link', { name: 'Connect a station' })).toHaveAttribute('href', '/onboarding#station');
   expect(screen.getByRole('link', { name: 'Security policy' })).toHaveAttribute('href', '/policies#security');
   const external = screen.getAllByRole('link').filter(a => /^https?:/.test(a.getAttribute('href') || ''));
   expect(external.length).toBeGreaterThan(5);

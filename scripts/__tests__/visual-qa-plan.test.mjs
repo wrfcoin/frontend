@@ -17,7 +17,7 @@ test('every public navigation path is in the visual QA plan', () => {
   for (const p of [...navPaths, ...nonMenu]) {
     // A link to a heading (/policies#terms) is covered by the page it is on.
     const concrete = p.includes(':') ? PARAM_ROUTE_EXAMPLES[p] : p.split('#')[0];
-    if (p === '/earn') continue; // alias of /connect-station, same page
+    if (p === '/earn') continue; // redirects like /connect-station
     assert.ok(concrete, `no example route for parameterised path ${p}`);
     assert.ok(planned.has(concrete), `${p} (${concrete}) is not in ROUTES`);
   }
@@ -27,7 +27,7 @@ test('plan entries are unique, rooted and named', () => {
   const names = [...ROUTES, ...SCENARIOS].map(r => r.name);
   assert.equal(new Set(names).size, names.length, 'duplicate capture names');
   for (const r of ROUTES) {
-    assert.match(r.route, /^\/[a-z0-9/_-]*$/i, `route ${r.route} is not a rooted path`);
+    assert.match(r.route, /^\/[a-z0-9/_-]*(#[a-z]+)?$/i, `route ${r.route} is not a rooted path`);
     assert.match(r.name, /^[a-z0-9-]+$/, `name ${r.name} must be a file-safe slug`);
   }
   assert.deepEqual(VIEWPORTS.filter(v => !v.optIn).map(v => v.width), [1440, 390]);

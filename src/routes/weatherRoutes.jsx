@@ -3,6 +3,7 @@ import { Route, Navigate } from 'react-router-dom';
 import lazy from './lazyImport';
 import PageWrapper from '../components/common/PageWrapper';
 import FEATURES from '../config/features';
+import { STATION_SETUP_PATH } from '../config/setupPaths';
 
 // Weather Hub
 const WeatherContributorHome = lazy(() => import('../pages/WeatherContributorHome'));
@@ -48,7 +49,7 @@ export default function weatherRoutes({ isFeatureEnabled = () => false } = {}) {
     <Route path="/weather/home" element={<Navigate to="/" replace />} />
     <Route path="/weather/dashboard" element={<PageWrapper tabType="weather"><WeatherContributorDashboard /></PageWrapper>} />
     {/* The old set-up wizards are gone (also /onboarding/qr and /onboarding/auto-detect below). */}
-    <Route path="/weather/onboarding" element={<Navigate to="/connect-station" replace />} />
+    <Route path="/weather/onboarding" element={<Navigate to={STATION_SETUP_PATH} replace />} />
     <Route path="/weather/station/:stationId" element={<PageWrapper tabType="weather"><StationReportPage /></PageWrapper>} />
 
     {/* Proof of Publishing */}
@@ -73,8 +74,8 @@ export default function weatherRoutes({ isFeatureEnabled = () => false } = {}) {
 
     {/* Advanced Onboarding */}
     {FEATURES.advancedOnboarding && <>
-      <Route path="/onboarding/qr" element={<Navigate to="/connect-station" replace />} />
-      <Route path="/onboarding/auto-detect" element={<Navigate to="/connect-station" replace />} />
+      <Route path="/onboarding/qr" element={<Navigate to={STATION_SETUP_PATH} replace />} />
+      <Route path="/onboarding/auto-detect" element={<Navigate to={STATION_SETUP_PATH} replace />} />
       <Route path="/onboarding/streak-shield" element={<PageWrapper tabType="weather"><StreakShieldManager /></PageWrapper>} />
     </>}
 

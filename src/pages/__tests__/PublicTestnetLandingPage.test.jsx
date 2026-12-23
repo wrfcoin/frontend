@@ -131,16 +131,16 @@ describe('PublicTestnetLandingPage', () => {
     expect(document.querySelector('.public-testnet__cards')).toBeNull();
     expect(screen.getByRole('link', { name: 'Explore the map' })).toHaveAttribute('href','/map');
     const share = screen.getByRole('link', { name: 'Share weather data' });
-    expect(share).toHaveAttribute('href', '/connect-station');
+    expect(share).toHaveAttribute('href', '/onboarding#station');
     expect(share).toHaveTextContent('Share weather data →');
     expect(screen.getByRole('link', { name: 'Make a forecast' })).toHaveAttribute('href','/forecast/new');
     expect(screen.getByRole('link', { name: 'Why use computing power for weather?' })).toHaveAttribute('href','/useful-work');
-    expect(screen.getByRole('link', { name: 'Get test coins' })).toHaveAttribute('href', '/onboarding');
+    expect(screen.getByRole('link', { name: 'Get test coins' })).toHaveAttribute('href', '/onboarding#wallet');
     expect(screen.getByTestId('landing-faucet')).toHaveTextContent('one claim per address every 24 hours');
     expect(screen.getByTestId('landing-mainnet-link')).toHaveTextContent('Mainnet target January 16, 2027. No sale: WRF will only be earned.');
     expect(screen.getByRole('link', { name: 'Launch status and documents' })).toHaveAttribute('href', '/mainnet');
     expect(hrefs).toEqual([
-      '/map', '/connect-station', '/useful-work', '/forecast/new', '/onboarding', '/mainnet',
+      '/map', '/onboarding#station', '/useful-work', '/forecast/new', '/onboarding#wallet', '/mainnet',
     ]); // Help, the policies and the test-coins sentence are in the site footer (SiteFooter.test.jsx).
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());

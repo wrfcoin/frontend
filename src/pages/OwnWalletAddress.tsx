@@ -33,6 +33,7 @@ import { WrfEmptyState } from '../components/DesignSystem/WrfEmptyState';
 import { useIsDarkTheme } from '../theme/ThemeProvider';
 import { WrfTooltip } from '../components/DesignSystem/WrfTooltip';
 import { palette } from '../components/DesignSystem/tokens';
+import { WALLET_SETUP_PATH } from '../config/setupPaths';
 
 // The device-key card and sign-in load on demand; if they cannot load, the wallet page simply goes without them.
 const DeviceKeyCard = lazy(() => import('../components/wallet/DeviceKeyCard').catch(() => ({ default: () => null })));
@@ -100,7 +101,7 @@ export default function OwnWalletAddress() {
   const ownerAddress = ownsAddress ? account : deviceOwner;
   const navigate = useNavigate();
   const isDark = useIsDarkTheme();
-  const openSetup = useCallback(() => navigate('/onboarding'), [navigate]);
+  const openSetup = useCallback(() => navigate(WALLET_SETUP_PATH), [navigate]);
   const [copied, setCopied] = useState(false);
   // Read once per mount: public material only (the passkey pointer) and whether a 12-word vault exists.
   const [hasPasskey] = useState(() => Boolean(FEATURES.passkeyWallet && loadStoredPasskey()));

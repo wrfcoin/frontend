@@ -8,6 +8,7 @@ import { WrfCard } from '../DesignSystem/WrfCard';
 import { WrfBadge } from '../DesignSystem/WrfBadge';
 import { WrfButton } from '../DesignSystem/WrfButton';
 import { palette } from '../DesignSystem/tokens';
+import { STATION_SETUP_PATH } from '../../config/setupPaths';
 
 /**
  * "My stations" (owner decision 2026-11-10): every station the signed-in wallet owns, wherever it was connected.
@@ -84,7 +85,7 @@ export default function MyStationsCard({ ownerAddress }: { ownerAddress: string 
           <WrfButton variant="ghost" size="sm" startIcon={<RefreshIcon fontSize="small" />} onClick={() => void load()} disabled={view.kind === 'loading'}>
             Refresh
           </WrfButton>
-          <WrfButton variant="ghost" size="sm" onClick={() => navigate('/connect-station')}>
+          <WrfButton variant="ghost" size="sm" onClick={() => navigate(STATION_SETUP_PATH)}>
             Connect a station
           </WrfButton>
         </Box>

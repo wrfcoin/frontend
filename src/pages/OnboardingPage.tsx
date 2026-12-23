@@ -20,6 +20,7 @@ import { readVault, vaultSupported, VAULT_UNSUPPORTED_MESSAGE } from '../service
 import { registerPasskey, passkeyRpId, type PasskeyAuthenticatorChoice } from '../services/walletCrypto/passkey';
 import { loadStoredPasskey, saveStoredPasskey } from '../services/walletCrypto/passkeySend';
 import { SECURITY_KEY_UNSUPPORTED_MESSAGE, UNSUPPORTED_MESSAGE } from './passkeyMessages';
+import { STATION_SETUP_PATH } from '../config/setupPaths';
 
 interface WalletContextValue {
   isConnected: boolean;
@@ -1010,7 +1011,7 @@ function CompleteStep({ completedSteps, completeStep }: CompleteStepProps) {
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {IS_MAINNET ? 'Register your station and contribute weather data.' : 'Start earning rewards by contributing weather data.'}
           </Typography>
-          <WrfButton variant="outline" onClick={() => navigate('/connect-station')} fullWidth>
+          <WrfButton variant="outline" onClick={() => navigate(STATION_SETUP_PATH)} fullWidth>
             Connect Weather Sensor
           </WrfButton>
         </WrfCard>
@@ -1050,7 +1051,7 @@ export default function OnboardingPage() {
   const { isConnected, account, chainId } = useWallet();
   const [webWalletReady, setWebWalletReady] = useState(false);
   const navigate = useNavigate();
-  // A page that sent the visitor here to unlock the phrase wallet (e.g. /connect-station) gets them back after.
+  // A page that sent the visitor here to unlock the phrase wallet (e.g. connecting a station) gets them back after.
   const returnTo = unlockReturnPath(useLocation()?.state);
   // The phrase wallet is Advanced when the passkey wallet is served; open at once if this browser holds one.
   // Forecasts can only be signed by the phrase wallet, so a visitor sent here from /forecast/new sees it open.

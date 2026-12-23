@@ -8,6 +8,7 @@ import { unlockReturnTo } from './unlockReturn';
 import { DUEL_ID_RE, DuelCard, FREE_PLAY_NOTE, useSignedInWallet } from './forecastDuelsShared';
 import './PublicForecastersPage.css';
 import './ForecastDuelsPage.css';
+import { WALLET_SETUP_PATH } from '../config/setupPaths';
 
 /**
  * One free-play duel (/duels/:id; backend#228, demo item 10). Reads GET /api/duels/<id>. A signed-in wallet
@@ -124,7 +125,7 @@ export default function ForecastDuelPage() {
       <DuelCard duel={duel} you={you} link={false} />
       {notice ? <WrfAlert severity={notice.tone} role="status" className="du-notice">{notice.message}</WrfAlert> : null}
       {canAccept ? <div className="du-cta"><button type="button" className="du-action" onClick={() => void accept()}>Accept this duel</button></div> : null}
-      {!you && duel.phase === 'open' ? <p className="fc-note"><Link className="fc-guide" to="/onboarding" state={unlockReturnTo(`/duels/${duel.id}`)}>Sign in with your wallet</Link> to accept this duel.</p> : null}
+      {!you && duel.phase === 'open' ? <p className="fc-note"><Link className="fc-guide" to={WALLET_SETUP_PATH} state={unlockReturnTo(`/duels/${duel.id}`)}>Sign in with your wallet</Link> to accept this duel.</p> : null}
       {canLink ? (
         <WrfCard component="section" aria-label="Link your forecast" className="fc-section" header={<div className="fc-section-head"><h2>Link your forecast</h2></div>} noPadding>
           <LinkForecast id={duel.id} onChanged={load} setNotice={setNotice} />

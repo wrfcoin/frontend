@@ -57,7 +57,7 @@ describe('ForecastDuelsPage', () => {
     expect(within(card).getByText('Waiting for an opponent')).toBeInTheDocument();
     expect(within(card).getByText('Open seat')).toBeInTheDocument();
     expect(screen.getByText(/Free play: no stakes/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open your wallet' })).toHaveAttribute('href', '/onboarding');
+    expect(screen.getByRole('link', { name: 'Open your wallet' })).toHaveAttribute('href', '/onboarding#wallet');
     expect(document.body.textContent).not.toMatch(/stake amount|escrow/i);
   });
 

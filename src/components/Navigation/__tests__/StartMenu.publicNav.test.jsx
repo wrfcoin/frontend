@@ -67,7 +67,7 @@ describe('StartMenu in the public build', () => {
     const names = items.map(el => el.dataset.testid.replace('start-menu-item-', ''));
     expect(names).toEqual([
       'Home', 'Get started', 'Weather map', 'Explore', 'Nodes', 'Forecast results', 'Forecast games',
-      'Leaderboard', 'Governance', 'Forecast', 'Make a forecast', 'Wallet', 'Connect a station', 'Mainnet', 'Downloads', 'Policies',
+      'Leaderboard', 'Governance', 'Forecast', 'Make a forecast', 'Wallet', 'Mainnet', 'Downloads', 'Policies',
     ]);
     const paths = renderedPaths();
     expect(paths).not.toContain(undefined);
@@ -75,7 +75,7 @@ describe('StartMenu in the public build', () => {
       expect(isPublicTestnetPath(path, false, true, false)).toBe(true);
     }
     for (const required of ['/', '/map', '/explore',
-      '/leaderboard/contributors', '/wallet', '/onboarding', '/connect-station',
+      '/leaderboard/contributors', '/wallet', '/onboarding',
       '/policies']) {
       expect(paths).toContain(required);
     }
@@ -121,7 +121,7 @@ describe('StartMenu with the passkey wallet flag', () => {
   it('flag on: shows "Passkey wallet" right after "Wallet", linking to /wallet/passkey', () => {
     openMenu(PASSKEY_ENV);
     const names = screen.getAllByTestId(/^start-menu-item-/).map(el => el.dataset.testid.replace('start-menu-item-', ''));
-    expect(names.slice(names.indexOf('Wallet'), names.indexOf('Wallet') + 3)).toEqual(['Wallet', 'Passkey wallet', 'Connect a station']);
+    expect(names.slice(names.indexOf('Wallet'), names.indexOf('Wallet') + 3)).toEqual(['Wallet', 'Passkey wallet', 'Mainnet']);
     const paths = renderedPaths();
     expect(paths).toContain('/wallet/passkey');
     for (const path of paths) expect(isPublicTestnetPath(path, false, true, false)).toBe(true);

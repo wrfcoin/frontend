@@ -27,7 +27,7 @@ const profiles = opt('--profile') ? [opt('--profile')] : Object.keys(PROFILES);
 const keepDist = opt('--dist');
 const distRoot = keepDist ? path.resolve(keepDist) : fs.mkdtempSync(path.join(os.tmpdir(), 'built-networks-'));
 const WIDTHS = [{ name: '390', width: 390, height: 850 }, { name: '1366', width: 1366, height: 850 }];
-const PAGES = ['/policies', '/terms', '/privacy', '/api-terms', '/security', '/', '/onboarding', '/earn', '/connect-station', '/wallet', '/wallet/passkey', '/downloads', '/mainnet', '/map',
+const PAGES = ['/policies', '/terms', '/privacy', '/api-terms', '/security', '/', '/onboarding', '/onboarding#wallet', '/onboarding#station', '/earn', '/connect-station', '/wallet', '/wallet/passkey', '/downloads', '/mainnet', '/map',
   '/explore', '/search', '/nodes', '/status', '/forecasters', '/competitions', '/challenges', '/duels',
   '/governance/public', '/weather/forecast', '/forecast/new', '/forecast-check', '/forecast-skill', '/coverage', '/faucet/bond-grants'];
 // With the API down, the leaderboard is not served (it needs the capabilities answer) and a proof card is only a notice.
@@ -86,7 +86,7 @@ const steps = page => page.locator('.MuiStepLabel-label').evaluateAll(els => els
 
 /** Makes a phrase wallet, signs in to the stub API with this build's chain id, then walks to the station step. */
 async function joinJourney(page, profile, base, problems) {
-  await open(page, `${base}/onboarding`);
+  await open(page, `${base}/onboarding#wallet`);
   problems.push(...stepProblems(profile, 'onboarding', await steps(page)));
   // The testnet setup can put recovery words behind a disclosure. On
   // mainnet the words form can already be open.
@@ -112,14 +112,14 @@ async function joinJourney(page, profile, base, problems) {
   await login.catch(() => problems.push(`the wallet did not sign in for chain ${profile.chainId}`));
   const next = profile.networkId === 'mainnet' ? 'Hardware Wallet (Optional)' : 'Fund Your Wallet';
   await page.getByRole('heading', { name: next }).waitFor({ timeout: 10_000 })
-    .catch(() => problems.push(`/onboarding: after the wallet step the next step is not "${next}"`));
+    .catch(() => problems.push(`/onboarding#wallet: after the wallet step the next step is not "${next}"`));
 
-  await page.evaluate(() => { window.history.pushState({}, '', '/connect-station'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await page.evaluate(() => { window.history.pushState({}, '', '/onboarding#station'); window.dispatchEvent(new PopStateEvent('popstate')); });
   await page.getByRole('button', { name: 'Use this wallet' }).click();
   problems.push(...stepProblems(profile, 'station', await steps(page)));
   const active = await page.locator('.MuiStepLabel-label.Mui-active').first().textContent();
   const wantActive = profile.networkId === 'mainnet' ? 'Station' : 'Fund';
-  if (!active.startsWith(wantActive)) problems.push(`/connect-station: a phrase wallet goes to "${active}", not "${wantActive}"`);
+  if (!active.startsWith(wantActive)) problems.push(`/onboarding#station: a phrase wallet goes to "${active}", not "${wantActive}"`);
 }
 
 const pagesFor = api => (api === 'healthy' ? [...PAGES, ...HEALTHY_ONLY] : PAGES);
