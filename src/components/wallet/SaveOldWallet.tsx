@@ -17,12 +17,14 @@ import { WALLETS_CHANGED_EVENT } from './activeWallet';
 
 export const NO_OFFER: Partial<Record<OldWalletState, string>> = {
   unproven: 'It can\'t be saved with a password here: this site can\'t confirm that the words open this address.',
+  'holds-more': 'It can\'t be saved with a password here: the record may hold more than this one wallet, and that would be lost.',
   'other-wallet': 'It can\'t be saved with a password here: this browser already holds another saved wallet, and that one is never replaced.',
 };
 const FAILED: Record<OldWalletSaveCode, string> = {
   changed: 'Something changed in the meantime. The old record is still here. Close this and look again.',
   'other-wallet': 'Another wallet was saved in this browser in the meantime. It was not replaced, and the old record is still here.',
   unproven: 'The words do not open this address. Nothing was saved, and the old record is still here.',
+  'holds-more': 'The record may hold more than this one wallet. Nothing was saved, and the old record is still here.',
   'wrong-password': 'Wrong password. Nothing was changed.',
   'not-saved': 'The browser did not save the wallet. Its storage may be full. The old record is still here.',
 };
@@ -65,7 +67,7 @@ export default function SaveOldWallet({ item, onChanged }: { item: WalletLeftove
     if (isNew && (password.length < 8 || password !== again)) { setError(PASSWORD_RULE); return; }
     setBusy(true); setError('');
     try {
-      setOpened(await saveAndOpenOldWallet(item, password));
+      setOpened(await saveAndOpenOldWallet(item, password, isNew));
       setPassword(''); setAgain('');
     } catch (err) {
       setError(FAILED[err instanceof OldWalletSaveError ? err.code : 'not-saved']);

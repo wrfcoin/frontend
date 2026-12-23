@@ -7,10 +7,18 @@ import { removeWalletLeftover, type WalletLeftover } from './walletLeftovers';
  * stored text into the encryption and nowhere else: no function here returns, shows or logs them, and no error names them.
  */
 
-/** What the page can offer for a record. 'unproven': readable words that do not demonstrably open its address. */
-export type OldWalletState = 'no-words' | 'unproven' | 'can-save' | 'already-saved' | 'other-wallet';
+/**
+ * What the page can offer for a record. 'unproven': readable words that do not demonstrably open its address.
+ * 'holds-more': the record may hold something besides this one wallet, which deleting it would lose.
+ */
+export type OldWalletState = 'no-words' | 'unproven' | 'holds-more' | 'can-save' | 'already-saved' | 'other-wallet';
 
 const COUNTS = [12, 15, 18, 21, 24];
+/** Everything the early versions wrote next to the words of one wallet. Anything else could be another account or key. */
+const ONE_WALLET_FIELDS = new Set([
+  'address', 'mnemonic', 'publicKey', 'type', 'name', 'derivationPath', 'sessionId', 'balance', 'created', 'createdAt',
+  'encrypted', 'isEncrypted', 'imported', 'hasWallet', 'wordCount', 'strength',
+]);
 
 /** The words and the address of an old record, or null when it does not plainly hold a phrase. */
 function readRecord(item: WalletLeftover): { words: string; address: string | null } | null {
@@ -24,6 +32,13 @@ function readRecord(item: WalletLeftover): { words: string; address: string | nu
   } catch {
     return null;
   }
+}
+
+/** True only when the record names this one address and has nothing in it but the known plain fields of one wallet. */
+function holdsOnlyThisWallet(item: WalletLeftover, address: string): boolean {
+  if (item.address !== address) return false;
+  return Object.entries(JSON.parse(item.raw) as Record<string, unknown>)
+    .every(([field, value]) => ONE_WALLET_FIELDS.has(field) && (value === null || typeof value !== 'object'));
 }
 
 export const holdsReadableWords = (item: WalletLeftover): boolean => readRecord(item) !== null;
@@ -43,11 +58,12 @@ export async function oldWalletState(item: WalletLeftover): Promise<OldWalletSta
   if (!holdsReadableWords(item)) return 'no-words';
   const proven = await provenRecord(item);
   if (!proven) return 'unproven';
+  if (!holdsOnlyThisWallet(item, proven.address)) return 'holds-more';
   if (!hasVaultRecord()) return 'can-save';
   return readVault()?.address.toLowerCase() === proven.address ? 'already-saved' : 'other-wallet';
 }
 
-export type OldWalletSaveCode = 'changed' | 'other-wallet' | 'unproven' | 'wrong-password' | 'not-saved';
+export type OldWalletSaveCode = 'changed' | 'other-wallet' | 'unproven' | 'holds-more' | 'wrong-password' | 'not-saved';
 export class OldWalletSaveError extends Error {
   constructor(readonly code: OldWalletSaveCode) { super(`Old wallet not saved: ${code}`); this.name = 'OldWalletSaveError'; }
 }
@@ -57,14 +73,17 @@ export interface OpenedWallet { readonly vault: string }
 
 /**
  * Encrypt the record's wallet under `password` when no wallet is saved here, then open the saved one with it. A wallet
- * that is already saved is never written again, only opened. The old record is not touched.
+ * that is already saved is never written again, only opened. The old record is not touched. `isNew` is what the person
+ * was shown: a new password (typed twice) or the one of the saved wallet. If that is no longer so, nothing happens.
  */
-export async function saveAndOpenOldWallet(item: WalletLeftover, password: string): Promise<OpenedWallet> {
+export async function saveAndOpenOldWallet(item: WalletLeftover, password: string, isNew: boolean): Promise<OpenedWallet> {
   if (localStorage.getItem(item.name) !== item.raw) throw new OldWalletSaveError('changed');
   const proven = await provenRecord(item);
   if (!proven) throw new OldWalletSaveError('unproven');
-  const fresh = !hasVaultRecord();
-  if (fresh) {
+  if (!holdsOnlyThisWallet(item, proven.address)) throw new OldWalletSaveError('holds-more');
+  if (hasVaultRecord() && readVault()?.address.toLowerCase() !== proven.address) throw new OldWalletSaveError('other-wallet');
+  if (hasVaultRecord() === isNew) throw new OldWalletSaveError('changed');
+  if (isNew) {
     try { await saveVault(proven.words, proven.address, password); } catch {
       throw new OldWalletSaveError(hasVaultRecord() ? 'other-wallet' : 'not-saved');
     }
@@ -76,7 +95,7 @@ export async function saveAndOpenOldWallet(item: WalletLeftover, password: strin
     const opened = await unlockVault(password);
     same = opened.mnemonic.trim().toLowerCase().replace(/\s+/g, ' ') === proven.words;
   } catch {
-    throw new OldWalletSaveError(fresh ? 'not-saved' : 'wrong-password');
+    throw new OldWalletSaveError(isNew ? 'not-saved' : 'wrong-password');
   }
   if (!same || localStorage.getItem(VAULT_KEY) !== vault) throw new OldWalletSaveError('changed');
   return { vault };

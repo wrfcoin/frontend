@@ -20,7 +20,7 @@ export const DAMAGED_AGREE = 'I understand: this wallet takes the place of the o
 export const MAYBE_DAMAGED = 'If you are sure the password is right, the saved copy may be damaged. Then recover this wallet from your words.';
 export const STORAGE_FULL = 'This browser\'s storage is full, so the wallet could not be opened in this tab. Open the site in a new tab and try again.';
 
-export const READABLE_OLD_NOTICE = 'An old wallet is saved in this browser without a password. You can protect it on the Wallet page, under "Also saved in this browser".';
+export const READABLE_OLD_NOTICE = 'An old wallet is saved in this browser without a password. See it on the Wallet page, under "Also saved in this browser".';
 
 type Mode = 'damaged' | 'no-words' | 'select' | 'create' | 'import' | 'unlock';
 const firstMode = (): Mode => (readVault() ? 'unlock' : readUnreadableVault() ? 'damaged' : 'select');

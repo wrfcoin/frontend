@@ -119,7 +119,7 @@ it.each([['another wallet', () => saveVault(other.mnemonic, other.address, PASSW
   render(<WalletLeftovers />);
   expect(await screen.findByText(NO_OFFER['other-wallet']!)).toBeInTheDocument();
   expect(screen.queryByTestId(`old-wallet-save-${OLD}`)).toBeNull();
-  await expect(saveAndOpenOldWallet(item(), PASSWORD)).rejects.toMatchObject({ code: 'other-wallet' });
+  await expect(saveAndOpenOldWallet(item(), PASSWORD, true)).rejects.toMatchObject({ code: 'other-wallet' });
   expect([localStorage.getItem(VAULT_KEY), stored() === RECORD]).toEqual([vault, true]);
 });
 
@@ -133,7 +133,7 @@ it.each([
   expect(await screen.findByText(NO_OFFER.unproven!)).toBeInTheDocument();
   expect(screen.getByText(/saved here without a password/)).toBeInTheDocument();
   expect(screen.queryByTestId(`old-wallet-save-${OLD}`)).toBeNull();
-  await expect(saveAndOpenOldWallet(item(), PASSWORD)).rejects.toMatchObject({ code: 'unproven' });
+  await expect(saveAndOpenOldWallet(item(), PASSWORD, true)).rejects.toMatchObject({ code: 'unproven' });
   expect([localStorage.getItem(VAULT_KEY), stored() === record]).toEqual([null, true]);
 });
 
@@ -172,11 +172,72 @@ it('a record that changed is neither saved nor deleted, and this tab\'s copy goe
   localStorage.setItem(OLD, RECORD);
   const shown = item();
   localStorage.setItem(OLD, withWords(other.mnemonic, other.address));
-  await expect(saveAndOpenOldWallet(shown, PASSWORD)).rejects.toMatchObject({ code: 'changed' });
+  await expect(saveAndOpenOldWallet(shown, PASSWORD, true)).rejects.toMatchObject({ code: 'changed' });
   expect(localStorage.getItem(VAULT_KEY)).toBeNull();
   localStorage.setItem(OLD, RECORD);
   setSecureWallet(JSON.parse(RECORD));
-  const opened = await saveAndOpenOldWallet(shown, PASSWORD);
+  const opened = await saveAndOpenOldWallet(shown, PASSWORD, true);
   await expect(deleteSavedOldRecord(shown, opened)).resolves.toBe(true);
   expect([stored(), getSecureWallet()]).toEqual([null, null]);
+});
+
+it.each([
+  ['a second account', { accounts: [{ address: other.address, privateKey: 'invented' }] }],
+  ['a second account without an address', { accounts: [{ privateKey: 'invented' }] }],
+  ['a key', { privateKey: 'invented' }],
+  ['an unknown field', { note: 'invented' }],
+  ['another address in a field', { name: `"address":"${other.address}"`, linked: { address: other.address } }],
+])('a record that also holds %s: no offer, and it stays', async (_, more) => {
+  const record = JSON.stringify({ type: 'created', address: own.address, mnemonic: own.mnemonic, ...more });
+  localStorage.setItem(OLD, record);
+  render(<WalletLeftovers />);
+  expect(await screen.findByText(NO_OFFER['holds-more']!)).toBeInTheDocument();
+  expect(screen.queryByTestId(`old-wallet-save-${OLD}`)).toBeNull();
+  await expect(saveAndOpenOldWallet(item(), PASSWORD, true)).rejects.toMatchObject({ code: 'holds-more' });
+  expect([localStorage.getItem(VAULT_KEY), stored() === record]).toEqual([null, true]);
+});
+
+it('the plain fields the early versions wrote do not stand in the way', async () => {
+  localStorage.setItem(OLD, JSON.stringify({
+    name: 'My wallet', address: own.address, publicKey: '0x01', derivationPath: 'm', type: 'created', encrypted: true,
+    sessionId: 's', balance: 0, created: '2025-07-01T00:00:00.000Z', mnemonic: own.mnemonic,
+  }));
+  await expect(oldWalletState(item())).resolves.toBe('can-save');
+});
+
+it('saved or removed by another tab since the page was shown: nothing is saved or opened', async () => {
+  localStorage.setItem(OLD, RECORD);
+  await expect(saveAndOpenOldWallet(item(), PASSWORD, false)).rejects.toMatchObject({ code: 'changed' });
+  expect(localStorage.getItem(VAULT_KEY)).toBeNull();
+  await saveVault(own.mnemonic, own.address, PASSWORD);
+  await expect(saveAndOpenOldWallet(item(), PASSWORD, true)).rejects.toMatchObject({ code: 'changed' });
+  expect(stored() === RECORD).toBe(true);
+});
+
+it('a password typed once never becomes a new password', async () => {
+  localStorage.setItem(OLD, RECORD);
+  await saveVault(own.mnemonic, own.address, PASSWORD);
+  await openDialog(); type('old-wallet-password', PASSWORD);
+  localStorage.removeItem(VAULT_KEY); // another tab; this one has not heard of it yet
+  fireEvent.click(screen.getByTestId('old-wallet-confirm'));
+  expect(await screen.findByText(/^Something changed in the meantime/, {}, { timeout: 5000 })).toBeInTheDocument();
+  expect(localStorage.getItem(VAULT_KEY)).toBeNull();
+  expect(stored() === RECORD).toBe(true);
+  type('old-wallet-password', '');
+});
+
+it('the words are no React key, and a record that changes closes its dialog', async () => {
+  localStorage.setItem(OLD, RECORD);
+  await openDialog();
+  const row = screen.getByTestId('wallet-leftovers') as unknown as Record<string, unknown>;
+  type Fiber = { key: string | null; child: Fiber | null; sibling: Fiber | null };
+  const keys: string[] = [];
+  const walk = (fiber: Fiber | null) => { for (let f = fiber; f; f = f.sibling) { if (f.key !== null) keys.push(String(f.key)); walk(f.child); } };
+  walk((row[Object.keys(row).find(name => name.startsWith('__reactFiber$'))!] as Fiber).child);
+  expect(keys.includes(OLD)).toBe(true); // the rows were really looked at
+  expect(keys.some(key => key.includes(own.mnemonic.split(' ').slice(0, 3).join(' ')))).toBe(false);
+  localStorage.setItem(OLD, `${RECORD} `);
+  fireEvent(window, new Event('storage'));
+  await waitFor(() => expect(screen.queryByTestId('old-wallet-password')).toBeNull());
+  expect(stored() === `${RECORD} `).toBe(true);
 });
