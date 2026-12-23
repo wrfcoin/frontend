@@ -1,66 +1,84 @@
 {
-  "backendCommit": "ec43ab8e9e74618c23dfa871f5d59853cc4aadd5",
+  "backendCommit": "e4c401043394ea26b0d5db4433d09857d8805d5c",
   "sourcePath": "server/enhanced_unified_api_optimized.ts",
   "sources": [
     {
       "path": "server/enhanced_unified_api_optimized.ts",
-      "sha256": "30bd8d903229a2bad766118006b28ef354a488140183b58e605f057058e58627"
+      "sha256": "18a3692ade4975249ba00b2c47296a4751a174bd1455e79976bdcfdfbab2f563"
     },
     {
       "path": "server/routes/weather-routes.js",
-      "sha256": "120a2c99e7b88f69dc99733230b927f68498a4d0760e843ecbc4cc2508c19b39"
+      "sha256": "0b16c7a224461feef00e66861296adbb3e187f4a6b2846d61227ba48d16b526e"
     },
     {
       "path": "server/routes/station-detail-routes.ts",
-      "sha256": "2c48bb75927641e8a5360d77043092a84a729bcebf236b4a4f65c4634c6db2b6"
+      "sha256": "d905f20cd8f27610565318aad3c641ea2b4508302e6f67c2aa8db4295aa31c49"
     },
     {
       "path": "server/routes/station-owner-routes.ts",
-      "sha256": "8549c1be52e073d847ef0f8bdff0e802da30c22f9fbd6dca26444cb01b23007e"
+      "sha256": "a251abddc94cb20fb2ddd561bce4e186b6a9e4508146e525baebb225bf45215b"
     }
   ],
   "operations": [
     {
       "method": "GET",
+      "path": "/api/stations/:stationId/compare",
+      "sourcePath": "server/routes/station-detail-routes.ts",
+      "line": 973
+    },
+    {
+      "method": "GET",
       "path": "/api/stations/:stationId/earnings",
       "sourcePath": "server/routes/station-detail-routes.ts",
-      "line": 664
+      "line": 803
     },
     {
       "method": "GET",
       "path": "/api/stations/:stationId/observations",
       "sourcePath": "server/routes/station-detail-routes.ts",
-      "line": 369
+      "line": 507
     },
     {
       "method": "GET",
       "path": "/api/stations/:stationId/ownership",
       "sourcePath": "server/routes/station-owner-routes.ts",
-      "line": 432
+      "line": 452
     },
     {
       "method": "GET",
       "path": "/api/stations/:stationId/quality",
       "sourcePath": "server/routes/station-detail-routes.ts",
-      "line": 470
+      "line": 609
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/:stationId/reward-trail",
+      "sourcePath": "server/routes/station-detail-routes.ts",
+      "line": 899
     },
     {
       "method": "GET",
       "path": "/api/stations/:stationId/submissions",
       "sourcePath": "server/routes/station-detail-routes.ts",
-      "line": 511
+      "line": 650
+    },
+    {
+      "method": "GET",
+      "path": "/api/stations/:stationId/uptime",
+      "sourcePath": "server/routes/station-detail-routes.ts",
+      "line": 985
     },
     {
       "method": "GET",
       "path": "/api/weather/alerts/:location",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 713
+      "line": 1117
     },
     {
       "method": "GET",
       "path": "/api/weather/coverage-zones",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 548
+      "line": 952
     },
     {
       "method": "GET",
@@ -84,7 +102,7 @@
       "method": "GET",
       "path": "/api/weather/health",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 721
+      "line": 1125
     },
     {
       "method": "GET",
@@ -102,31 +120,49 @@
       "method": "GET",
       "path": "/api/weather/stations",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 610
+      "line": 1014
+    },
+    {
+      "method": "GET",
+      "path": "/api/weather/stations/:stationId/chain-registration/auto",
+      "sourcePath": "server/routes/weather-routes.js",
+      "line": 771
     },
     {
       "method": "GET",
       "path": "/api/weather/stations/:stationId/reward-progress",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 467
+      "line": 508
+    },
+    {
+      "method": "GET",
+      "path": "/api/weather/stations/collector-roster",
+      "sourcePath": "server/routes/weather-routes.js",
+      "line": 878
     },
     {
       "method": "GET",
       "path": "/api/weather/stations/credentials",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 518
+      "line": 922
+    },
+    {
+      "method": "GET",
+      "path": "/api/weather/stations/mine",
+      "sourcePath": "server/routes/weather-routes.js",
+      "line": 812
     },
     {
       "method": "GET",
       "path": "/api/weather/stations/mobile",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 427
+      "line": 467
     },
     {
       "method": "POST",
       "path": "/api/stations/:stationId/owner-actions",
       "sourcePath": "server/routes/station-owner-routes.ts",
-      "line": 349
+      "line": 369
     },
     {
       "method": "POST",
@@ -138,26 +174,38 @@
       "method": "POST",
       "path": "/api/weather/stations",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 291
+      "line": 293
+    },
+    {
+      "method": "POST",
+      "path": "/api/weather/stations/:stationId/chain-registration/auto",
+      "sourcePath": "server/routes/weather-routes.js",
+      "line": 760
+    },
+    {
+      "method": "POST",
+      "path": "/api/weather/stations/:stationId/ownership-proof",
+      "sourcePath": "server/routes/weather-routes.js",
+      "line": 603
     },
     {
       "method": "POST",
       "path": "/api/weather/stations/mobile",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 415
+      "line": 455
     },
     {
       "method": "POST",
       "path": "/api/weather/stations/mobile/challenge",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 404
+      "line": 444
     },
     {
       "method": "POST",
       "path": "/api/weather/stations/verify-key",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 435
+      "line": 475
     }
   ],
-  "checksum": "e862a1662f6afa033eedbea0739faddb618c9d2141f484c17c26b7e09b0c0747"
+  "checksum": "4f094f3a9e3cb417afa64f2c309d499c0e98c3028f78b92c9c67f4e67892e295"
 }

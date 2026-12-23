@@ -523,6 +523,16 @@ export async function installRoutes(page, fx, options = {}) {
     if (p === '/api/capabilities') return json(route, { features: { leaderboard: { status: 'configured', reasonCode: 'unverified' } }, readiness: {} });
     if (p === '/api/blockchain/status') return json(route, { success: true, blockHeight: 44812, height: 44812, status: 'synced', network: 'testnet' });
     if (p === '/api/blockchain/blocks') return json(route, { success: true, blocks: fx.BLOCKS, data: fx.BLOCKS, total: 44813, pagination: { page: 1, limit: 25, offset: 0, total: 44813, hasNext: true, hasPrev: false } });
+    if (/^\/api\/area-warnings\/-?\d/.test(p)) {
+      // Invented warning, in the shape backend area-warning-routes.ts answers. Off unless a scenario asks.
+      if (!options.areaWarnings) return json(route, { success: false, error: { code: 'AREA_WARNINGS_DISABLED', message: 'off' } }, 503);
+      if (options.areaWarnings === 'failed') return json(route, { success: false, error: { code: 'WARNINGS_NOT_CHECKED', message: 'no answer' } }, 502);
+      return json(route, {
+        square: '44.9,-93.2', covered: true, checkedAt: new Date(Date.now() - 60_000).toISOString(), officialUrl: 'https://forecast.weather.gov/MapClick.php?lat=44.9&lon=-93.2',
+        warnings: options.areaWarnings === 'active' ? [{ event: 'Flash Flood Warning', hazard: 'rain', headline: 'Example only: Flash Flood Warning issued by NWS Example', office: 'NWS Example', severity: 'Severe', startsAt: null, endsAt: new Date(Date.now() + 3 * 3600_000).toISOString() }] : [],
+        notify: { webPushPublicKey: `B${'x'.repeat(86)}`, ntfyServer: null, checkEveryMinutes: 10 },
+      });
+    }
     if (p === '/api/weather/coverage-zones') return json(route, fx.ZONES);
     if (p === '/api/weather/stations') return json(route, { stations, total: stations.length, hasMore: false, nextCursor: null, source: 'wrfcoin-contributors' });
     if (p === '/api/weather/leaderboard') return json(route, fx.LEADERBOARD);

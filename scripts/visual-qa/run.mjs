@@ -283,6 +283,25 @@ async function runViewport(browser, vp, tall, theme) {
         await capture(page, errors, 'forecast-filled', '/weather/forecast (44.9, -93.2)', suffix);
       } catch (e) { console.log('FAIL forecast-filled', suffix, String(e).slice(0, 160)); report.push({ name: 'forecast-filled', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
+    for (const [name, mode] of [['forecast-warnings', 'active'], ['forecast-warnings-clear', 'clear'], ['forecast-warnings-failed', 'failed']]) {
+      if (!want(name)) continue;
+      try {
+        await page.unroute(() => true);
+        await installRoutes(page, fx, { areaWarnings: mode });
+        await loadRoute(page, '/weather/forecast', errors);
+        if (mode === 'active') await page.evaluate(() => localStorage.setItem('wrfcoin.areaWarnings.v1', JSON.stringify([{ square: '44.9,-93.2', hazards: ['rain', 'wind'], channel: 'webpush' }])));
+        await page.getByLabel(/latitude/i).first().fill('44.9');
+        await page.getByLabel(/longitude/i).first().fill('-93.2');
+        await page.getByRole('button', { name: /get forecast/i }).click();
+        await page.getByTestId('area-warnings').waitFor({ timeout: 15_000 });
+        await page.getByTestId('area-warnings').evaluate(el => el.scrollIntoView({ block: 'start' }));
+        await page.waitForTimeout(500);
+        await capture(page, errors, name, `/weather/forecast (official warnings: ${mode})`, suffix);
+        await page.evaluate(() => localStorage.removeItem('wrfcoin.areaWarnings.v1'));
+        await page.unroute(() => true);
+        await installRoutes(page, fx);
+      } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
+    }
     if (want('home-dismissed')) {
       try {
         await loadRoute(page, '/', errors);

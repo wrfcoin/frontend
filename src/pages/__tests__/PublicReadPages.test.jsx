@@ -174,15 +174,16 @@ describe('S5 forecast', () => {
     return { body: { status: 'success', forecast: { periods: [{ name: 'Today', startTime: '2026-10-15T12:00:00Z', temperature: 70, temperatureUnit: 'F', shortForecast: 'Sunny' }] } } };
   };
 
-  it('rounds to 0.1 degree before the call and makes exactly three admitted requests', async () => {
+  it('rounds to 0.1 degree before the call and makes exactly four admitted requests', async () => {
     mockFetch(path => body(path));
     render(<PublicForecastPage />);
     fireEvent.change(screen.getByLabelText(/Latitude/), { target: { value: '-33.86882' } });
     fireEvent.change(screen.getByLabelText(/Longitude/), { target: { value: '151.20935' } });
     fireEvent.click(screen.getByText('Get forecast'));
     await screen.findByText('Current conditions');
-    await waitFor(() => expect(calls.length).toBe(3));
+    await waitFor(() => expect(calls.length).toBe(4));
     expect(targets().sort()).toEqual([
+      '/api/area-warnings/-33.9,151.2',
       '/api/weather/current/-33.9,151.2',
       '/api/weather/forecast/-33.9,151.2?days=14',
       '/api/weather/forecast/-33.9,151.2?type=hourly&days=1',
@@ -220,7 +221,8 @@ describe('S5 forecast', () => {
     fireEvent.change(screen.getByLabelText(/Longitude/), { target: { value: '-74' } });
     fireEvent.click(screen.getByText('Get forecast'));
     await screen.findAllByText(/try again in 45s/);
-    expect(calls.length).toBe(3);
+    await screen.findByText(/Warnings could not be checked/);
+    expect(calls.length).toBe(4);
   });
 
   it('handles 404 with an honest message', async () => {

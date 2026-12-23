@@ -14,6 +14,7 @@ import {
   forgetPasskeySubscription,
   type NotificationConfig, type NotificationSubscription,
 } from '../../services/payoutNotifications';
+import { browserHasAreaWarnings } from '../../services/areaWarnings';
 import { passkeyRecordAddress } from '../../services/walletCrypto/passkey';
 import { loadStoredPasskey } from '../../services/walletCrypto/passkeySend';
 
@@ -139,7 +140,8 @@ export default function NotifyMe({ address, title = 'Notify me when this address
                       const existing = await currentPushSubscription();
                       const r = existing ? await unsubscribeEndpoint(existing.endpoint, address)
                         : passkey ? await unsubscribePasskey(passkey, address, 'webpush', browserSub.targetHash) : await removeSubscription(browserSub.id);
-                      await existing?.unsubscribe().catch(() => false);
+                      // Weather warnings share this browser's push subscription: keep it while they are on.
+                      if (!browserHasAreaWarnings()) await existing?.unsubscribe().catch(() => false);
                       if (passkey && r.ok) forgetPasskeySubscription(address, 'webpush', browserSub.targetHash);
                       return r;
                     }, 'Turned off for this browser.')}

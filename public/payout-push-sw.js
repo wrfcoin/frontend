@@ -1,4 +1,4 @@
-// WRFCoin payout notifications (backend#389): a push-only service worker.
+// WRFCoin payout notifications (backend#389) and official weather warnings: a push-only service worker.
 // It has NO fetch handler, so it never caches or intercepts the app; it only shows the
 // notification the backend sends ("0x12ab…cd34 was paid 1.25 WRF") and opens the explorer on click.
 // Registered by src/services/payoutNotifications.ts with scope /payout-push/.
@@ -22,11 +22,13 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  // Only ever open a page on this site, whatever the payload says.
+  // Only ever open the explorer on this site or the official warning page, whatever the payload says.
   let target = new URL('/explore', self.location.origin);
   try {
     const candidate = new URL(event.notification.data && event.notification.data.url, self.location.origin);
-    if (candidate.pathname === '/explore') target = new URL(candidate.pathname + candidate.search, self.location.origin);
+    // The official National Weather Service page a weather warning links to.
+    if (candidate.origin === 'https://forecast.weather.gov' && candidate.pathname === '/MapClick.php') target = candidate;
+    else if (candidate.pathname === '/explore') target = new URL(candidate.pathname + candidate.search, self.location.origin);
   } catch { /* keep /explore */ }
   event.waitUntil(self.clients.openWindow(target.href));
 });

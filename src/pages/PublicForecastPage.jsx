@@ -6,6 +6,7 @@ import {
   bgPrimary, bgSecondary, borders, categoryColors, fontFamily, glows, info, primaryLight, radii, shadows,
   textMuted, textPrimary, textSecondary,
 } from '../components/DesignSystem/tokens';
+import AreaWarningsCard from '../components/Forecast/AreaWarningsCard';
 import ForecastDayCard from '../components/Forecast/ForecastDayCard';
 import ForecastHero from '../components/Forecast/ForecastHero';
 import HourlyTemperatureChart from '../components/Forecast/HourlyTemperatureChart';
@@ -18,8 +19,8 @@ import './PublicForecastPage.css';
 /**
  * Public weather forecast (S5, rebuilt for launch in #556). The visitor's coordinates are rounded to the
  * 0.1-degree cell on this device BEFORE any request is built (coarsePathSegment is the only way to a URL),
- * so the backend and edge never see a finer location. One search makes three GETs at most (current, hourly,
- * daily outlook), always on an explicit user action: no polling and no automatic refresh, because the edge
+ * so the backend and edge never see a finer location. One search makes four GETs at most (current, hourly,
+ * daily outlook, official warnings), always on an explicit user action: no polling and no automatic refresh, because the edge
  * allows 10 requests/min/IP. Only reported NOAA fields are rendered; nothing is estimated client-side.
  */
 
@@ -221,6 +222,8 @@ export default function PublicForecastPage() {
           ) : (
             <ForecastHero current={current} nextHour={nextHour} cell={cell} />
           )}
+
+          <AreaWarningsCard square={cell} />
 
           <Section title="Next 24 hours" subtitle={<span className="pf-section-sub--long">Temperature °F · hourly from NOAA</span>} outcome={results.hourly}>
             {hourly.length === 0 ? (
