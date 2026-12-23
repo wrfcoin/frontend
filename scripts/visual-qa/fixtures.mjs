@@ -423,7 +423,7 @@ export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_
 
 /**
  * Route every /api/* request (and the downloads manifest) to the fixtures.
- * Only backend paths are intercepted: a glob like `**\/api/** An invented website station: the alias is the one the site computes for this id. The text is the backend's draft notice. */
+ * Only backend paths are intercepted: a glob like `**\/api/** An invented website station: the alias is the one the site computes for this id. The text is the backend's notice version 1. */
 export const ARCHIVE_STATION = {
   id: 'pws-0123456789abcdef',
   alias: 'st_84834b6d03b3',
@@ -460,7 +460,7 @@ export const ARCHIVE_STATION = {
  * `options.siteCheck`: 'off' (default: the 404 while STATION_SITE_CHECK_ENABLED is not true) or 'flagged' (the owner's
  * "has this station moved?" hint). Answered only to a request that carries the wallet session token.
  * `options.archiveConsent`: 'off' (default: the 404 while STATION_ARCHIVE_CONSENT_ENABLED is not true), 'ask' (no answer
- * yet), 'yes', 'changed' (a yes that ended because the station changed on the chain) or 'older' (needs a new id). Adds the invented station ARCHIVE_STATION, because this
+ * yet), 'yes', 'changed' (a yes that ended because the station changed on the chain) 'exact' (its public position is more exact than 0.1 degree) or 'older' (needs a new id). Adds the invented station ARCHIVE_STATION, because this
  * card needs an id in the form the apps create. Answered only to a request that carries the wallet session token.
  * `options.forecastCheck`: 'populated' (default), 'empty' (nothing scored yet) or 'off' (the 404 while
  * FORECAST_VERIFICATION_ENABLED is not true).
@@ -599,12 +599,14 @@ export async function installRoutes(page, fx, options = {}) {
       if (!/^Bearer \S+/.test(req.headers().authorization || '')) return json(route, { success: false, error: { code: 'WALLET_LOGIN_REQUIRED' } }, 401);
       if (archiveMode === 'older') return json(route, { success: true, needsNewId: true, message: 'This station needs a new ID before it can join the archive.' });
       const nowS = Math.floor(Date.now() / 1000);
-      const yes = archiveMode !== 'ask';
+      const exact = archiveMode === 'exact';
+      const yes = archiveMode !== 'ask' && !exact;
       const running = archiveMode === 'yes';
       const paragraphs = ARCHIVE_STATION.notice;
-      return json(route, { success: true, needsNewId: false, answer: yes ? 'yes' : null, answeredAt: yes ? nowS - 3600 : null, archiving: running, canSayYes: true,
+      return json(route, { success: true, needsNewId: false, answer: yes ? 'yes' : null, answeredAt: yes ? nowS - 3600 : null, archiving: running, canSayYes: !exact,
+        cannotJoinBecause: exact ? 'This station\'s public position on the chain is more exact than 0.1 degree, so it cannot join the archive.' : null,
         stoppedByHand: false, stationChanged: archiveMode === 'changed', firstArchivedDay: running ? new Date((nowS + 82_800) * 1000).toISOString().slice(0, 10) : null,
-        notice: { kind: 'website', version: 'draft', sha256: createHash('sha256').update(paragraphs.join('\n\n')).digest('hex'), paragraphs },
+        notice: { kind: 'website', version: '1', sha256: createHash('sha256').update(paragraphs.join('\n\n')).digest('hex'), paragraphs },
         sign: { chainId: '777', networkId: 'testnet', stationId: ARCHIVE_STATION.id, ownerAddress: fx.lastLoginAddress, counter: yes ? 2 : 1, maxValiditySeconds: 600, serverTime: nowS } });
     }
     if (/^\/api\/stations\/[^/]+\/reading-check$/.test(p)) {
