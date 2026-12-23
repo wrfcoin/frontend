@@ -11,6 +11,7 @@ const WikiDocs = lazy(() => import('../components/Resources/WikiDocs'));
 const DeveloperPortal = lazy(() => import('../pages/DeveloperPortal'));
 const PublicPolicyPage = lazy(() => import('../pages/PublicPolicyPage'));
 const PublicDownloadsPage = lazy(() => import('../pages/PublicDownloadsPage'));
+const TryApiPage = lazy(() => import('../pages/TryApiPage'));
 const PublicMainnetLaunchPage = lazy(() => import('../pages/PublicMainnetLaunchPage'));
 
 // Integrations
@@ -75,6 +76,7 @@ export default function platformRoutes() {
     <Route path="/api-terms" element={<DeprecatedRedirect to="/policies#api-terms" keepQuery />} />
     <Route path="/security" element={<DeprecatedRedirect to="/policies#security" keepQuery />} />
     <Route path="/downloads" element={<PageWrapper tabType="resources"><PublicDownloadsPage /></PageWrapper>} />
+    {FEATURES.apiTry && <Route path="/try-the-api" element={<PageWrapper tabType="resources"><TryApiPage /></PageWrapper>} />}
     <Route path="/docs" element={<DeprecatedRedirect to="/downloads" />} />
     {/* Mainnet launch status (2026-12-15 mainnet sprint): static, reads nothing over the network */}
     <Route path="/mainnet" element={<PageWrapper tabType="resources"><PublicMainnetLaunchPage /></PageWrapper>} />

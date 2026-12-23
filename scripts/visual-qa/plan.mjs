@@ -14,6 +14,8 @@ export const EXPLORE_ADDRESS = '0x7e57ab1e00000000000000000000000000c0ffee';
 // The fixture block (fixtures.mjs EXPLORE_BLOCK_ANSWER): the block the fixture tx is in.
 export const EXPLORE_BLOCK = 44807;
 
+// `needs` names the build switch of a page that is off by default. Without it the run leaves the page out and says so,
+// instead of photographing "Page Not Found"; with it the page must show its `heading`.
 export const ROUTES = [
   { name: 'home', route: '/' },
   { name: 'useful-work', route: '/useful-work' },
@@ -56,6 +58,7 @@ export const ROUTES = [
   { name: 'wallet-passkey-bond-payout', route: '/wallet/passkey/bond-payout' },
   { name: 'connect-station-locked', route: '/connect-station' },
   { name: 'downloads', route: '/downloads' },
+  { name: 'try-the-api', route: '/try-the-api', needs: 'VITE_ENABLE_API_TRY', heading: 'Try the API in your browser' },
   { name: 'docs-old-link', route: '/docs' },
   { name: 'policies', route: '/policies' },
   { name: 'terms', route: '/terms' },
@@ -154,6 +157,18 @@ export const SCENARIOS = [
   { name: 'station-detail-compare-owner', route: '/weather/station/st-1', note: 'compare card as the signed-in owner: with differences and close / warmer / cooler labels' },
   { name: 'station-detail-calibration-off', route: '/weather/station/st-0', note: 'the 404 while CALIBRATION_CERTIFICATES_ENABLED is not true: no badge, no section' },
 ];
+
+/** Splits the plan for a build: the pages it serves, and those whose switch is not exactly "true". */
+export function routesFor(env, routes = ROUTES) {
+  const served = r => !r.needs || env[r.needs] === 'true';
+  return { capture: routes.filter(served), skipped: routes.filter(r => !served(r)) };
+}
+
+/** What is wrong when a switched page does not show its own heading; null when it does or names none. */
+export function headingProblem(entry, h1) {
+  if (!entry.heading || (h1 || []).includes(entry.heading)) return null;
+  return `expected the page "${entry.heading}", got "${(h1 || [])[0] || 'no heading'}"`;
+}
 
 /** Public navigation paths with route params are reached through a fixture id. */
 export const PARAM_ROUTE_EXAMPLES = {

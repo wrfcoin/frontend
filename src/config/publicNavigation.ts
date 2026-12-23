@@ -173,6 +173,7 @@ export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/duels/:id': 'one duel, opened from the duel board or a shared link, not a destination',
   '/forecast/daily-high': 'daily high bucket forecasts (VITE_ENABLE_BUCKET_FORECASTS, default off): reached from a link until it is switched on, not a menu destination yet',
   '/status': 'network status, linked from the home page next to the live chain numbers and the policy links (VITE_ENABLE_STATUS_PAGE, default off), not a menu destination',
+  '/try-the-api': 'public reads to try, linked from the developer card on the downloads page (VITE_ENABLE_API_TRY, default off), not a menu destination',
   '/wallet/passkey': 'flagged preview (VITE_ENABLE_PASSKEY_WALLET, default off): with the flag on it is a menu entry instead',
   '/wallet/passkey/bond-payout': 'node bond payout approval, linked from the passkey wallet (VITE_ENABLE_PASSKEY_BOND_PAYOUT, default off), not a destination',
 };

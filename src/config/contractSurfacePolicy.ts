@@ -135,6 +135,10 @@ export const PUBLIC_READONLY_PATHS = new Set([
   //   /status                      reads GET /api/public/network-status (no query)
   // Exact entry. The route itself exists only with VITE_ENABLE_STATUS_PAGE=true.
   '/status',
+  // Try the API in your browser: a fixed list of twelve public GETs, sent on a click without a login.
+  //   /try-the-api   sends only the reads in src/services/tryApi.ts, each an admitted edge matcher
+  // Exact entry. The route itself exists only with VITE_ENABLE_API_TRY=true.
+  '/try-the-api',
   // Owner demo queue 2026-11-01 item 7 (backend PR#72, #1494): forecasts committed on chain scored against
   // station readings and NOAA. Reads GET /api/forecast-verification/summary; the hand-in form POSTs
   // /api/forecast-verification/forecasts (no credential: the record proves itself). Exact entry.
