@@ -25,8 +25,9 @@ import '@testing-library/jest-dom';
 const mockGet = jest.fn();
 const featuresMock = { demoSurfaces: false, governance: true, governanceAdvanced: true };
 
+// The real client's rule for an answer `{ success, data }`: it returns `data`.
 jest.unstable_mockModule('../../../services/apiClient', () => ({
-  apiClient: { get: mockGet },
+  apiClient: { get: async path => { const body = await mockGet(path); return body && 'data' in body ? body.data : body; } },
 }));
 
 jest.unstable_mockModule('../../../config/features', () => ({
@@ -41,7 +42,7 @@ const FABRICATED = ['$4.85M', 'CloudHSM Provider', 'BP-041', '0x3a7b...e2f1', '+
 function liveSummary() {
   return {
     success: true,
-    data: { balance: '1250.5', totalDeposits: '2000', totalWithdrawals: '749.5', transactionCount: 3 },
+    data: { balance: '1250.5', totalDeposits: '2000', totalWithdrawals: '749.5', transactionCount: 3, asset: 'WRF' },
   };
 }
 
@@ -54,7 +55,9 @@ function liveLedger() {
         transactionId: 'tx-1',
         transactionType: 'treasury_transaction',
         category: 'Grants',
-        amount: '-100',
+        amount: '-100.000000000000000000',
+        approvalStatus: 'executed',
+        tokenAddress: 'WRF',
         description: 'Station operator grant',
         transactionHash: '0xabcdef0123456789abcdef0123456789abcdef01',
         createdAt: '2026-09-10T00:00:00.000Z',
@@ -131,7 +134,7 @@ describe('TreasuryDashboard — demo mode OFF, governance API live', () => {
 
   it('shows an honest empty ledger when the treasury has no transactions yet', async () => {
     routeGet(
-      () => Promise.resolve({ success: true, data: { balance: '0', totalDeposits: '0', totalWithdrawals: '0', transactionCount: 0 } }),
+      () => Promise.resolve({ success: true, data: { balance: '0', totalDeposits: '0', totalWithdrawals: '0', transactionCount: 0, asset: 'WRF' } }),
       () => Promise.resolve({ success: true, data: [] }),
     );
 
@@ -178,5 +181,58 @@ describe('TreasuryDashboard — demo mode ON (explicit opt-in)', () => {
     // The sample ledger never shows an invented transaction hash.
     expect(document.body.textContent).not.toMatch(/0x[0-9a-f]{4}\.\.\.[0-9a-f]{4}/);
     expect(screen.getAllByText('sample entry — no on-chain hash').length).toBeGreaterThan(0);
+  });
+});
+
+describe('TreasuryDashboard — entry state, asset and a failed list', () => {
+  const TOKEN = '0x1234567890abcdef1234567890abcdef12345678';
+  const entry = (id, over) => ({ id, transactionId: `tx-${id}`, description: `Entry ${id}`, amount: '1.000000000000000000', approvalStatus: 'executed', tokenAddress: 'WRF', ...over });
+  const show = async (rows, summary = liveSummary) => {
+    routeGet(() => Promise.resolve(summary()), typeof rows === 'function' ? rows : () => Promise.resolve({ success: true, data: rows }));
+    render(<TreasuryDashboard />);
+    await waitFor(() => expect(document.body.textContent).not.toMatch(/Loading treasury/));
+  };
+  const states = () => screen.getAllByTestId('treasury-entry-state').map(e => e.textContent);
+
+  it('a pending entry in another asset is not shown as a WRF movement', async () => {
+    await show([entry(1, { approvalStatus: 'pending', tokenAddress: TOKEN, amount: '25.5' }), entry(2, { amount: '-7' })]);
+    expect(states()).toEqual(['Pending', 'Executed']);
+    const ledger = screen.getByTestId('treasury-live-ledger').textContent;
+    expect(ledger).toContain('25.5 token 0x1234...5678');
+    expect(ledger).not.toContain('25.5 WRF');
+    expect(ledger).toContain('-7 WRF');
+  });
+
+  it('names every state, and an unexpected one as unknown', async () => {
+    await show(['executed', 'approved', 'pending', 'rejected', 'odd', null].map((approvalStatus, i) => entry(i, { approvalStatus })));
+    expect(states()).toEqual(['Executed', 'Approved, not executed', 'Pending', 'Rejected', 'State unknown', 'State unknown']);
+  });
+
+  it('without the server saying so, no amount is called WRF', async () => {
+    await show([entry(1, { tokenAddress: TOKEN }), entry(2, { tokenAddress: null })], () => {
+      const s = liveSummary(); delete s.data.asset; return s;
+    });
+    expect(screen.getByTestId('treasury-live-balance').textContent).toContain('1,250.5');
+    expect(screen.getByTestId('treasury-live-balance').textContent + screen.getByTestId('treasury-live-ledger').textContent).not.toContain('WRF');
+    expect(screen.getByText(/unknown asset/)).toBeInTheDocument();
+  });
+
+  it('a failed list with a good summary is not an empty list', async () => {
+    await show(() => Promise.reject(new Error('500')));
+    expect(screen.getByText('1,250.5 WRF')).toBeInTheDocument();
+    expect(screen.getByText('Treasury ledger unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('No treasury transactions recorded yet')).not.toBeInTheDocument();
+  });
+
+  it('a failed summary does not hide the list', async () => {
+    routeGet(() => Promise.reject(new Error('500')), () => Promise.resolve(liveLedger()));
+    render(<TreasuryDashboard />);
+    expect(await screen.findByTestId('treasury-live-ledger')).toBeInTheDocument();
+    expect(screen.getByText('Treasury balance unavailable')).toBeInTheDocument();
+  });
+
+  it('shows large and small amounts exactly', async () => {
+    await show([entry(1, { amount: '9007199254740993.000000000000000001' })]);
+    expect(screen.getByTestId('treasury-live-ledger').textContent).toContain('9,007,199,254,740,993.000000000000000001 WRF');
   });
 });

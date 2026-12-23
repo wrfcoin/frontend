@@ -315,36 +315,53 @@ const SampleBadge = ({ testId }) => (
   <Chip label="Sample data" size="small" data-testid={testId} sx={SAMPLE_BADGE_SX} />
 );
 
-const formatWrf = (value) => {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return '—';
-  return `${n.toLocaleString(undefined, { maximumFractionDigits: 2 })} WRF`;
+/** Exact decimal text with thousands separators; never through a JS number, which would round it. */
+const formatExact = (value) => {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(String(value ?? '').trim());
+  if (!m) return '—';
+  const fraction = (m[3] ?? '').replace(/0+$/, '');
+  return `${m[1]}${m[2].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, ',')}${fraction ? `.${fraction}` : ''}`;
 };
 
 const shortHash = (hash) => (hash && hash.length > 14 ? `${hash.slice(0, 6)}...${hash.slice(-4)}` : hash);
+
+/** The server names the native asset "WRF", on the totals and on each entry. The unit is never assumed. */
+const NATIVE_ASSET = 'WRF';
+const formatSummary = (summary, field) => `${formatExact(summary[field])}${summary.asset === NATIVE_ASSET ? ` ${NATIVE_ASSET}` : ''}`;
+const assetOf = (t) => (t.tokenAddress === NATIVE_ASSET ? NATIVE_ASSET : t.tokenAddress ? `token ${shortHash(t.tokenAddress)}` : 'unknown asset');
+
+/** Only an executed entry moved anything. */
+const LEDGER_STATES = {
+  executed: { label: 'Executed', color: COLORS.success },
+  approved: { label: 'Approved, not executed', color: COLORS.primary },
+  pending: { label: 'Pending', color: COLORS.warning },
+  rejected: { label: 'Rejected', color: COLORS.error },
+};
+const ledgerState = (t) => LEDGER_STATES[t.approvalStatus] ?? { label: 'State unknown', color: COLORS.textSecondary };
 
 const TreasuryDashboard = () => {
   // Live treasury summary + ledger from the mounted governance API
   // (backend governance-routes.ts, /api/governance/treasury*). These are the
   // only real figures on this page; nothing below invents a value when they
   // are missing.
-  const [live, setLive] = useState({ status: 'loading', summary: null, transactions: [] });
+  const [live, setLive] = useState({ status: 'loading', summary: null, ledger: 'loading', transactions: [] });
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      try {
-        const [summaryRes, txRes] = await Promise.all([
-          apiClient.get('/governance/treasury'),
-          apiClient.get('/governance/treasury/transactions?limit=10').catch(() => null),
-        ]);
-        if (cancelled) return;
-        const summary = summaryRes?.data ?? null;
-        const transactions = Array.isArray(txRes?.data) ? txRes.data : Array.isArray(txRes?.items) ? txRes.items : [];
-        setLive({ status: summary ? 'ready' : 'unavailable', summary, transactions });
-      } catch {
-        if (!cancelled) setLive({ status: 'unavailable', summary: null, transactions: [] });
-      }
+      // apiClient returns the `data` of the answer. Each read stands alone: one failing says nothing about the other.
+      const [summary, rows] = await Promise.all([
+        apiClient.get('/governance/treasury').catch(() => null),
+        apiClient.get('/governance/treasury/transactions?limit=10').catch(() => null),
+      ]);
+      if (cancelled) return;
+      const summaryOk = Boolean(summary) && typeof summary === 'object' && 'balance' in summary;
+      setLive({
+        status: summaryOk ? 'ready' : 'unavailable',
+        summary: summaryOk ? summary : null,
+        ledger: Array.isArray(rows) ? 'ready' : 'unavailable',
+        transactions: Array.isArray(rows) ? rows : [],
+      });
     })();
     return () => {
       cancelled = true;
@@ -380,6 +397,7 @@ const TreasuryDashboard = () => {
   );
 
   const liveTransactions = live.transactions;
+  const showLedgerSample = showSample && liveTransactions.length === 0;
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: COLORS.bg, p: 3 }}>
@@ -422,11 +440,11 @@ const TreasuryDashboard = () => {
             {live.status === 'ready' && (
               <Box data-testid="treasury-live-balance">
                 <Typography variant="h3" sx={{ color: COLORS.text, fontWeight: 800, mb: 0.5 }}>
-                  {formatWrf(live.summary.balance)}
+                  {formatSummary(live.summary, 'balance')}
                 </Typography>
                 <Typography variant="body2" sx={{ color: COLORS.textSecondary }}>
-                  {formatWrf(live.summary.totalDeposits)} deposited · {formatWrf(live.summary.totalWithdrawals)} withdrawn ·{' '}
-                  {Number(live.summary.transactionCount ?? 0).toLocaleString()} transactions
+                  {formatSummary(live.summary, 'totalDeposits')} deposited · {formatSummary(live.summary, 'totalWithdrawals')} withdrawn ·{' '}
+                  {formatExact(live.summary.transactionCount)} executed transactions
                 </Typography>
               </Box>
             )}
@@ -652,7 +670,7 @@ const TreasuryDashboard = () => {
               <Typography variant="subtitle1" sx={{ color: COLORS.text, fontWeight: 600 }}>
                 Recent Treasury Transactions
               </Typography>
-              {showSample && liveTransactions.length === 0 && <SampleBadge testId="treasury-spending-sample-badge" />}
+              {showLedgerSample && <SampleBadge testId="treasury-spending-sample-badge" />}
             </Box>
             {liveTransactions.length > 0 ? (
               <Box data-testid="treasury-live-ledger">
@@ -667,6 +685,12 @@ const TreasuryDashboard = () => {
                           <Typography variant="caption" sx={{ color: COLORS.textSecondary, fontSize: 11 }}>
                             {t.createdAt ? new Date(t.createdAt).toISOString().slice(0, 10) : ''}
                           </Typography>
+                          <Chip
+                            size="small"
+                            data-testid="treasury-entry-state"
+                            label={ledgerState(t).label}
+                            sx={{ height: 18, bgcolor: `${ledgerState(t).color}22`, color: ledgerState(t).color, fontSize: 9 }}
+                          />
                           {t.category && (
                             <Chip
                               size="small"
@@ -684,9 +708,15 @@ const TreasuryDashboard = () => {
                       <Box sx={{ textAlign: 'right' }}>
                         <Typography
                           variant="body2"
-                          sx={{ color: Number(t.amount) < 0 ? COLORS.error : COLORS.success, fontWeight: 600, mb: 0.3 }}
+                          sx={{
+                            color: t.approvalStatus !== 'executed' ? COLORS.textSecondary
+                              : String(t.amount).startsWith('-') ? COLORS.error : COLORS.success,
+                            fontWeight: 600,
+                            mb: 0.3,
+                          }}
                         >
-                          {formatWrf(t.amount)}
+                          {formatExact(t.amount)} {t.tokenAddress && t.tokenAddress !== NATIVE_ASSET
+                            ? <Tooltip title={t.tokenAddress}><span>{assetOf(t)}</span></Tooltip> : assetOf(t)}
                         </Typography>
                         {t.transactionHash && (
                           <Tooltip title={t.transactionHash}>
@@ -701,7 +731,7 @@ const TreasuryDashboard = () => {
                   </Box>
                 ))}
               </Box>
-            ) : showSample ? (
+            ) : showLedgerSample ? (
               SPENDING_HISTORY.map((s, i) => (
                 <Box key={i}>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', py: 1.2 }}>
@@ -737,16 +767,16 @@ const TreasuryDashboard = () => {
                   {i < SPENDING_HISTORY.length - 1 && <Divider sx={{ borderColor: COLORS.border }} />}
                 </Box>
               ))
-            ) : live.status === 'loading' ? (
+            ) : live.ledger === 'loading' ? (
               <Typography variant="body2" sx={{ color: COLORS.textSecondary }}>
                 Loading treasury transactions…
               </Typography>
             ) : (
               notLive(
-                live.status === 'ready' ? 'No treasury transactions recorded yet' : 'Treasury ledger unavailable',
-                live.status === 'ready'
-                  ? 'The governance treasury has no executed transactions on this network yet.'
-                  : 'The governance treasury endpoint is not reachable from this build.',
+                live.ledger === 'ready' ? 'No treasury transactions recorded yet' : 'Treasury ledger unavailable',
+                live.ledger === 'ready'
+                  ? 'The governance treasury has no entries on this network yet.'
+                  : 'The list of treasury transactions could not be read. There may be entries we cannot show.',
               )
             )}
           </Paper>
