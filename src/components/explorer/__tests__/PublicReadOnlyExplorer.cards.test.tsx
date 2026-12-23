@@ -96,7 +96,7 @@ describe('PublicReadOnlyExplorer', () => {
     // Local time is rendered as a <time> carrying the ISO instant.
     expect(rows[0].querySelector('time')).toHaveAttribute('datetime', '2026-10-19T00:58:00.000Z');
     expect(rows[0]).toHaveAttribute('id', 'block-44812');
-    expect(screen.getByTestId('explorer-latest')).toHaveTextContent(/^Latest block 44,812 · .*Times are in your time zone\.$/);
+    expect(screen.getByTestId('explorer-latest')).toHaveTextContent(/^Latest block 44,812 · .*Rows use local time. The train uses UTC\.$/);
   });
 
   it('puts the search and the first block at the top: no totals or instructions between them', async () => {
@@ -110,7 +110,7 @@ describe('PublicReadOnlyExplorer', () => {
 
   it('"Copy link to this block" copies the block page URL, not a #block anchor (F5)', async () => {
     backend({ blocks: [{ height: 77, hash: HASH_A, timestamp: '2026-10-19T00:58:00Z', transactions: 1 }] });
-    const writeText = jest.fn(async (_text: string) => undefined);
+    const writeText = jest.fn<(value: string) => Promise<void>>(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(<MemoryRouter><PublicReadOnlyExplorer /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Copy link to this block' }));
@@ -119,7 +119,7 @@ describe('PublicReadOnlyExplorer', () => {
 
   it('copies the full hash to the clipboard and confirms', async () => {
     backend({ blocks: [{ height: 1, hash: HASH_A, timestamp: '2026-10-19T00:58:00Z', transactions: 1 }] });
-    const writeText = jest.fn(async (_text: string) => undefined);
+    const writeText = jest.fn<(value: string) => Promise<void>>(async () => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(<MemoryRouter><PublicReadOnlyExplorer /></MemoryRouter>);
     const copy = await screen.findByRole('button', { name: 'Copy block hash' });
@@ -153,5 +153,62 @@ describe('PublicReadOnlyExplorer', () => {
     render(<MemoryRouter><PublicReadOnlyExplorer /></MemoryRouter>);
     expect(await screen.findByText('No blocks were returned')).toBeInTheDocument();
     expect(screen.queryAllByTestId('explorer-block-row')).toHaveLength(0);
+  });
+});
+
+describe('Explore train integration', () => {
+  const older = { height: 318, hash: PREV_A, timestamp: '2026-10-19T00:50:00Z', transactions: 0 };
+  const latest = { height: 319, hash: HASH_A, previousHash: PREV_A, timestamp: '2026-10-19T00:51:17Z', transactions: 1 };
+  const mount = (path = '/explore') => render(<MemoryRouter initialEntries={[path]}><PublicReadOnlyExplorer /></MemoryRouter>);
+
+  it('keeps one list after search, with linked inspection, a real detail URL, and no producer request', async () => {
+    const calls = backend({ blocks: [{ ...latest, producer: 'North' }, older] });
+    mount();
+    const train = await screen.findByRole('region', { name: 'Block train' });
+    expect(screen.getByRole('search').compareDocumentPosition(train) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole('list')).toHaveLength(1);
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    const inspect = screen.getByRole('button', { name: 'Inspect block 319' });
+    fireEvent.click(inspect);
+    expect(inspect).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Previous hash matches')).toBeVisible();
+    expect(screen.getByText('North')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Block 319' })).toHaveAttribute('href','/explore/block/319');
+    fireEvent.click(screen.getByRole('button', { name: 'Earlier block' }));
+    expect(screen.getByRole('button', { name: 'Inspect block 318' })).toHaveAttribute('aria-pressed', 'true');
+    expect(calls).toEqual(['/api/blockchain/blocks?limit=25']);
+  });
+
+  it.each([
+    ['a missing height', { ...older, height: 317 }, /Gap in history/i],
+    ['a long interval', { ...older, timestamp: '2026-10-19T00:47:00Z' }, /Late.*257 s/i],
+    ['a different parent', { ...older, hash: 'aa'.repeat(32) }, /Parent hash mismatch/i],
+  ] as const)('labels %s on the affected row without inventing a block', async (_case, before, expected) => {
+    backend({ blocks: [latest, before] });
+    mount();
+    const rows = await screen.findAllByTestId('explorer-block-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(expected);
+  });
+
+  it('keeps the old rows explicitly stale on refresh failure and recovers on retry', async () => {
+    backend({ blocks: [latest] });
+    mount();
+    await screen.findByRole('link', { name: 'Block 319' });
+    backend({},503);
+    fireEvent.click(screen.getByRole('button',{name:'Refresh'}));
+    await screen.findByText('Live block data is unavailable');
+    expect(screen.getByText(/last snapshot/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Block 319' })).toBeVisible();
+    backend({blocks:[latest,older]});
+    fireEvent.click(screen.getByRole('button',{name:'Try again'}));
+    await screen.findByRole('link',{name:'Block 318'});
+    expect(screen.queryByText(/last snapshot/i)).toBeNull();
+  });
+
+  it('lands on the requested #block-N after asynchronous loading', async () => {
+    backend({ blocks: [latest, older] });
+    mount('/explore#block-318');
+    await waitFor(()=>expect(screen.getByRole('link',{name:'Block 318'})).toHaveFocus());
   });
 });

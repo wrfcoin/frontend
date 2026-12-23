@@ -1,3 +1,4 @@
+/* global console, document, localStorage, process, URL */
 // Run after the public testnet build. Chromium gets local dist files and test fixtures only.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -6,15 +7,16 @@ import { chromium } from '@playwright/test';
 import { buildFixtures, installRoutes } from './fixtures.mjs';
 
 const origin = 'https://testnet.example.org';
-const dist = path.resolve('dist');
-const out = 'docs/screenshots/weather-stories';
+const dist = path.resolve(process.env.VISUAL_QA_DIST || 'dist');
+const train = process.argv.includes('--train');
+const out = train ? 'docs/screenshots/block-train' : 'docs/screenshots/weather-stories';
 await fs.mkdir(out, { recursive: true });
 const browser = await chromium.launch({
   executablePath: process.env.VISUAL_QA_CHROME || undefined,
   args: ['--enable-unsafe-swiftshader'],
 });
 
-async function open(route, width, mode, reducedMotion = 'no-preference') {
+async function open(route, width, mode, reducedMotion = 'no-preference', scenario = 'normal') {
   const page = await browser.newPage({
     viewport: { width, height: width === 390 ? 844 : 900 },
     reducedMotion,
@@ -34,25 +36,77 @@ async function open(route, width, mode, reducedMotion = 'no-preference') {
       path: request.request().resourceType() === 'document' ? path.join(dist, 'index.html') : file,
     });
   });
-  await installRoutes(
-    page,
-    buildFixtures({ origin, host: new URL(origin).host, chainId: '888', networkId: 'testnet' }),
-    { manifest: 'shipped' },
-  );
+  const fixtures = buildFixtures({ origin, host: new URL(origin).host, chainId: '888', networkId: 'testnet' });
+  const blocks = fixtures.BLOCKS;
+  // Keep every parent coherent. For a late tip push all earlier times back together.
+  if (scenario === 'late') {
+    for (const row of blocks.slice(1)) row.timestamp = new Date(Date.parse(row.timestamp) - 135000).toISOString();
+  }
+  if (scenario === 'gap') blocks.splice(1, 1);
+  for (let i = 1; i < blocks.length; i++) {
+    if (blocks[i - 1].height === blocks[i].height + 1) assert.equal(blocks[i - 1].previousHash, blocks[i].hash);
+  }
+  await installRoutes(page, fixtures, { manifest: 'shipped' });
   await page.goto(origin + route);
   await page.locator('h1').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   return { page, errors, models };
 }
 
+async function captureTrain(width, mode, scenario) {
+  const { page, errors, models } = await open('/explore', width, mode, 'no-preference', scenario);
+  try {
+    await page.locator('.bt-stage[data-ready="true"]').waitFor();
+    const root = page.getByTestId('public-readonly-explorer');
+    const rows = root.getByTestId('explorer-block-row');
+    assert.equal(await rows.count(), scenario === 'gap' ? 24 : 25);
+    assert.equal(await root.getByRole('list').count(), 1);
+    assert.deepEqual(models, ['/scenes/train/train.glb']);
+    const first = rows.first();
+    assert.equal(await first.getAttribute('id'), 'block-44812');
+    const warning = await first.locator('.bt-warning').allTextContents();
+    if (scenario === 'normal') assert.deepEqual(warning, []);
+    if (scenario === 'gap') assert.match(warning.join(' '), /Gap in history/);
+    if (scenario === 'late') assert.match(warning.join(' '), /Late.*212 s/);
+    const search = await root.getByRole('search').boundingBox();
+    const canvas = await root.locator('canvas').boundingBox();
+    const row = await first.boundingBox();
+    const bottom = await page.locator('.page-content').evaluate((el) => {
+      if (el.scrollWidth > el.clientWidth) throw Error('Horizontal overflow');
+      return el.getBoundingClientRect().bottom;
+    });
+    assert(search.y + search.height <= canvas.y);
+    assert(
+      row.y + row.height <= bottom,
+      'First block is below the initial viewport: ' + JSON.stringify({ width, row, bottom }),
+    );
+    await page.screenshot({ path: out + '/train-' + scenario + '-' + width + '-' + mode + '.png' });
+    await page.mouse.click(
+      canvas.x + canvas.width * (width === 390 ? 0.39 : 0.62),
+      canvas.y + canvas.height * 0.44,
+    );
+    await first.locator('button[aria-pressed=true]').waitFor();
+    assert.match(await root.locator('.bt-info').innerText(), /Block 44812/);
+    assert.deepEqual(errors, []);
+    console.log('PASS train', scenario, width, mode);
+  } finally {
+    await page.close();
+  }
+}
+
 try {
   for (const width of [390, 1280]) {
     for (const mode of ['light', 'dark']) {
+      if (train) {
+        for (const scenario of ['normal', 'late', 'gap']) await captureTrain(width, mode, scenario);
+      }
       for (const [name, route] of [
         ['home', '/'],
         ['useful', '/useful-work'],
       ]) {
+        if (train && name !== 'home') continue;
         const { page, errors, models } = await open(route, width, mode);
+        if (name === 'home') await page.locator('details[open] time').waitFor();
         await page.locator('.ws-art[data-ready="true"]').waitFor();
         const view = page.locator('.ws-page');
         assert.equal(await view.getAttribute('data-tone'), mode);

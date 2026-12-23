@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useIsDarkTheme } from '../../theme/ThemeProvider';
+import { useScene } from './useScene';
+import SceneSurface from './SceneSurface';
 import './story.css';
-
-const motionQuery = '(prefers-reduced-motion: reduce)';
-const loadScene = async (name, signal) => (await import('./loadScene')).loadScene(name, signal);
 
 function Illustration({ home, step }) {
   const paths = home
@@ -36,100 +35,24 @@ function Illustration({ home, step }) {
 }
 
 function useMotion(load, name, length, theme) {
-  const canvas = useRef(null);
-  const api = useRef(null);
   const root = useRef(null);
-  const [step, setStep] = useState(0);
-  const [visible, setVisible] = useState(false);
-  const [playing, setPlaying] = useState(
-    () => !window.matchMedia?.(motionQuery).matches && !navigator.connection?.saveData,
-  );
-  const [status, setStatus] = useState('poster');
-  const [requested, setRequested] = useState(false);
-  const current = useRef({ step, theme });
   const finished = useRef(false);
-
-  useEffect(() => {
-    current.current = { step, theme };
-    api.current?.update({ theme });
-  }, [theme, step]);
-
-  useEffect(() => {
-    if (typeof IntersectionObserver !== 'function') {
-      setStatus('still');
-      setPlaying(false);
-      return undefined;
-    }
-    const media = window.matchMedia?.(motionQuery);
-    const save = () => {
-      if (media?.matches || navigator.connection?.saveData) setPlaying(false);
-    };
-    let inView = false;
-    const sync = () => setVisible(inView && !document.hidden);
-    const observer = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
-      sync();
-    });
-    observer.observe(canvas.current);
-    media?.addEventListener?.('change', save);
-    navigator.connection?.addEventListener?.('change', save);
-    document.addEventListener('visibilitychange', sync);
-    return () => {
-      observer.disconnect();
-      media?.removeEventListener?.('change', save);
-      navigator.connection?.removeEventListener?.('change', save);
-      document.removeEventListener('visibilitychange', sync);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!requested) return undefined;
-    const controller = new window.AbortController();
-    const node = canvas.current;
-    const fail = () => {
-      setStatus('still');
-      setPlaying(false);
-    };
-    const resize = () => api.current?.resize();
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
-    node.addEventListener('webglcontextlost', fail);
-    window.addEventListener('resize', resize);
-    load(name, controller.signal)
-      .then((mount) => {
-        if (controller.signal.aborted) return;
-        api.current = mount(node, {
-          state: current.current,
-          onFrame(index, progress) {
-            setStep(index);
-            root.current?.style.setProperty('--story-progress', progress * 100 + '%');
-            if (index === length - 1 && progress === 1) {
-              finished.current = true;
-              setPlaying(false);
-            }
-          },
-        });
-        observer?.observe(node);
-        setStatus('ready');
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) fail();
-      });
-    return () => {
-      controller.abort();
-      node.removeEventListener('webglcontextlost', fail);
-      window.removeEventListener('resize', resize);
-      observer?.disconnect();
-      api.current?.dispose();
-      api.current = null;
-    };
-  }, [requested, name, length, load]);
-
-  useEffect(() => {
-    if (!visible || !playing || status === 'still') api.current?.pause();
-    else if (status === 'ready') api.current.play();
-    else setRequested(true);
-  }, [playing, visible, status]);
-
+  const [step, setStep] = useState(0);
+  const state = useMemo(() => ({ theme }), [theme]);
+  const { canvas, api, playing, setPlaying, visible, status } = useScene({
+    name,
+    load,
+    state,
+    initialStep: step,
+    onFrame(index, progress) {
+      setStep(index);
+      root.current?.style.setProperty('--story-progress', progress * 100 + '%');
+      if (index === length - 1 && progress === 1) {
+        finished.current = true;
+        setPlaying(false);
+      }
+    },
+  });
   function select(index) {
     setPlaying(false);
     const next = (index + length) % length;
@@ -144,7 +67,7 @@ function useMotion(load, name, length, theme) {
   return { root, canvas, step, playing, visible, status, select, toggle };
 }
 
-export default function WeatherStory({ name, stages, children, load = loadScene }) {
+export default function WeatherStory({ name, stages, children, load }) {
   const theme = useIsDarkTheme() ? 'dark' : 'light';
   const { root, canvas, step, playing, visible, status, select, toggle } = useMotion(
     load,
@@ -167,11 +90,7 @@ export default function WeatherStory({ name, stages, children, load = loadScene 
         <div className="ws-art" data-ready={status === 'ready'}>
           <div className="ws-sun" />
           <div className="ws-shadow" />
-          <picture>
-            <source media="(max-width: 800px)" srcSet={poster + 'phone-' + theme + '.webp'} />
-            <img src={poster + 'desktop-' + theme + '.webp'} alt="" />
-          </picture>
-          <canvas ref={canvas} aria-hidden="true" />
+          <SceneSurface canvas={canvas} poster={poster} theme={theme} />
           <Illustration home={home} step={step} />
           {home && (
             <>
