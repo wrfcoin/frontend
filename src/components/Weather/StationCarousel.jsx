@@ -166,6 +166,8 @@ const StationCarousel = () => {
 
     return baseSnapshots.map(buildWeatherStationViewModel);
   }, [snapshotsQuery.data, stationsQuery.data]);
+  // A failed read is not "no stations"; stations read earlier stay on screen.
+  const listFailed = stationsQuery.isError && stations.length === 0;
 
   const updateScrollButtons = () => {
     if (scrollRef.current) {
@@ -206,7 +208,10 @@ const StationCarousel = () => {
 
       <div className="carousel-track" ref={scrollRef} onScroll={updateScrollButtons}>
         {stationsQuery.isLoading && [0, 1, 2].map((index) => <LoadingCard key={index} index={index} />)}
-        {!stationsQuery.isLoading && stations.length === 0 && (
+        {listFailed && (
+          <div role="alert" style={{ color: '#CBD5E1', padding: 12 }}>The stations could not be loaded. Please try again in a minute.</div>
+        )}
+        {!stationsQuery.isLoading && !listFailed && stations.length === 0 && (
           <div style={{ color: '#CBD5E1', padding: 12 }}>No stations connected yet.</div>
         )}
         {!stationsQuery.isLoading &&
