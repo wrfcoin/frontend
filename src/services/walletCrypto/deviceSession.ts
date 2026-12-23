@@ -31,6 +31,7 @@ import {
   type SessionKeyRecord,
 } from './sessionKeys';
 import type { WalletLoginResponse } from '../walletAuthService';
+import { postSignedTransfer } from './sendOutcome';
 
 const client = new ApiClient({ baseUrl: '/api' });
 
@@ -183,12 +184,11 @@ export async function submitDeviceTransfer(
   const signature = bytesToHex(await device.sign(message));
   // A balance or quote change while the device was signing invalidates the review.
   await assertReviewedQuoteStillHolds(p);
-  const response = await client.post<{ hash?: string }>('/wallet/send', {
+  const txHash = await postSignedTransfer(() => client.post<{ hash?: string }>('/wallet/send', {
     from: p.from, to: p.to, amount: p.amountBaseUnits, nonce: p.nonce,
     session_key_auth: { session_public_key: device.publicKeyHex, signature },
-  });
-  if (typeof response?.hash !== 'string' || !response.hash) throw new Error('No submission identifier returned');
-  return { txHash: response.hash, status: 'submitted' };
+  }));
+  return { txHash, status: 'submitted' };
 }
 
 /**

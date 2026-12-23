@@ -1,6 +1,7 @@
 import { ApiClient } from '../apiClient/client';
 import { requireExactBaseUnits } from '../apiClient/number';
 import { FEATURES } from '../../config/features';
+import { postSignedTransfer } from './sendOutcome';
 import { bytesToHex, hexToBytes, type PasskeyAuthJson, type PasskeyCredentialRecord } from './passkey';
 
 /** Body of `POST /api/wallet/send-passkey`: the transfer plus its own WebAuthn authorization. No login. */
@@ -28,12 +29,11 @@ export async function getPasskeyNonce(address: string): Promise<string> {
 export async function submitPasskeyTransfer(body: PasskeySendBody): Promise<{ txHash: string; status: 'submitted' }> {
   requireEnabled();
   try {
-    const response = await client.post<{ hash?: string }>('/wallet/send-passkey', body);
-    if (typeof response.hash !== 'string' || !response.hash) throw new Error('No submission identifier returned');
-    return { txHash: response.hash, status: 'submitted' };
+    const txHash = await postSignedTransfer(() => client.post<{ hash?: string }>('/wallet/send-passkey', body));
+    return { txHash, status: 'submitted' };
   } catch (error: any) {
-    const code = error?.details?.error?.code ?? error?.response?.error?.code ?? error?.data?.error?.code;
-    if (code === 'FEATURE_NOT_ACTIVE' || error?.status === 503) throw new Error('PASSKEY_NOT_ACTIVE');
+    const code = error?.details?.code;
+    if (code === 'FEATURE_NOT_ACTIVE') throw new Error('PASSKEY_NOT_ACTIVE');
     if (code === 'AUTHORIZATION_INVALID') throw new Error('PASSKEY_AUTHORIZATION_INVALID');
     throw error;
   }

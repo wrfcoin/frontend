@@ -21,6 +21,7 @@ await jest.unstable_mockModule('../../../services/walletCrypto/deviceSession', (
   deviceFallbackMessage: (d: any) => (d && !d.ok && d.reason === 'daily' ? 'Over this device\'s 10 WRF daily limit. Confirm with your recovery phrase password.' : d && !d.ok && d.reason === 'refused' ? 'REFUSED-NOTE' : null),
 }));
 const { default: VaultSend } = await import('../VaultSend');
+const { SendUnclearError } = await import('../../../services/walletCrypto/sendOutcome');
 beforeEach(() => {
   cleanup(); prepare.mockReset().mockResolvedValue(p); submit.mockReset().mockResolvedValue({ txHash: 'submitted-id' });
   deviceCheck.mockReset().mockResolvedValue({ ok: false, reason: 'no-key' }); deviceSubmit.mockReset().mockResolvedValue({ txHash: 'device-id' });
@@ -283,4 +284,49 @@ it('refuses review when the fresh balance differs from the wallet panel', async 
   await screen.findByText(BALANCE_CHANGED_MESSAGE);
   expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
   expect(deviceCheck).not.toHaveBeenCalled();
+});
+
+const reviewButton = () => screen.getByRole('button', { name: 'Review transfer' }) as HTMLButtonElement;
+
+it.each([['password', false], ['device key', true]] as const)('%s: no clear answer says it may have gone through and blocks another send', async (_name, device) => {
+  deviceCheck.mockResolvedValue({ ok: device });
+  (device ? deviceSubmit : submit).mockRejectedValueOnce(new SendUnclearError());
+  await review();
+  if (!device) fireEvent.change(screen.getByLabelText('Wallet password for this send'), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm & Send' }));
+  const text = (await screen.findByTestId('send-unclear')).textContent;
+  expect(text).toContain('This may have gone through. Do not send again yet.');
+  expect(text).toContain('Recent activity shows a transfer only once it is in a block.');
+  expect(screen.queryByText(/Nothing was sent/)).toBeNull();
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(false));
+  expect(reviewButton().disabled).toBe(true);
+  // Closing and opening the window again does not bring the button back.
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByText('Send WRF')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: /^Send$/ }));
+  expect(reviewButton().disabled).toBe(true);
+  expect(prepare).toHaveBeenCalledTimes(1);
+});
+
+it('a clear refusal says nothing was sent and can be reviewed and sent again', async () => {
+  submit.mockRejectedValueOnce(Object.assign(new Error('refused'), { status: 400, details: { code: 'TRANSACTION_REJECTED' } }));
+  await review();
+  fireEvent.change(screen.getByLabelText('Wallet password for this send'), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm & Send' }));
+  await screen.findByText(/Nothing was sent\. Check the details, review again/);
+  expect(screen.queryByTestId('send-unclear')).toBeNull();
+  await waitFor(() => expect(reviewButton().disabled).toBe(false));
+  fireEvent.click(reviewButton());
+  fireEvent.change(await screen.findByLabelText('Wallet password for this send'), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm & Send' }));
+  await screen.findByText('Submitted; settlement is not yet confirmed.');
+  expect(submit).toHaveBeenCalledTimes(2);
+});
+
+it('after a send, says the list shows a transfer only once it is in a block', async () => {
+  await review();
+  fireEvent.change(screen.getByLabelText('Wallet password for this send'), { target: { value: 'pw' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm & Send' }));
+  await screen.findByText(/Recent activity shows a transfer only once it is in a block\./);
+  expect(document.body.textContent).not.toMatch(/as processing/);
 });
