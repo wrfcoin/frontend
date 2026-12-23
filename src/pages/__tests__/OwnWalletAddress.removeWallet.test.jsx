@@ -25,6 +25,8 @@ const actualDeviceKeyStore = await import('../../services/walletCrypto/deviceKey
 await jest.unstable_mockModule('../../services/walletCrypto/deviceKeyStore', () => ({ ...actualDeviceKeyStore, forgetDeviceKey }));
 await jest.unstable_mockModule('../../components/wallet/VaultSend', () => ({ default: () => null }));
 const { default: OwnWalletAddress } = await import('../OwnWalletAddress');
+const { getSecureWallet, setSecureWallet } = await import('../../services/secureWalletStorage');
+const { holdsNoPhraseWallet } = await import('../../services/walletVault');
 const { markStationBound } = await import('../../services/stationBoundWallets');
 const { clearAuthToken, getAuthToken, setAuthToken } = await import('../../services/authTokenStore');
 const { createWebLocksStub, installWebLocks } = await import('../../services/__fixtures__/webLocksStub.ts');
@@ -45,7 +47,7 @@ const PASSKEY_RECORD = JSON.stringify({ credentialId: '01'.repeat(16), publicKey
 const mount = () => render(<MemoryRouter initialEntries={['/wallet']}><OwnWalletAddress /></MemoryRouter>);
 
 beforeEach(() => {
-  localStorage.clear(); multiWalletOn = true; disconnectWallet.mockClear(); forgetDeviceKey.mockClear(); clearAuthToken();
+  localStorage.clear(); sessionStorage.clear(); multiWalletOn = true; disconnectWallet.mockClear(); forgetDeviceKey.mockClear(); clearAuthToken();
   localStorage.setItem(VAULT_KEY, JSON.stringify({
     v: 1, scheme: 'ed25519-slip10-master-v1', address: ADDRESS,
     kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: 600_000, salt: 'AA==' },
@@ -88,6 +90,40 @@ describe('wallet page: remove the 12-word wallet from this browser', () => {
     await waitFor(() => expect(localStorage.getItem(VAULT_KEY)).toBeNull());
     expect(getAuthToken()).toBe(tokenFor(OTHER_WALLET));
     expect(disconnectWallet).not.toHaveBeenCalled();
+  });
+
+  const removeIt = async () => {
+    mount();
+    fireEvent.click(screen.getByTestId('remove-wallet-open'));
+    fireEvent.click(await screen.findByTestId('remove-wallet-written'));
+    fireEvent.change(screen.getByTestId('remove-wallet-tail'), { target: { value: '12ef' } });
+    fireEvent.click(screen.getByTestId('remove-wallet-confirm'));
+    // Gone from the page: everything that follows the removal has run.
+    await waitFor(() => expect(screen.queryByTestId('remove-wallet-open')).toBeNull());
+    expect(localStorage.getItem(VAULT_KEY)).toBeNull();
+  };
+
+  it('its address and public key, left in this tab by an earlier unlock, go too', async () => {
+    setSecureWallet({ address: ADDRESS.toUpperCase().replace('0X', '0x'), publicKey: 'ab'.repeat(32) });
+    await removeIt();
+    await waitFor(() => expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBeNull());
+    expect(holdsNoPhraseWallet()).toBe(true);
+  });
+
+  it.each([
+    ['created, without words', { type: 'created', address: ADDRESS }],
+    ['with words', { type: 'imported', address: ADDRESS, mnemonic: 'invented words, not a wallet' }],
+  ])('an old record with the same address, only in this tab (%s): it is written back, not deleted', async (_kind, old) => {
+    setSecureWallet(old);
+    await removeIt();
+    expect(localStorage.getItem('wrfcoin_wallet') === JSON.stringify(old)).toBe(true);
+    expect(holdsNoPhraseWallet()).toBe(false);
+  });
+
+  it('another wallet in this tab stays', async () => {
+    setSecureWallet({ address: OTHER_WALLET, publicKey: 'ab'.repeat(32) });
+    await removeIt();
+    expect(getSecureWallet().address).toBe(OTHER_WALLET);
   });
 
   it('a wallet that owns a station stays', async () => {

@@ -7,9 +7,9 @@ import { jest } from '@jest/globals';
 import React from 'react';
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
-const features = { passkeyWallet: true };
+const features = { passkeyWallet: true, passkeyStationOwner: false };
 await jest.unstable_mockModule('../../../config/features', () => ({ FEATURES: features, default: features }));
 
 const { default: WalletSwitcher, readSavedWallets, shortAddress } = await import('../WalletSwitcher');
@@ -28,17 +28,22 @@ const passkeyAddress = passkeyRecordAddress({
 }).toLowerCase();
 const savePasskey = () => localStorage.setItem('wrfcoin.passkey.credential.v1', JSON.stringify(PASSKEY));
 
-const mount = (current: 'passkey' | 'phrase', unlockedAddress: string | null = null, start = current === 'passkey' ? '/wallet/passkey' : '/wallet') => render(
+// As WalletPage: the part after # says which wallet.
+function Wallet({ unlockedAddress }: { unlockedAddress?: string | null }) {
+  const kind = useLocation().hash === '#passkey' ? 'passkey' : 'phrase';
+  return <><WalletSwitcher current={kind} unlockedAddress={unlockedAddress} /><p>{kind} page</p></>;
+}
+
+const mount = (current: 'passkey' | 'phrase', unlockedAddress: string | null | undefined = null, start = current === 'passkey' ? '/wallet#passkey' : '/wallet') => render(
   <MemoryRouter initialEntries={[start]}>
     <Routes>
-      <Route path="/wallet" element={<><WalletSwitcher current="phrase" unlockedAddress={unlockedAddress} /><p>phrase page</p></>} />
-      <Route path="/wallet/passkey" element={<><WalletSwitcher current="passkey" unlockedAddress={unlockedAddress} /><p>passkey page</p></>} />
+      <Route path="/wallet" element={<Wallet unlockedAddress={unlockedAddress} />} />
       <Route path="/onboarding" element={<p>setup page</p>} />
     </Routes>
   </MemoryRouter>,
 );
 
-beforeEach(() => { localStorage.clear(); features.passkeyWallet = true; });
+beforeEach(() => { localStorage.clear(); features.passkeyWallet = true; features.passkeyStationOwner = false; });
 afterEach(cleanup);
 
 describe('WalletSwitcher', () => {
@@ -53,6 +58,15 @@ describe('WalletSwitcher', () => {
     expect(passkeyTab).toHaveTextContent(shortAddress(passkeyAddress));
     expect(phraseTab).toHaveTextContent(`${shortAddress(VAULT_ADDRESS)}Locked`);
     expect(screen.getByTestId('wallet-switcher-note')).toHaveTextContent('Weather stations join with the phrase wallet');
+  });
+
+  it('a build where a passkey wallet can own a station does not say stations need the phrase wallet', () => {
+    features.passkeyStationOwner = true;
+    savePasskey(); saveVaultRecord();
+    mount('passkey');
+    const note = screen.getByTestId('wallet-switcher-note');
+    expect(note).toHaveTextContent('only a station owned by the phrase wallet can be registered on chain');
+    expect(note).not.toHaveTextContent('Weather stations join with');
   });
 
   it('switching opens the other page in the app', () => {
@@ -73,6 +87,14 @@ describe('WalletSwitcher', () => {
     expect(screen.getByTestId('wallet-switcher-phrase')).toHaveTextContent('Locked');
   });
 
+  it('says neither Locked nor Unlocked when that is not certain', () => {
+    saveVaultRecord();
+    render(<MemoryRouter><WalletSwitcher current="passkey" /></MemoryRouter>);
+    const tab = screen.getByTestId('wallet-switcher-phrase');
+    expect(tab).toHaveTextContent('0xcdcd');
+    expect(`${tab.textContent} ${tab.getAttribute('aria-label')}`).not.toMatch(/locked/i);
+  });
+
   it('a missing wallet shows Add: no 12-word wallet goes to wallet setup', () => {
     savePasskey();
     mount('passkey');
@@ -87,7 +109,7 @@ describe('WalletSwitcher', () => {
     saveVaultRecord();
     mount('phrase');
     expect(screen.getByTestId('wallet-switcher-passkey')).toHaveTextContent('Add');
-    expect(screen.getByTestId('wallet-switcher-passkey')).toHaveAttribute('href', '/wallet/passkey');
+    expect(screen.getByTestId('wallet-switcher-passkey')).toHaveAttribute('href', '/wallet#passkey');
   });
 
   it('passkey flag off: nothing is shown and the passkey record is not read', () => {

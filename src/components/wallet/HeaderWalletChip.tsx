@@ -12,16 +12,21 @@ import { clearWalletAuthSession } from '../../services/walletAuthService';
 import { getAuthToken, subscribeAuthToken } from '../../services/authTokenStore';
 import { lockUnlockedWallet } from '../../services/walletSessionSwitch';
 import {
-  PASSKEY_WALLET_PATH, PHRASE_SETUP_PATH, PHRASE_WALLET_PATH, readSavedWallets, shortAddress, type WalletKind,
+  PHRASE_SETUP_PATH, PHRASE_WALLET_PATH, readSavedWallets, shortAddress, type WalletKind,
 } from './WalletSwitcher';
 import { activeWalletOf, WALLET_KIND_LABEL, WALLET_KIND_NAME, WALLETS_CHANGED_EVENT } from './activeWallet';
+import { PASSKEY_WALLET_PATH } from '../../config/setupPaths';
 
 const KIND_ICON: Record<WalletKind, typeof FingerprintIcon> = { passkey: FingerprintIcon, phrase: KeyOutlinedIcon };
 
-/** What the menu says about a saved wallet. The passkey wallet needs no sign-in for its own page. */
+/**
+ * What the menu says about a saved wallet. It speaks of the session only: a session can end while the phrase wallet
+ * is still unlocked, so "Locked" is left to the wallet pages, which know. The passkey wallet needs no sign-in for its
+ * own page.
+ */
 export function walletRowStatus(kind: WalletKind, signedIn: boolean): string {
   if (signedIn) return 'Signed in';
-  return kind === 'phrase' ? 'Locked' : 'On this device';
+  return kind === 'phrase' ? 'Not signed in' : 'On this device';
 }
 
 /**

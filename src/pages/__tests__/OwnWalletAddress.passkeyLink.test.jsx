@@ -1,11 +1,11 @@
 /**
  * The main wallet page points people who would rather not keep 12 recovery words to the passkey
- * wallet, but only in a build with the passkey flag on (where /wallet/passkey is a route).
+ * wallet, but only in a build with the passkey flag on (which serves the passkey wallet).
  */
 import React from 'react';
 import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 let passkeyOn = false;
 const actualFeatures = await import('../../config/features');
@@ -18,16 +18,19 @@ await jest.unstable_mockModule('../../contexts/WalletContext.jsx', () => ({
   useWallet: () => ({ account: null, activeProvider: null, isConnected: false, receiveOnly: false }),
 }));
 await jest.unstable_mockModule('../../components/wallet/WalletEarningsPanel', () => ({ default: () => null }));
-const { default: OwnWalletAddress, PASSKEY_PROMPT, PASSKEY_LINK_LABEL, PASSKEY_WALLET_PATH, PASSKEY_LOCKED_TITLE, PASSKEY_LOCKED_DESCRIPTION } = await import('../OwnWalletAddress');
+const { PASSKEY_WALLET_PATH } = await import('../../config/setupPaths');
+const { default: OwnWalletAddress, PASSKEY_PROMPT, PASSKEY_LINK_LABEL, PASSKEY_LOCKED_TITLE, PASSKEY_LOCKED_DESCRIPTION } = await import('../OwnWalletAddress');
 
 const mount = () => render(
   <MemoryRouter initialEntries={['/wallet']}>
     <Routes>
-      <Route path="/wallet" element={<OwnWalletAddress />} />
-      <Route path="/wallet/passkey" element={<p>passkey page</p>} />
+      <Route path="/wallet" element={<Wallet />} />
     </Routes>
   </MemoryRouter>,
 );
+
+// As WalletPage: the part after # says which wallet.
+function Wallet() { return useLocation().hash === '#passkey' ? <p>passkey page</p> : <OwnWalletAddress />; }
 
 beforeEach(() => { passkeyOn = false; });
 afterEach(cleanup);
@@ -57,6 +60,6 @@ describe('wallet page and the passkey wallet', () => {
     expect(screen.queryByRole('link', { name: PASSKEY_LINK_LABEL })).toBeNull();
     expect(screen.getByText('Create, import or unlock your wallet')).toBeTruthy();
     expect(PASSKEY_PROMPT).toBe('Prefer no recovery words?');
-    expect(PASSKEY_WALLET_PATH).toBe('/wallet/passkey');
+    expect(PASSKEY_WALLET_PATH).toBe('/wallet#passkey');
   });
 });

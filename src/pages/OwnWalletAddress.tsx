@@ -21,6 +21,7 @@ import MyStationsCard from '../components/wallet/MyStationsCard';
 import { stationRegistrationService } from '../services/apiClient';
 import { ownsServerStation } from '../services/myStationsCheck';
 import { clearWalletAuthSession } from '../services/walletAuthService';
+import { forgetWalletInTab } from '../services/secureWalletStorage';
 import { getAuthToken } from '../services/authTokenStore';
 import { tokenWallet } from '../services/walletApi';
 import { loadStoredPasskey } from '../services/walletCrypto/passkeySend';
@@ -33,7 +34,7 @@ import { WrfEmptyState } from '../components/DesignSystem/WrfEmptyState';
 import { useIsDarkTheme } from '../theme/ThemeProvider';
 import { WrfTooltip } from '../components/DesignSystem/WrfTooltip';
 import { palette } from '../components/DesignSystem/tokens';
-import { WALLET_SETUP_PATH } from '../config/setupPaths';
+import { PASSKEY_WALLET_PATH, WALLET_SETUP_PATH } from '../config/setupPaths';
 
 // The device-key card and sign-in load on demand; if they cannot load, the wallet page simply goes without them.
 const DeviceKeyCard = lazy(() => import('../components/wallet/DeviceKeyCard').catch(() => ({ default: () => null })));
@@ -50,7 +51,6 @@ export function maskAddress(address: string): string {
 export const RECEIVE_CARD_ID = 'wallet-receive';
 export const LOCKED_TITLE = 'Create, import or unlock your wallet';
 /** Where the main wallet points people who would rather not keep a 12-word recovery phrase. */
-export const PASSKEY_WALLET_PATH = '/wallet/passkey';
 export const PASSKEY_PROMPT = 'Prefer no recovery words?';
 export const PASSKEY_LINK_LABEL = 'Use a passkey wallet';
 export const LOCKED_DESCRIPTION =
@@ -123,6 +123,7 @@ export default function OwnWalletAddress() {
     // Only the removed wallet's own session ends: another wallet signed in here stays signed in.
     if (ownsAddress) await disconnectWallet().catch(() => {});
     if (vaultAddress && tokenWallet(getAuthToken()) === vaultAddress) clearWalletAuthSession();
+    if (vaultAddress) forgetWalletInTab(vaultAddress);
     setVaultRemoved(n => n + 1);
   }, [ownsAddress, disconnectWallet, vaultAddress]);
   const removeWallet = FEATURES.multiWallet && vaultAddress ? (
@@ -152,7 +153,8 @@ export default function OwnWalletAddress() {
   return (
     <Box component="section" aria-label="Your wallet" sx={{ maxWidth: 1120, mx: 'auto', px: { xs: 2, md: 3 }, py: { xs: 2, md: 3 } }}>
       {/* Passkey build: both wallets this browser holds, side by side (the passkey link moved in here). */}
-      <WalletSwitcher current="phrase" unlockedAddress={ownsAddress ? account : null} />
+      {/* A wallet that is being connected, or is held but cannot sign, is neither surely locked nor unlocked. */}
+      <WalletSwitcher current="phrase" unlockedAddress={ownsAddress ? account : identity || isConnected ? undefined : null} />
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, mb: 3 }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="h4" component="h1" fontWeight={700} sx={{ m: 0 }}>Your wallet</Typography>

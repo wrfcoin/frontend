@@ -44,6 +44,7 @@ const { walletProviderManager } = await import('../../services/walletProviders/W
 const { saveVault } = await import('../../services/walletVault');
 const { default: walletRoutes } = await import('../../routes/walletRoutes');
 const { default: earnRoutes } = await import('../../routes/earnRoutes');
+await import('../GetStartedPage');
 await import('../OnboardingPage');
 await import('../ConnectStationPage');
 

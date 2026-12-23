@@ -81,6 +81,26 @@ describe('with nothing saved', () => {
     expect(fetchSpy.mock.calls.filter(([u]) => String(u).includes(expected))).toEqual([]);
   });
 
+  it('opening and forgetting tell the wallet button in the header, once the saved record has changed', async () => {
+    const seen: (string | null)[] = [];
+    const onChange = () => { const r = loadStoredPasskey(); seen.push(r ? passkeyRecordAddress(r) : null); };
+    window.addEventListener('wrfcoin:wallets-changed', onChange);
+    try {
+      const a = authenticator();
+      get.mockImplementation(a.assertion);
+      render(<PasskeyWalletPage hostname="wrfcoin.com" />);
+      await bothTouches();
+      const address = (await screen.findByTestId('passkey-address')).textContent!;
+      expect(seen).toEqual([address]);
+      const forget = screen.getByRole('button', { name: 'Forget on this device' });
+      await waitFor(() => expect(forget).toBeEnabled());
+      fireEvent.click(forget);
+      fireEvent.change(await screen.findByTestId('passkey-forget-tail'), { target: { value: address.slice(-4) } });
+      fireEvent.click(screen.getByTestId('passkey-forget-confirm'));
+      expect(seen).toEqual([address, null]);
+    } finally { window.removeEventListener('wrfcoin:wallets-changed', onChange); }
+  });
+
   it.each([
     ['www.wrfcoin.com', 'wrfcoin.com'],
     ['next.wrfcoin.com', 'wrfcoin.com'],

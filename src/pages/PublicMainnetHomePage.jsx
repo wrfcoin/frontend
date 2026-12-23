@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { usePublicTestnetStats } from '../hooks/usePublicTestnetStats';
-import { getPublicNavEntries, isPasskeyWalletEnabled, isStatusPageEnabled } from '../config/publicNavigation';
+import { getPublicNavEntries, isStatusPageEnabled } from '../config/publicNavigation';
 import { isPublicReadonlyEnabled } from '../config/contractSurfacePolicy';
 import { MAINNET_FACTS, MAINNET_STATUS_PATH } from '../config/mainnetFacts';
 import { NETWORK_NAME, OTHER_NETWORK_LABEL, OTHER_NETWORK_URL, WRFCOIN_CHAIN_ID } from '../config/network';
@@ -26,7 +26,6 @@ export default function PublicMainnetHomePage() {
   // Same entries as the menu, filtered by the same route policy.
   const entries = getPublicNavEntries(
     isPublicReadonlyEnabled(import.meta.env?.VITE_PUBLIC_READONLY_PATHS),
-    isPasskeyWalletEnabled(import.meta.env?.VITE_ENABLE_PASSKEY_WALLET),
   );
   const mainLinks = entries.filter(e => e.group === 'main' && e.path !== '/');
   const published = path => mainLinks.some(e => e.path === path);

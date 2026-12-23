@@ -242,3 +242,22 @@ describe('old password-salted onboarding records (frontend#438 migration note)',
     expect(provider.getLoginIdentity()?.address).toBe(VECTOR.address);
   });
 });
+
+// One rule keeps an old record from being connected, the other keeps /wallet on the phrase wallet. Both ask whether a
+// phrase wallet is here, and in doubt both must say that there may be one.
+describe('hasVaultRecord and holdsNoPhraseWallet never disagree', () => {
+  const KEY = 'wrfcoin_wallet_vault_v1';
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
+  it.each([
+    ['nothing saved', () => {}, false, true],
+    ['a saved wallet', () => vault.saveVault(VECTOR.mnemonic, VECTOR.address, 'synthetic-browser-password'), true, false],
+    ['a damaged record', () => localStorage.setItem(KEY, '{broken'), true, false],
+    ['an empty record', () => localStorage.setItem(KEY, ''), true, false],
+    ['storage that cannot be read', () => { jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); }); }, true, false],
+  ])('%s', async (_name, prepare, hasRecord, holdsNone) => {
+    try {
+      await prepare();
+      expect([vault.hasVaultRecord(), vault.holdsNoPhraseWallet()]).toEqual([hasRecord, holdsNone]);
+    } finally { jest.restoreAllMocks(); }
+  });
+});

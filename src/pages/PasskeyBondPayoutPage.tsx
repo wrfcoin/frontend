@@ -18,6 +18,7 @@ import {
   parseBondPacket,
   type ParsedBondPacket,
 } from '../services/walletCrypto/nodeBondPayout';
+import { PASSKEY_WALLET_PATH } from '../config/setupPaths';
 
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 /** Biggest packet the node CLI writes is 40 KiB; leave room, refuse anything far larger. */
@@ -113,7 +114,7 @@ export default function PasskeyBondPayoutPage({
 
       {!record || !address ? (
         <WrfAlert severity="info" data-testid="bond-payout-no-passkey">
-          There is no passkey wallet on this device yet. <RouterLink to="/wallet/passkey">Open the passkey wallet</RouterLink> to create one first.
+          There is no passkey wallet on this device yet. <RouterLink to={PASSKEY_WALLET_PATH}>Open the passkey wallet</RouterLink> to create one first.
         </WrfAlert>
       ) : (
         <Box sx={{ display: 'grid', gap: 2 }}>

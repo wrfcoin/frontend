@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useSt
 import { Link, useLocation } from 'react-router-dom';
 import lazy from '../../routes/lazyImport';
 import { isPublicReadonlyEnabled } from '../../config/contractSurfacePolicy';
-import { getPublicNavEntries, groupPublicMenu, isMultiWalletEnabled, isPasskeyWalletEnabled } from '../../config/publicNavigation';
+import { getPublicNavEntries, groupPublicMenu, isMultiWalletEnabled } from '../../config/publicNavigation';
 import { NETWORK_LABEL, NETWORK_NAME } from '../../config/network';
 import { usePagePosition } from '../../hooks/usePagePosition';
 import { useViewportBelow } from '../../hooks/useViewportBelow';
@@ -43,7 +43,6 @@ export default function SiteHeader({ darkMode, toggleDarkMode }) {
   const env = import.meta.env;
   const entries = getPublicNavEntries(
     isPublicReadonlyEnabled(env?.VITE_PUBLIC_READONLY_PATHS),
-    isPasskeyWalletEnabled(env?.VITE_ENABLE_PASSKEY_WALLET),
   );
   const entryOf = path => entries.find(entry => entry.path === path);
   const wallet = entryOf(WALLET_PATH);

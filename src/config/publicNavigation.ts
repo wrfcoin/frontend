@@ -74,19 +74,6 @@ export function isMultiWalletEnabled(passkeyWallet: unknown, multiWallet: unknow
 }
 
 /**
- * The passkey wallet entry. It is a menu entry only in a build with the passkey flag on
- * (VITE_ENABLE_PASSKEY_WALLET); with the flag off the route does not exist and the path is
- * listed in PUBLIC_NON_MENU_PATHS instead. It sits right after 'Wallet'.
- */
-export const PASSKEY_WALLET_NAV_ENTRY: PublicNavEntry = {
-  name: 'Passkey wallet',
-  path: '/wallet/passkey',
-  icon: 'bi-fingerprint',
-  group: 'main',
-  description: 'A wallet unlocked with your fingerprint, face or a YubiKey; free test coins built in.',
-};
-
-/**
  * Descriptions the mainnet build (chain 111) shows instead, for the entries whose text above is about the testnet
  * or would promise pay there. No line may say that something earns WRF: /mainnet lists what does.
  */
@@ -98,26 +85,19 @@ export const MAINNET_NAV_DESCRIPTIONS: Readonly<Record<string, string>> = {
   '/governance/public': 'Read proposals (read-only).',
   '/forecast/new': 'Practice: forecast the weather at a station from your phrase wallet. Forecasts are not paid.',
   '/wallet': 'View your own mainnet address and balance.',
-  '/wallet/passkey': 'Open an existing passkey wallet.',
   '/mainnet': 'Launch status, how WRF is earned, and launch documents. No sale.',
 };
 
-/** Menu entries for a build, with the passkey wallet inserted after 'Wallet' when its flag is on. */
-export function publicNavEntriesFor(passkeyWalletEnabled: boolean, mainnet = IS_MAINNET): PublicNavEntry[] {
-  if (mainnet) {
-    return publicNavEntriesFor(passkeyWalletEnabled, false)
-      .map(entry => ({ ...entry, description: MAINNET_NAV_DESCRIPTIONS[entry.path] ?? entry.description }));
-  }
-  if (!passkeyWalletEnabled) return [...PUBLIC_NAV_ENTRIES];
-  const at = PUBLIC_NAV_ENTRIES.findIndex(e => e.path === '/wallet') + 1;
-  return [...PUBLIC_NAV_ENTRIES.slice(0, at), PASSKEY_WALLET_NAV_ENTRY, ...PUBLIC_NAV_ENTRIES.slice(at)];
+/** Menu entries for a build: the mainnet build has its own descriptions. */
+export function publicNavEntriesFor(mainnet = IS_MAINNET): PublicNavEntry[] {
+  return PUBLIC_NAV_ENTRIES.map(entry => (mainnet ? { ...entry, description: MAINNET_NAV_DESCRIPTIONS[entry.path] ?? entry.description } : entry));
 }
 
 export type PublicMenuGroup = { name: string; entries: PublicNavEntry[] };
 
 /** The website menu: four short lists, wallet first. */
 const MENU_GROUPS: ReadonlyArray<{ name: string; paths: readonly string[] }> = [
-  { name: 'Wallet & setup', paths: ['/wallet', '/wallet/passkey', '/onboarding', '/downloads'] },
+  { name: 'Wallet & setup', paths: ['/wallet', '/onboarding', '/downloads'] },
   { name: 'Weather', paths: ['/map', '/weather/forecast', '/forecast/new'] },
   { name: 'Games & results', paths: ['/competitions', '/forecasters', '/leaderboard/contributors'] },
   { name: 'Network & site', paths: ['/', '/explore', '/nodes', '/governance/public', '/mainnet', '/policies'] },
@@ -141,7 +121,7 @@ export function groupPublicMenu(entries: readonly PublicNavEntry[]): PublicMenuG
   })).filter(group => group.entries.length > 0);
 }
 
-/** Public routes that are intentionally not menu entries (passkey flag off), with the reason. */
+/** Public routes that are intentionally not menu entries, with the reason. */
 export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/explorer': 'redirects to /explore?tab=blocks (same page; one menu entry, frontend#561)',
   '/terms': 'redirects to its heading on /policies (old link; same text)',
@@ -174,20 +154,13 @@ export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/forecast/daily-high': 'daily high bucket forecasts (VITE_ENABLE_BUCKET_FORECASTS, default off): reached from a link until it is switched on, not a menu destination yet',
   '/status': 'network status, linked from the home page next to the live chain numbers and the policy links (VITE_ENABLE_STATUS_PAGE, default off), not a menu destination',
   '/try-the-api': 'public reads to try, linked from the developer card on the downloads page (VITE_ENABLE_API_TRY, default off), not a menu destination',
-  '/wallet/passkey': 'flagged preview (VITE_ENABLE_PASSKEY_WALLET, default off): with the flag on it is a menu entry instead',
+  '/wallet/passkey': 'redirects to the passkey wallet on /wallet (old link; same content); a 404 where passkeys are off (VITE_ENABLE_PASSKEY_WALLET)',
   '/wallet/passkey/bond-payout': 'node bond payout approval, linked from the passkey wallet (VITE_ENABLE_PASSKEY_BOND_PAYOUT, default off), not a destination',
 };
 
-/** Non-menu routes for a build: with the passkey flag on, /wallet/passkey is a menu entry, not listed here. */
-export function publicNonMenuPathsFor(passkeyWalletEnabled: boolean): Readonly<Record<string, string>> {
-  if (!passkeyWalletEnabled) return PUBLIC_NON_MENU_PATHS;
-  const { '/wallet/passkey': _menuEntry, ...rest } = PUBLIC_NON_MENU_PATHS;
-  return rest;
-}
-
 /** Entries the public build can actually reach, in display order. */
-export function getPublicNavEntries(publicReadonlyEnabled: boolean, passkeyWalletEnabled = false): PublicNavEntry[] {
-  return publicNavEntriesFor(passkeyWalletEnabled).filter(entry =>
+export function getPublicNavEntries(publicReadonlyEnabled: boolean): PublicNavEntry[] {
+  return publicNavEntriesFor().filter(entry =>
     isPublicTestnetPath(entry.path, false, publicReadonlyEnabled, false),
   );
 }

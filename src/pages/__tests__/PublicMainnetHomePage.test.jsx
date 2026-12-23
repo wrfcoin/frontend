@@ -12,6 +12,7 @@ const ENV = {
 };
 Reflect.set(globalThis, '__VITE_ENV__', { ...ENV });
 const { default: dashboardRoutes } = await import('../../routes/dashboardRoutes');
+await import('../PublicMainnetHomePage'); // lazy on "/": the first test must not wait for it within findBy's 1 s
 const { LAUNCH } = await import('../PublicMainnetLaunchPage');
 const { MAINNET_FACTS } = await import('../../config/mainnetFacts');
 const { publicNavEntriesFor } = await import('../../config/publicNavigation');
@@ -65,12 +66,11 @@ describe('home page of a mainnet build', () => {
 
 describe('menu descriptions', () => {
   it('never call a mainnet build a testnet or promise pay', () => {
-    for (const { path, description } of publicNavEntriesFor(true)) {
+    for (const { path, description } of publicNavEntriesFor()) {
       expect(`${path}: ${description.replace('Testnet stations register again here.', '')}`).not.toMatch(/testnet|test coin|paid more|January/i);
     }
   });
   it('are unchanged on a testnet build', () => {
-    expect(publicNavEntriesFor(true, false).find(e => e.path === '/wallet/passkey').description).toMatch(/free test coins/);
-    expect(publicNavEntriesFor(false, false).find(e => e.path === '/').description).toBe('Testnet overview and live chain numbers.');
+    expect(publicNavEntriesFor(false).find(e => e.path === '/').description).toBe('Testnet overview and live chain numbers.');
   });
 });

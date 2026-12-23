@@ -152,7 +152,7 @@ describe('PublicTestnetLandingPage', () => {
     mockEdge(() => new Promise(() => {}));
     renderPage();
     const links = screen.queryAllByRole('link', { name: 'Get them in your passkey wallet' });
-    expect(links.map(link => link.getAttribute('href'))).toEqual(Array(count).fill('/wallet/passkey'));
+    expect(links.map(link => link.getAttribute('href'))).toEqual(Array(count).fill('/wallet#passkey'));
     delete globalThis.__VITE_ENV__;
   });
 

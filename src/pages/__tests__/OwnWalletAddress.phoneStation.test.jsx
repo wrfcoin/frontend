@@ -22,7 +22,7 @@ const { default: walletRoutes } = await import('../../routes/walletRoutes.jsx');
 // the fallback. Import it once here, after the mocks above are registered;
 // the lazy route then resolves from the module registry. The hook gets its
 // own budget because a cold, uncached import can exceed jest's 5 s default.
-beforeAll(async () => { await import('../OwnWalletAddress'); }, 30000);
+beforeAll(async () => { await import('../WalletPage'); await import('../OwnWalletAddress'); }, 30000);
 const mount = () => render(<MemoryRouter initialEntries={['/wallet']}><Suspense fallback="Loading"><Routes>{walletRoutes()}</Routes></Suspense></MemoryRouter>);
 beforeEach(async () => {
   await walletProviderManager.connect('custom', { walletData: { address: vector.address, mnemonic: vector.mnemonic } });

@@ -20,7 +20,7 @@ import { readVault, vaultSupported, VAULT_UNSUPPORTED_MESSAGE } from '../service
 import { registerPasskey, passkeyRpId, type PasskeyAuthenticatorChoice } from '../services/walletCrypto/passkey';
 import { loadStoredPasskey, saveStoredPasskey } from '../services/walletCrypto/passkeySend';
 import { SECURITY_KEY_UNSUPPORTED_MESSAGE, UNSUPPORTED_MESSAGE } from './passkeyMessages';
-import { STATION_SETUP_PATH } from '../config/setupPaths';
+import { PASSKEY_WALLET_PATH, STATION_SETUP_PATH } from '../config/setupPaths';
 
 interface WalletContextValue {
   isConnected: boolean;
@@ -143,7 +143,7 @@ export const PHRASE_ADVANCED_HINT =
  * The passkey wallet, offered first (owner GO 2026-11-01): a new person creates it here with one tap, and the
  * phrase wallet moves to the Advanced section below. The click itself calls WebAuthn so the browser still
  * sees the user's gesture; the public credential record is saved and the passkey page takes over.
- * Only offered when the build serves /wallet/passkey (FEATURES.passkeyWallet).
+ * Only offered when the build serves the passkey wallet (FEATURES.passkeyWallet).
  */
 function PasskeyWalletPrimary() {
   const navigate = useNavigate();
@@ -156,7 +156,7 @@ function PasskeyWalletPrimary() {
       const record = await registerPasskey(passkeyRpId(window.location.hostname), 'WRFCoin passkey wallet', undefined, choice);
       saveStoredPasskey(record);
       console.info('[onboarding]', 'onboarding_passkey_created');
-      navigate('/wallet/passkey');
+      navigate(PASSKEY_WALLET_PATH);
     } catch (e) {
       const cancelled = /NotAllowed|cancel/i.test(`${(e as { name?: string })?.name ?? ''} ${(e as Error)?.message ?? ''}`);
       setError(cancelled ? 'The passkey prompt was closed. Nothing was created; you can try again.'
@@ -172,7 +172,7 @@ function PasskeyWalletPrimary() {
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
             Open it to see your address and balance. No phrase or password is needed.
           </Typography>
-          <WrfButton variant="primary" onClick={() => navigate('/wallet/passkey')} data-testid="onboarding-passkey-open">
+          <WrfButton variant="primary" onClick={() => navigate(PASSKEY_WALLET_PATH)} data-testid="onboarding-passkey-open">
             Open my passkey wallet
           </WrfButton>
         </WrfCard>

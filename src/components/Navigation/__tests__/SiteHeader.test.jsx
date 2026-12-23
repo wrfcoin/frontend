@@ -70,13 +70,13 @@ describe('SiteHeader', () => {
     expect(toggle).toHaveBeenCalledTimes(1);
   });
 
-  it.each([['passkey off', PUBLIC_ENV, false], ['passkey on', PASSKEY_ENV, true]])(
-    'menu, %s: every menu entry once, each one admitted by the route policy', (_name, env, passkey) => {
+  it.each([['passkey off', PUBLIC_ENV], ['passkey on', PASSKEY_ENV]])(
+    'menu, %s: every menu entry once, each one admitted by the route policy', (_name, env) => {
       mount({ env });
       expect(menuItems()).toHaveLength(0);
       openMenu();
       const paths = menuItems().map(el => el.getAttribute('href'));
-      expect([...paths].sort()).toEqual(publicNavEntriesFor(passkey).map(entry => entry.path).sort());
+      expect([...paths].sort()).toEqual(publicNavEntriesFor().map(entry => entry.path).sort());
       for (const path of paths) expect(isPublicTestnetPath(path, false, true, false)).toBe(true);
     });
 
@@ -85,7 +85,7 @@ describe('SiteHeader', () => {
     openMenu();
     const lists = within(screen.getByRole('navigation', { name: 'All pages' })).getAllByRole('list');
     expect(lists.map(list => [document.getElementById(list.getAttribute('aria-labelledby')).textContent, [...list.querySelectorAll('a')].map(a => a.textContent)])).toEqual([
-      ['Wallet & setup', ['Wallet', 'Passkey wallet', 'Get started', 'Downloads']],
+      ['Wallet & setup', ['Wallet', 'Get started', 'Downloads']],
       ['Weather', ['Weather map', 'See forecast', 'Make a forecast']],
       ['Games & results', ['Forecast games', 'Forecast results', 'Leaderboard']],
       ['Network & site', ['Home', 'Explore', 'Nodes', 'Governance', 'Mainnet', 'Policies']],

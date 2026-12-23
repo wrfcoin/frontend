@@ -12,11 +12,10 @@ import { loadStoredPasskey } from '../../services/walletCrypto/passkeySend';
 import { passkeyRecordAddress } from '../../services/walletCrypto/passkey';
 import { palette } from '../DesignSystem/tokens';
 import { WALLETS_CHANGED_EVENT } from './activeWallet';
-import { WALLET_SETUP_PATH } from '../../config/setupPaths';
+import { PASSKEY_WALLET_PATH, WALLET_SETUP_PATH } from '../../config/setupPaths';
 
 export type WalletKind = 'passkey' | 'phrase';
 
-export const PASSKEY_WALLET_PATH = '/wallet/passkey';
 export const PHRASE_WALLET_PATH = '/wallet';
 /** Where "Add" goes for a 12-word wallet: wallet setup creates, imports or unlocks it. */
 export const PHRASE_SETUP_PATH = WALLET_SETUP_PATH;
@@ -115,7 +114,10 @@ function WalletTab({ kind, selected, address, status, href, onSelect }: TabProps
  */
 interface SwitcherProps {
   current: WalletKind;
-  /** The signed-in first-party (12-word) address, if any (useOwnedFirstPartyAddress); it marks the 12-word tab Unlocked. */
+  /**
+   * The phrase wallet unlocked in this tab, null when none is. Left out when that is not certain: the tab then says
+   * neither Locked nor Unlocked.
+   */
   unlockedAddress?: string | null;
 }
 
@@ -129,7 +131,7 @@ function RoutedWalletSwitcher(props: SwitcherProps) {
   return <WalletSwitcherView {...props} navigate={navigate} />;
 }
 
-function WalletSwitcherView({ current, unlockedAddress = null, navigate }: SwitcherProps & { navigate?: (path: string) => void }) {
+function WalletSwitcherView({ current, unlockedAddress, navigate }: SwitcherProps & { navigate?: (path: string) => void }) {
   const [saved, setSaved] = useState(readSavedWallets);
   // A wallet removed on this page (RemovePhraseWallet), or added or removed in another tab, must not stay listed.
   useEffect(() => {
@@ -166,14 +168,17 @@ function WalletSwitcherView({ current, unlockedAddress = null, navigate }: Switc
           kind="phrase"
           selected={current === 'phrase'}
           address={saved.phrase}
-          status={saved.phrase ? (phraseUnlocked ? 'Unlocked' : 'Locked') : undefined}
+          status={saved.phrase && unlockedAddress !== undefined ? (phraseUnlocked ? 'Unlocked' : 'Locked') : undefined}
           href={hrefOf('phrase')}
           onSelect={go('phrase')}
         />
       </Box>
       {saved.passkey && saved.phrase && (
         <Typography data-testid="wallet-switcher-note" sx={{ mt: 0.75, fontSize: '0.75rem', color: palette.text.secondary }}>
-          Two separate wallets with different addresses. Weather stations join with the phrase wallet.
+          Two separate wallets with different addresses.{' '}
+          {FEATURES.passkeyStationOwner
+            ? 'For now, only a station owned by the phrase wallet can be registered on chain.'
+            : 'Weather stations join with the phrase wallet.'}
         </Typography>
       )}
     </Box>
