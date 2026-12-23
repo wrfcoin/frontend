@@ -272,6 +272,13 @@ describe('OnboardingPage', () => {
       }
     });
 
+    it('sent from a friend challenge: goes back to that invitation', () => {
+      mockLocationState = { returnTo: '/challenges/ABCD-2345' };
+      renderPage();
+      fireEvent.click(screen.getByText('Finish 12-word setup'));
+      expect(mockNavigate).toHaveBeenCalledWith('/challenges/ABCD-2345');
+    });
+
     it('a return path outside the allowlist is ignored', () => {
       mockLocationState = { returnTo: 'https://evil.example/' };
       renderPage();

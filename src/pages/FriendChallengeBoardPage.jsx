@@ -3,8 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { WrfAlert, WrfEmptyState } from '../components/DesignSystem';
 import { publicGet } from '../services/publicReadonlyApi';
 import { walletCall } from '../services/walletApi';
+import { unlockReturnTo } from './unlockReturn';
 import { CopyButton, useForecasterThemeVars } from './publicForecastersShared';
-import { ChallengeCard, POINTS_NOTE, challengeBoardPath, useSignedInWallet } from './friendChallengesShared';
+import { ChallengeCard, POINTS_NOTE, challengeBoardPath, pendingInvite, rememberInvite, useSignedInWallet } from './friendChallengesShared';
 import './PublicForecastersPage.css';
 import './FriendChallengesPage.css';
 
@@ -30,6 +31,15 @@ export default function FriendChallengeBoardPage() {
   }, [path]);
   useEffect(() => load(), [load]);
 
+  // An open invitation is remembered until its visitor is in the challenge or it has ended.
+  const opened = state.result?.kind === 'ok' ? state.result.data?.challenge : null;
+  const invited = opened && opened.status !== 'completed' && !opened.participants.some(p => p.id === you);
+  useEffect(() => {
+    if (!opened) return;
+    if (invited) rememberInvite(opened.inviteCode);
+    else if (pendingInvite() === opened.inviteCode) rememberInvite(null);
+  }, [opened, invited]);
+
   const join = async () => {
     const result = await walletCall('POST', '/challenges/join', { inviteCode: code });
     if (result.kind === 'ok') { setNotice({ tone: 'success', message: 'Joined. Your readings count from now on.' }); load(); } else {
@@ -39,7 +49,7 @@ export default function FriendChallengeBoardPage() {
 
   const shell = children => (
     <div className="public-read-page fc-page ch-page" data-testid="friend-challenge-board" style={themeVars}>
-      <Link className="fc-back" to="/challenges">← Friend challenges</Link>
+      <Link className="fc-back" to="/competitions#challenges">← Friend challenges</Link>
       {children}
     </div>
   );
@@ -76,7 +86,7 @@ export default function FriendChallengeBoardPage() {
           <span className="ch-share">
             <CopyButton text={shareUrl} label="Copy link to this board" />
             {canJoin ? <button type="button" className="ch-action" onClick={() => void join()}>Join this challenge</button> : null}
-            {!you && challenge.status !== 'completed' ? <Link className="fc-guide" to="/wallet">Sign in with your wallet to join</Link> : null}
+            {!you && challenge.status !== 'completed' ? <Link className="fc-guide" to="/onboarding" state={unlockReturnTo(`/challenges/${challenge.inviteCode}`)}>Sign in with your wallet to join</Link> : null}
           </span>
         )}
       />

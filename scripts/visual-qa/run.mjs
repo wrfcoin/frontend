@@ -152,8 +152,8 @@ async function dismissBanner(page) {
   const btn = page.getByRole('button', { name: /^Dismiss/ });
   if (await btn.count()) { await btn.first().click(); await page.waitForTimeout(500); }
 }
-async function createWallet(page, errors) {
-  await loadRoute(page, '/onboarding', errors);
+async function createWallet(page, errors, start = page => loadRoute(page, '/onboarding', errors)) {
+  await start(page);
   // Some builds place the recovery phrase form behind the Advanced toggle.
   const advanced = page.getByTestId('onboarding-phrase-toggle');
   const createNew = page.getByRole('button', { name: 'Create New Wallet' });
@@ -698,6 +698,17 @@ async function runViewport(browser, vp, tall, theme) {
         await page.unroute(() => true);
         await installRoutes(page, fx);
       } catch (e) { console.log('FAIL station-detail-owner-site-check', suffix, String(e).slice(0, 160)); report.push({ name: 'station-detail-owner-site-check', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
+    }
+    if (want('challenge-invite-after-setup')) {
+      try {
+        await page.unroute(() => true);
+        await installRoutes(page, fx);
+        await loadRoute(page, '/challenges/RAIN-7K2Q', errors);
+        await createWallet(page, errors, p => p.getByRole('link', { name: 'Sign in with your wallet to join' }).click());
+        await page.getByRole('button', { name: 'Join this challenge' }).waitFor({ timeout: 15_000 });
+        if (new URL(page.url()).pathname !== '/challenges/RAIN-7K2Q') throw new Error(`setup ended on ${page.url()}`);
+        await capture(page, errors, 'challenge-invite-after-setup', '/challenges/RAIN-7K2Q (after wallet setup)', suffix);
+      } catch (e) { console.log('FAIL challenge-invite-after-setup', suffix, String(e).slice(0, 160)); report.push({ name: 'challenge-invite-after-setup', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
     if (want('duels-off')) {
       try {

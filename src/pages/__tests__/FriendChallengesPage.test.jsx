@@ -56,7 +56,7 @@ describe('FriendChallengesPage', () => {
     globalThis.fetch = jest.fn();
     renderAt('/challenges');
     expect(screen.getByText(/Sign in with your wallet/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open your wallet' })).toHaveAttribute('href', '/wallet');
+    expect(screen.getByRole('link', { name: 'Open your wallet' })).toHaveAttribute('href', '/onboarding');
     expect(globalThis.fetch).not.toHaveBeenCalled();
     expect(screen.getByText(/Points only: nothing is paid/)).toBeInTheDocument();
   });

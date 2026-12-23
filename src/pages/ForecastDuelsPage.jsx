@@ -3,13 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { WrfAlert, WrfCard, WrfEmptyState } from '../components/DesignSystem';
 import { FORECAST_DUELS_PATH, publicGet } from '../services/publicReadonlyApi';
 import { walletCall } from '../services/walletApi';
-import { FORECASTING_GUIDE_HREF, useForecasterThemeVars } from './publicForecastersShared';
+import { FORECASTING_GUIDE_HREF } from './publicForecastersShared';
+import { unlockReturnTo } from './unlockReturn';
 import { DuelCard, FREE_PLAY_NOTE, useSignedInWallet } from './forecastDuelsShared';
 import './PublicForecastersPage.css';
 import './ForecastDuelsPage.css';
 
 /**
- * Free-play forecast duels (/duels; backend#228 and #1424, owner demo queue 2026-11-01 item 10): "two
+ * Free-play forecast duels, the "One-on-one" part of /competitions (PublicForecastGamesPage; backend#228 and #1424, owner demo queue 2026-11-01 item 10): "two
  * forecasters pick the same station and hour; after the reveal, the chain's own scorer names the winner".
  *
  * Reads GET /api/duels (public board). Opening a duel is a POST /api/duels as the signed-in wallet. There
@@ -76,7 +77,6 @@ function Section({ title, duels, you, empty }) {
 }
 
 export default function ForecastDuelsPage() {
-  const themeVars = useForecasterThemeVars();
   const you = useSignedInWallet();
   const [state, setState] = useState({ loading: true, result: null });
   const load = useCallback(() => {
@@ -90,10 +90,10 @@ export default function ForecastDuelsPage() {
   const board = result?.kind === 'ok' ? result.data : null;
 
   return (
-    <div className="public-read-page fc-page du-page" data-testid="forecast-duels" style={themeVars}>
+    <div data-testid="forecast-duels">
       <header className="fc-head">
         <div>
-          <h1>Forecast duels</h1>
+          <h2 className="fg-part">Forecast duels</h2>
           <p className="fc-lede">Two forecasters, one station, one hour. After the reveal, the chain&apos;s own scoring decides who forecast better.</p>
           <p className="fc-note">{FREE_PLAY_NOTE}</p>
         </div>
@@ -106,7 +106,7 @@ export default function ForecastDuelsPage() {
         <>
           <WrfCard component="section" aria-label="Open a duel" className="fc-section" header={<div className="fc-section-head"><h2>Open a duel</h2></div>} noPadding>
             {you ? <OpenDuel onOpened={load} /> : (
-              <div className="du-signin"><p><strong>Sign in with your wallet</strong> to open or accept a duel. Your wallet is your account.</p><Link className="du-action" to="/wallet">Open your wallet</Link></div>
+              <div className="du-signin"><p><strong>Sign in with your wallet</strong> to open or accept a duel. Your wallet is your account.</p><Link className="du-action" to="/onboarding" state={unlockReturnTo('/competitions#duels')}>Open your wallet</Link></div>
             )}
           </WrfCard>
           {loading && !board ? <p className="fc-count" role="status">Loading duels…</p> : null}

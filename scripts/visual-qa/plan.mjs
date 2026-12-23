@@ -116,6 +116,7 @@ export const SCENARIOS = [
   { name: 'proof-card-wolfram', route: `/proof/${PROOF_COMMIT}`, note: 'Is this reading unusual? answered with a saved (fixture) Wolfram AppID, stubbed relay' },
   { name: 'forecast-check-empty', route: '/forecast-check', note: 'nothing scored yet: every figure says Unavailable with its reason' },
   { name: 'forecast-check-off', route: '/forecast-check', note: 'the 404 while FORECAST_VERIFICATION_ENABLED is not true' },
+  { name: 'challenge-invite-after-setup', route: '/challenges/RAIN-7K2Q', note: 'the invitation opened signed out, then the real web-wallet setup: back on the invitation, with Join' },
   { name: 'challenges-signed-in', route: '/challenges', note: 'after the real web-wallet setup: your challenges with chain counts' },
   { name: 'forecast-new-scored', route: '/forecast/new', note: 'signed in, practice scores on: my forecasts scored, pending and not scored, plus the daily challenge card (streak)' },
   { name: 'challenge-board-off', route: '/challenges/RAIN-7K2Q', note: 'the 404 while FRIEND_CHALLENGES_ENABLED is not true' },
