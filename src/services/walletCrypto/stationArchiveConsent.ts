@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../../config/network';
 import { toStationAlias } from '../../utils/stationAlias';
+import ApiError from '../../utils/apiError';
 import { ApiClient } from '../apiClient/client';
 import { readVault, unlockVault } from '../walletVault';
 import { bytesToHex, deriveAccount, type FirstPartyAccount } from './firstPartyKeys';
@@ -122,7 +123,18 @@ export function stationArchiveConsentMessage(f: ConsentMessageFields): Uint8Arra
   return out;
 }
 
-export function buildSignedConsent(view: ArchiveConsentView, answer: ConsentAnswer, account: FirstPartyAccount): Record<string, unknown> {
+export interface SignedConsent {
+  answer: ConsentAnswer;
+  noticeKind: NoticeKind;
+  noticeVersion: string;
+  noticeSha256: string;
+  counter: number;
+  expiresAt: number;
+  ownerPubkey: string;
+  signature: string;
+}
+
+export function buildSignedConsent(view: ArchiveConsentView, answer: ConsentAnswer, account: FirstPartyAccount): SignedConsent {
   if (!WRFCOIN_CHAIN_ID) throw new Error('Signing chain is not configured');
   assertSigningNetwork(WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID);
   if (account.address.toLowerCase() !== view.sign.ownerAddress) throw new Error('Not the owner');
@@ -149,7 +161,7 @@ export function buildSignedConsent(view: ArchiveConsentView, answer: ConsentAnsw
 export const ownerWalletIsHere = (view: ArchiveConsentView): boolean => readVault()?.address.toLowerCase() === view.sign.ownerAddress;
 
 /** Unlock the browser vault, sign ONE answer, drop the key. No key, words or password escape. */
-export async function signArchiveConsent(view: ArchiveConsentView, answer: ConsentAnswer, password: string): Promise<Record<string, unknown>> {
+export async function signArchiveConsent(view: ArchiveConsentView, answer: ConsentAnswer, password: string): Promise<SignedConsent> {
   if (!ownerWalletIsHere(view)) throw new Error('The wallet saved in this browser does not own this station.');
   let words: Awaited<ReturnType<typeof unlockVault>> | null = null;
   let account: FirstPartyAccount | null = null;
@@ -188,7 +200,45 @@ export async function readForSigning(stationId: string, shown: ArchiveConsentVie
   return now;
 }
 
-export async function sendArchiveConsent(stationId: string, signed: Record<string, unknown>): Promise<void> {
-  const response = await client.post<{ success?: unknown; answer?: unknown }>(pathOf(stationId), signed);
-  if (response?.success !== true || response.answer !== signed.answer) throw new Error('The answer was not stored');
+/**
+ * Send one signed answer, once. Throws only when the server refused it, so it is certainly not stored. 'unclear' means that
+ * it may or may not be stored: no reply, a server or gateway failure, or a reply that is not understood. Only reading the
+ * state again can tell, and nothing here ever signs or sends a second time.
+ */
+export async function sendArchiveConsent(stationId: string, signed: SignedConsent): Promise<'stored' | 'unclear'> {
+  try {
+    const response = await client.post<{ success?: unknown; answer?: unknown }>(pathOf(stationId), signed);
+    return response?.success === true && response.answer === signed.answer ? 'stored' : 'unclear';
+  } catch (error) {
+    const refused = error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408
+      // Another answer took this number. Which one is in force has to be read.
+      && error.details?.code !== 'ANSWER_OUT_OF_DATE';
+    if (refused) throw error;
+    return 'unclear';
+  }
+}
+
+export interface SentAnswer {
+  answer: ConsentAnswer;
+  counter: number;
+  expiresAt: number;
+  /** The server confirmed it. */
+  stored: boolean;
+  /** The state was read again after it was sent, successfully or not. */
+  readAgain: boolean;
+}
+
+/** An answer that reached the server just before it expired may need a moment to be stored. */
+export const CONSENT_SETTLE_SECONDS = 60;
+
+/**
+ * What became of a sent answer, from the state read after it. The counter decides: it moves only when an answer is
+ * stored. While it has not moved, a lost answer can still arrive until its signature expires on the server's clock.
+ */
+export function fateOf(sent: SentAnswer, state: ArchiveConsentState | null): 'in-force' | 'overtaken' | 'stored' | 'may-arrive' | 'lost' | 'unknown' {
+  const view = sent.readAgain && state && !state.needsNewId ? state : null;
+  if (view && view.sign.counter > sent.counter) return view.answer === sent.answer ? 'in-force' : 'overtaken';
+  if (sent.stored) return 'stored';
+  if (!view) return 'unknown';
+  return view.sign.serverTime > sent.expiresAt + CONSENT_SETTLE_SECONDS ? 'lost' : 'may-arrive';
 }

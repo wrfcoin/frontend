@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import { Box, Button, Card, CardContent, Stack, TextField, Typography } from '@mui/material';
 import { useStationArchiveConsent } from '../../hooks/api/useStationArchiveConsent';
 import {
+  CONSENT_SETTLE_SECONDS,
+  fateOf,
   ownerWalletIsHere,
   readForSigning,
   sendArchiveConsent,
   signArchiveConsent,
   type ArchiveConsentView,
   type ConsentAnswer,
+  type SentAnswer,
 } from '../../services/walletCrypto/stationArchiveConsent';
 import ApiError from '../../utils/apiError';
 
@@ -26,8 +29,13 @@ const dayOf = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString([], { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 const dateOf = (seconds: number) => new Date(seconds * 1000).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
 
+// styles/theme.css turns the text of every hovered button white, which cannot be read on the light card.
+const button = {
+  flex: '1 1 220px', minHeight: 48, textTransform: 'none', fontWeight: 700, color: text, borderColor: textSecondary, '&:hover': { color: text, borderColor: text },
+} as const;
+
 export const NEEDS_NEW_ID = 'This station needs a new ID before it can join the archive.';
-export const NO_WALLET = 'To answer, open this page in the browser where the 12-word wallet that owns this station is saved.';
+export const NO_WALLET = 'To answer, open this page in the browser where the station owner\'s recovery-phrase wallet is saved.';
 const YES_AGAIN = 'Nothing new is being archived. Say yes again if you want to continue.';
 
 export function statusLine(view: ArchiveConsentView): string {
@@ -41,15 +49,35 @@ export function statusLine(view: ArchiveConsentView): string {
   return `${given} Archiving starts with ${dayOf(view.firstArchivedDay)} (UTC).`;
 }
 
+const quoted = (answer: ConsentAnswer) => `"${answer}"`;
+
+/** One honest line about an answer that was just sent. Null when the normal status line says it all. */
+export function sentLine(sent: SentAnswer, fate: ReturnType<typeof fateOf>): string | null {
+  switch (fate) {
+  case 'in-force': return null;
+  case 'stored': return `We have stored your ${quoted(sent.answer)}.${sent.readAgain ? ' This page could not be loaded again to show it.' : ''}`;
+  case 'overtaken': return `Your ${quoted(sent.answer)} was not stored, because another answer arrived first.`;
+  case 'lost': return `Your ${quoted(sent.answer)} did not arrive and can no longer be stored. Nothing was changed.`;
+  case 'may-arrive': {
+    const until = new Date((sent.expiresAt + CONSENT_SETTLE_SECONDS) * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return `Your ${quoted(sent.answer)} has not arrived so far. It can still arrive until ${until}.`;
+  }
+  default: return sent.readAgain
+    ? `Your answer: unknown. We could not find out whether your ${quoted(sent.answer)} arrived.`
+    : `Your answer: unknown. Checking whether your ${quoted(sent.answer)} arrived…`;
+  }
+}
+
+/** Only for a failure before anything was sent, or a refusal by the server: in both cases nothing was stored. */
 function errorText(error: unknown): string {
   if (error instanceof ApiError) {
     return error.status >= 400 && error.status < 500 && error.message
-      ? error.message : 'Your answer could not be saved right now. Nothing was changed. Please try again later.';
+      ? error.message : 'The archive cannot be reached right now. Nothing was signed or sent. Please try again later.';
   }
   return error instanceof Error && error.message ? error.message : 'Something went wrong. Nothing was changed.';
 }
 
-function Answer({ view, stationId, onSent }: { view: ArchiveConsentView; stationId: string; onSent: () => Promise<unknown> }) {
+function Answer({ view, stationId, onSent }: { view: ArchiveConsentView; stationId: string; onSent: (sent: SentAnswer) => void }) {
   const [choice, setChoice] = useState<ConsentAnswer | null>(null);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -68,9 +96,10 @@ function Answer({ view, stationId, onSent }: { view: ArchiveConsentView; station
     setPassword('');
     try {
       const current = await readForSigning(stationId, view);
-      await sendArchiveConsent(stationId, await signArchiveConsent(current, choice, typed));
+      const signed = await signArchiveConsent(current, choice, typed);
+      const outcome = await sendArchiveConsent(stationId, signed);
       setChoice(null);
-      await onSent();
+      onSent({ answer: signed.answer, counter: signed.counter, expiresAt: signed.expiresAt, stored: outcome === 'stored', readAgain: false });
     } catch (failure) {
       setError(errorText(failure));
     } finally {
@@ -78,26 +107,20 @@ function Answer({ view, stationId, onSent }: { view: ArchiveConsentView; station
     }
   };
 
-  // styles/theme.css turns the text of every hovered button white, which cannot be read on the light card.
-  const button = {
-    flex: '1 1 220px', minHeight: 48, textTransform: 'none', fontWeight: 700, color: text, borderColor: textSecondary, '&:hover': { color: text, borderColor: text },
-  } as const;
   return (
     <>
-      <Box
-        data-testid="archive-notice"
-        sx={{ borderLeft: `3px solid ${stopping ? '#F59E0B' : '#3B82F6'}`, pl: 2, mb: 2.5, '& p + p': { mt: 1.5 } }}
-      >
-        {stopping ? (
-          <>
-            <Typography sx={{ color: text, fontWeight: 700 }}>Stop archiving new days?</Typography>
-            <Typography sx={{ color: text }}>
-              No more days from this station will be archived after we receive your answer. If a day is being archived at that
-              moment, it may still be added.
-            </Typography>
-            <Typography sx={{ color: text }}>Days already in the archive stay there. Nobody can take them back.</Typography>
-          </>
-        ) : view.notice.paragraphs.map((paragraph) => <Typography key={paragraph} sx={{ color: text }}>{paragraph}</Typography>)}
+      {stopping && (
+        <Box data-testid="archive-stop-warning" sx={{ borderLeft: '3px solid #F59E0B', pl: 2, mb: 2.5, '& p + p': { mt: 1.5 } }}>
+          <Typography sx={{ color: text, fontWeight: 700 }}>Stop archiving new days?</Typography>
+          <Typography sx={{ color: text }}>
+            No more days from this station will be archived after we receive your answer. If a day is being archived at that
+            moment, it may still be added.
+          </Typography>
+          <Typography sx={{ color: text }}>Days already in the archive stay there. Nobody can take them back.</Typography>
+        </Box>
+      )}
+      <Box data-testid="archive-notice" sx={{ borderLeft: '3px solid #3B82F6', pl: 2, mb: 2.5, '& p + p': { mt: 1.5 } }}>
+        {view.notice.paragraphs.map((paragraph) => <Typography key={paragraph} sx={{ color: text }}>{paragraph}</Typography>)}
       </Box>
       {!ownerWalletIsHere(view) ? (
         <Typography sx={{ color: text }}>{NO_WALLET}</Typography>
@@ -146,25 +169,56 @@ function Answer({ view, stationId, onSent }: { view: ArchiveConsentView; station
   );
 }
 
-export default function StationArchiveConsentCard({ stationId, isOwner }: { stationId: string; isOwner: boolean }) {
+function ConsentCard({ stationId, isOwner }: { stationId: string; isOwner: boolean }) {
   const { state, reload } = useStationArchiveConsent(stationId, isOwner);
-  if (state === null) return null;
-  const view = state !== 'unavailable' && !state.needsNewId ? state : null;
+  const [sent, setSent] = useState<SentAnswer | null>(null);
+  const [checking, setChecking] = useState(false);
+  // An answer whose fate is open keeps the card on screen, whatever the next read says.
+  if (!isOwner || (state === null && sent === null)) return null;
+
+  const readAgain = async (about: SentAnswer) => {
+    setChecking(true);
+    await reload();
+    setSent({ ...about, readAgain: true });
+    setChecking(false);
+  };
+  const known = state === 'unavailable' ? null : state;
+  const fate = sent && fateOf(sent, known);
+  const line = sent && fate && sentLine(sent, fate);
+  // Without a read after the sending, what is on screen may be out of date: no status and no buttons from it.
+  const outdated = fate === 'unknown' || fate === 'stored';
+  const view = !outdated && known && !known.needsNewId ? known : null;
   return (
     <Card data-testid="station-archive-consent" sx={{ bgcolor: card, border: `1px solid ${border}`, borderRadius: 3, color: text, my: 3 }}>
       <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
         <Typography variant="h6" component="h2" sx={{ color: text, fontWeight: 700 }}>Permanent public archive</Typography>
-        {state === 'unavailable' ? (
-          <Typography sx={{ color: text, mt: 1 }}>Your archive answer cannot be shown right now. Nothing was changed. Please try again later.</Typography>
-        ) : view === null ? (
-          <Typography sx={{ color: text, mt: 1 }}>{NEEDS_NEW_ID}</Typography>
-        ) : (
-          <>
-            <Typography role="status" sx={{ color: textSecondary, mt: 0.5, mb: 2 }}>{statusLine(view)}</Typography>
-            <Answer key={view.sign.counter} view={view} stationId={stationId} onSent={reload} />
-          </>
+        {(view || line) && (
+          <Box role="status" sx={{ mt: 0.5, mb: 2, '& p + p': { mt: 1 } }}>
+            {line && <Typography sx={{ color: text }}>{line}</Typography>}
+            {view && <Typography sx={{ color: textSecondary }}>{statusLine(view)}</Typography>}
+          </Box>
+        )}
+        {sent && (outdated || fate === 'may-arrive') && (
+          <Button variant="outlined" sx={{ ...button, mb: view ? 2.5 : 0 }} disabled={checking} onClick={() => { void readAgain(sent); }}>
+            {checking ? 'Checking…' : 'Check again'}
+          </Button>
+        )}
+        {view ? (
+          <Answer
+            key={view.sign.counter} view={view} stationId={stationId}
+            onSent={(answer) => { setSent(answer); void readAgain(answer); }}
+          />
+        ) : !line && (
+          <Typography sx={{ color: text, mt: 1 }}>
+            {known?.needsNewId ? NEEDS_NEW_ID : 'Your archive answer cannot be shown right now. Please try again later.'}
+          </Typography>
         )}
       </CardContent>
     </Card>
   );
+}
+
+/** Its own instance per station, so that what was sent for one is never shown for another. */
+export default function StationArchiveConsentCard(props: { stationId: string; isOwner: boolean }) {
+  return <ConsentCard key={props.stationId} {...props} />;
 }

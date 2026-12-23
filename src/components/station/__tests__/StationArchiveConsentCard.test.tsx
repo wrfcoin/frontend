@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import '@testing-library/jest-dom/jest-globals';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
@@ -34,7 +34,8 @@ const YES = { answer: 'yes', answeredAt: T, archiving: true, firstArchivedDay: '
 
 let reads: { status: number; body: unknown }[];
 let requests: { method: string; path: string; auth: string | null; body: any }[];
-let postAnswer: { status: number; body: unknown };
+/** 'lost' = the connection breaks and no reply arrives, whatever the server did with the answer. */
+let postAnswer: { status: number; body: unknown } | 'lost';
 
 beforeEach(() => {
   requests = [];
@@ -48,7 +49,8 @@ beforeEach(() => {
   (globalThis as any).fetch = jest.fn(async (url: any, init: any = {}) => {
     const method = init.method ?? 'GET';
     requests.push({ method, path: String(url), auth: new Headers(init.headers).get('authorization'), body: init.body ? JSON.parse(init.body) : null });
-    const reply = method === 'POST' ? postAnswer : reads.length > 1 ? reads.shift()! : reads[0];
+    if (method === 'POST' && postAnswer === 'lost') throw new TypeError('Failed to fetch');
+    const reply = method === 'POST' ? postAnswer as { status: number; body: unknown } : reads.length > 1 ? reads.shift()! : reads[0];
     return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'content-type': 'application/json' } });
   });
 });
@@ -154,7 +156,11 @@ describe('answering', () => {
     show([body(YES, 2), body(YES, 2), body({ answer: 'no', answeredAt: T + 60 }, 3)]);
     await card();
     press('Stop archiving new days');
-    expect(screen.getByTestId('archive-notice')).toHaveTextContent('Days already in the archive stay there. Nobody can take them back.');
+    expect(screen.getByTestId('archive-stop-warning')).toHaveTextContent('Days already in the archive stay there. Nobody can take them back.');
+    // The signature covers the whole notice, so all of it stays on screen, below the warning.
+    expect(within(screen.getByTestId('archive-notice')).getAllByText(/./).map((p) => p.textContent)).toEqual(PARAGRAPHS);
+    expect(screen.getByText(PARAGRAPHS[1])).toBeVisible();
+    expect(screen.getByTestId('archive-stop-warning').compareDocumentPosition(screen.getByTestId('archive-notice'))).toBe(4); // DOCUMENT_POSITION_FOLLOWING
     press('Keep archiving');
     expect(screen.getByRole('button', { name: 'Stop archiving new days' })).toBeInTheDocument();
     press('Stop archiving new days');
@@ -175,24 +181,142 @@ describe('answering', () => {
     expect(posts()).toEqual([]);
   });
 
-  it('shows the reason for a refusal, and a plain line for a server failure', async () => {
+  it('shows the reason for a refusal', async () => {
     show([body()]);
     await card();
-    postAnswer = { status: 409, body: { success: false, error: { code: 'ANSWER_OUT_OF_DATE', message: 'A newer answer is already stored. Please load the page again.' } } };
+    postAnswer = { status: 409, body: { success: false, error: { code: 'STATION_NOT_ACTIVE', message: 'This station is not active right now.' } } };
     press('Yes, archive my readings');
     signWith('right', 'Sign my yes');
-    expect(await screen.findByRole('alert')).toHaveTextContent('A newer answer is already stored.');
-    postAnswer = { status: 503, body: { success: false, error: { code: 'X', message: 'internal detail' } } };
-    signWith('right', 'Sign my yes');
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('could not be saved right now'));
-    expect(posts()).toHaveLength(2); // each press sends once, never a silent repeat
+    expect(await screen.findByRole('alert')).toHaveTextContent('This station is not active right now.');
+    expect(posts()).toHaveLength(1);
   });
 
   it('needs the owner\'s wallet in this browser', async () => {
     readVault.mockReturnValue({ address: `0x${'b'.repeat(40)}` });
     show([body()]);
     expect(await card()).toHaveTextContent(NO_WALLET);
+    expect(NO_WALLET).toContain('recovery-phrase wallet');
+    expect(document.body).not.toHaveTextContent(/\b(12|24)[- ]word/); // both lengths are fine
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('an answer whose fate is not known', () => {
+  const DOWN = { status: 503, body: { success: false, error: { code: 'ARCHIVE_CONSENT_UNAVAILABLE', message: 'internal detail' } } };
+  const sayYes = async (answers: unknown[], reply: typeof postAnswer = 'lost') => {
+    show(answers);
+    await card();
+    postAnswer = reply;
+    press('Yes, archive my readings');
+    signWith('right', 'Sign my yes');
+    await waitFor(() => expect(posts()).toHaveLength(1));
+  };
+  const later = (seconds: number) => { const b = body(); b.sign.serverTime = T + seconds; return b; };
+  const buttons = () => screen.queryAllByRole('button').map((b) => b.textContent);
+  const settle = () => new Promise((resolve) => { setTimeout(resolve, 100); });
+
+  it('a yes that was stored while its reply was lost: unknown until a read succeeds, then the stop is offered', async () => {
+    await sayYes([body(), body(), DOWN, DOWN, body(YES, 2)]);
+    await waitFor(() => expect(buttons()).toEqual(['Check again']));
+    expect(screen.getByRole('status')).toHaveTextContent('Your answer: unknown. We could not find out whether your "yes" arrived.');
+    expect(document.body).not.toHaveTextContent('Nothing was changed');
+    expect(document.body).not.toHaveTextContent('internal detail');
+    press('Check again'); // still down
+    await waitFor(() => expect(requests.filter((r) => r.method === 'GET')).toHaveLength(4));
+    await waitFor(() => expect(buttons()).toEqual(['Check again']));
+    press('Check again');
+    await waitFor(() => expect(buttons()).toEqual(['Stop archiving new days']));
+    expect(screen.getByRole('status')).toHaveTextContent(/Your answer: yes, given/);
+    expect(document.body).not.toHaveTextContent('unknown');
+    expect(posts()).toHaveLength(1); // nothing was signed or sent again
+    expect(unlockVault).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, typeof postAnswer]>([
+    ['no reply', 'lost'], ['a server failure', DOWN], ['a gateway failure', { status: 502, body: 'x' }],
+    ['a reply that says something else', { status: 200, body: { success: true, answer: 'no' } }],
+    ['another answer came first', { status: 409, body: { success: false, error: { code: 'ANSWER_OUT_OF_DATE', message: 'x' } } }],
+  ])('%s: reads the state again by itself, once, and shows what is stored', async (_name, reply) => {
+    await sayYes([body(), body(), body(YES, 2)], reply);
+    await waitFor(() => expect(buttons()).toEqual(['Stop archiving new days']));
+    await settle();
+    expect(requests.map((r) => r.method)).toEqual(['GET', 'GET', 'POST', 'GET']);
+  });
+
+  it('a reply that names another answer is not taken as a confirmation', async () => {
+    await sayYes([body(), body(), DOWN], { status: 200, body: { success: true, answer: 'no' } });
+    await waitFor(() => expect(buttons()).toEqual(['Check again']));
+    expect(screen.getByRole('status')).toHaveTextContent('Your answer: unknown.');
+  });
+
+  it('offers nothing to sign and shows no old status while it is checking', async () => {
+    const answered = (globalThis as any).fetch;
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    (globalThis as any).fetch = jest.fn(async (url: any, init: any = {}) => {
+      if ((init.method ?? 'GET') === 'GET' && posts().length > 0) await gate;
+      return answered(url, init);
+    });
+    await sayYes([body(), body(), body(YES, 2)]);
+    await waitFor(() => expect(buttons()).toEqual(['Checking…']));
+    expect(screen.getByRole('status')).toHaveTextContent('Checking whether your "yes" arrived');
+    expect(screen.getByRole('status')).not.toHaveTextContent('none yet');
+    release();
+    await waitFor(() => expect(buttons()).toEqual(['Stop archiving new days']));
+  });
+
+  it('stays on screen when the session ends or the feature goes off before it is known', async () => {
+    await sayYes([body(), body(), { status: 401, body: { success: false, error: { code: 'WALLET_LOGIN_REQUIRED', message: 'x' } } }]);
+    await waitFor(() => expect(buttons()).toEqual(['Check again']));
+    expect(screen.getByRole('status')).toHaveTextContent('unknown');
+  });
+
+  it('says that it can still arrive while the signature is valid, and only then that it did not', async () => {
+    await sayYes([body(), body(), later(5), later(359), later(361)]);
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Your "yes" has not arrived so far. It can still arrive until'));
+    expect(document.body).not.toHaveTextContent('Nothing was changed');
+    press('Check again');
+    await waitFor(() => expect(requests.filter((r) => r.method === 'GET')).toHaveLength(4));
+    await settle();
+    expect(screen.getByRole('status')).toHaveTextContent('can still arrive');
+    press('Check again');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Your "yes" did not arrive and can no longer be stored. Nothing was changed.'));
+    expect(buttons()).toEqual(['Yes, archive my readings', 'No, don\'t archive them']);
+    expect(posts()).toHaveLength(1);
+  });
+
+  it('says so when a different answer is the one that was stored', async () => {
+    show([body(YES, 2), body(YES, 2), body(YES, 3)]);
+    await card();
+    postAnswer = { status: 409, body: { success: false, error: { code: 'ANSWER_OUT_OF_DATE', message: 'x' } } };
+    press('Stop archiving new days');
+    signWith('right', 'Sign and stop');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Your "no" was not stored, because another answer arrived first.'));
+    expect(screen.getByRole('status')).toHaveTextContent(/Your answer: yes, given/);
+    expect(buttons()).toEqual(['Stop archiving new days']);
+  });
+
+  it('an answer the server confirmed stays confirmed when the page cannot be read again', async () => {
+    await sayYes([body(), body(), DOWN], { status: 201, body: { success: true, answer: 'yes', firstArchivedDay: '2026-12-23' } });
+    await waitFor(() => expect(buttons()).toEqual(['Check again']));
+    expect(screen.getByRole('status')).toHaveTextContent('We have stored your "yes".');
+    expect(document.body).not.toHaveTextContent('unknown');
+  });
+
+  it('a failure before signing says that nothing was sent, and sends nothing', async () => {
+    show([body(), DOWN]);
+    await card();
+    press('Yes, archive my readings');
+    signWith('right', 'Sign my yes');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing was signed or sent.');
+    expect(posts()).toEqual([]);
+    expect(unlockVault).not.toHaveBeenCalled();
+  });
+
+  it('a page that cannot be read makes no claim about what is stored', async () => {
+    show([DOWN]);
+    expect(await card()).toHaveTextContent('cannot be shown right now');
+    expect(document.body).not.toHaveTextContent('Nothing was changed');
   });
 });
 
