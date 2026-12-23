@@ -6,7 +6,8 @@
 import { BaseWalletProvider } from './BaseWalletProvider.js';
 import { walletManager } from '../../utils/walletUtils.ts';
 import { getSecureWallet } from '../secureWalletStorage.ts';
-import { readVault, isPasswordSaltedLegacyRecord, LEGACY_PASSWORD_WALLET_NOTICE } from '../walletVault.ts';
+import { isOldWalletRecord } from '../oldWalletRecord.ts';
+import { hasVaultRecord, readVault, isPasswordSaltedLegacyRecord, LEGACY_PASSWORD_WALLET_NOTICE } from '../walletVault.ts';
 import { walletService } from '../apiClient/index.ts';
 import { deriveAccount, bytesToHex } from '../walletCrypto/firstPartyKeys.ts';
 import { genericMessageSigningBytes } from '../walletCrypto/genericMessage.ts';
@@ -56,6 +57,21 @@ export class CustomWalletProvider extends BaseWalletProvider {
     ).trim() || null;
   }
 
+  /**
+   * The wallet to connect when none is given. This is the only way an old saved record can become the session or the
+   * signer, so the rule is held here, whether that record lies in the browser or in this tab: never while this browser
+   * holds an encrypted wallet (every wallet opened on the public site is saved encrypted first, so that covers a
+   * sign-in that still waits, one that was refused, and a reload), and never in place of another wallet held now.
+   */
+  storedWallet() {
+    const inTab = getSecureWallet({ tabOnly: true });
+    if (inTab && !isOldWalletRecord(inTab)) return inTab;
+    if (hasVaultRecord()) return null;
+    const old = inTab ?? getSecureWallet();
+    const held = this.account?.toLowerCase();
+    return !held || held === String(old?.address).toLowerCase() ? old : null;
+  }
+
   async connect(walletData = null) {
     try {
       if (walletData) {
@@ -92,7 +108,7 @@ export class CustomWalletProvider extends BaseWalletProvider {
         };
       } else {
         // Return existing connection if available
-        const wallet = getSecureWallet();
+        const wallet = this.storedWallet();
         if (wallet) {
           if (this.isConnected && this.vaultIdentity
               && this.account?.toLowerCase() === wallet.address?.toLowerCase()
