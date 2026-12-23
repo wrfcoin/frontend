@@ -198,9 +198,9 @@ function CardHead({ icon, title, badge }) {
  */
 function WindowsSigningStatus() {
   return (
-        <span className="dl-signing-pending" data-testid="windows-node-signing-pending">
+    <span className="dl-signing-pending" data-testid="windows-node-signing-pending">
           The Windows installers are unsigned for now. <a href={LINKS.signPath} target="_blank" rel="noopener noreferrer">SignPath Foundation</a>, which offers free code signing for open-source projects, will review us again once the project has more users. You can compare the file identity against <span className="dl-mono">SHA256SUMS</span>.
-        </span>
+    </span>
   );
 }
 

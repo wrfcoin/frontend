@@ -2,8 +2,6 @@
 
 Use the sync-only node on a 64-bit Windows 10 or 11 PC. It downloads and verifies blocks. You can join from a home connection without a wallet, a bond, WSL, Docker or router port forwarding. Testnet coins have no monetary value.
 
-> **Installation on hold.** Keep Windows protection enabled and leave quarantined files in place. Wait for a reviewed Windows release before using the installation steps below.
-
 ## Install Preview 12
 
 1. Open [Downloads](https://wrfcoin.com/downloads), select **Windows** and find **Sync node**. Save the Windows installer. The filename, release tag and SHA-256 appear next to the download.
