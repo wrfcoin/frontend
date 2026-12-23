@@ -11,6 +11,7 @@ export function tryMessage(result: Exclude<TryResult, { kind: 'ok' }>, isBlock: 
   switch (result.kind) {
   case 'empty': return 'The site answered, but the answer is empty.';
   case 'off': return isBlock ? 'There is no block with this number yet, or this read is not switched on here.' : 'This read is not switched on on this site.';
+  case 'none_yet': return 'There is no competition for this week yet.';
   case 'busy': return 'The site is busy with reads from your internet address. Wait for the countdown, then try again.';
   case 'not_sent': return 'Nothing was sent. Wait for the countdown, then try again.';
   case 'offline': return 'No answer came back. Check your connection and try again.';

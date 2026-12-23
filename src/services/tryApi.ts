@@ -113,10 +113,25 @@ export type TryResult =
   | { kind: 'ok'; text: string; lines: number; cut: boolean; bytes: number; ms: number }
   | { kind: 'empty' }
   | { kind: 'off' }
+  | { kind: 'none_yet' }
   | { kind: 'not_sent' }
   | { kind: 'busy' }
   | { kind: 'offline' }
   | { kind: 'error'; status: number };
+
+/**
+ * These two reads answer 503 both when they are switched off and when something is wrong for a moment. Only the exact
+ * code the backend sends for "switched off" (competition-routes.ts, forecasters-routes.ts) counts as off.
+ */
+const OFF_CODE: Readonly<Record<string, string>> = { competition: 'COMPETITIONS_DISABLED', forecasters: 'FORECASTERS_DISABLED' };
+
+/** The backend's error code in an answer, or null. */
+async function errorCode(response: { text(): Promise<string> }): Promise<string | null> {
+  try {
+    const code = (JSON.parse(await response.text()) as { error?: { code?: unknown } } | null)?.error?.code;
+    return typeof code === 'string' ? code : null;
+  } catch { return null; }
+}
 
 function shown(body: string): { text: string; lines: number; cut: boolean } {
   let pretty = body;
@@ -152,6 +167,8 @@ export async function sendTry(id: string, input = '', signal?: globalThis.AbortS
       store({ ...load(now), until: now + wait * 1000 });
       return { kind: 'busy' };
     }
+    if (id === 'competition' && response.status === 404 && (await errorCode(response)) === 'COMPETITION_NOT_FOUND') return { kind: 'none_yet' };
+    if (response.status === 503 && OFF_CODE[id] && (await errorCode(response)) === OFF_CODE[id]) return { kind: 'off' };
     // A site without this read answers 404, or with its own start page.
     if (response.status === 404 || (response.headers.get('Content-Type') ?? '').includes('text/html')) return { kind: 'off' };
     if (!response.ok) return { kind: 'error', status: response.status };
