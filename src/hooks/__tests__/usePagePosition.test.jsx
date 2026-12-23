@@ -83,3 +83,28 @@ it('a named heading is left to its page', () => {
   act(() => go('/policies#privacy'));
   expect(window.scrollTo).not.toHaveBeenCalled();
 });
+
+it('the two wallets on /wallet are views, not headings: each starts at its top, and Back returns to the place', async () => {
+  act(() => go('/wallet'));
+  scrolled(294);
+  act(() => go('/wallet#passkey'));
+  expect(window.scrollY).toBe(0);
+  scrolled(120);
+  act(() => go('/wallet'));
+  expect(window.scrollY).toBe(0);
+  scrolled(294);
+  act(() => go('/wallet#passkey'));
+  expect(window.scrollY).toBe(0);
+  await back(0);
+  await wait(20);
+  expect(window.scrollY).toBe(294);
+  await back(0);
+  await wait(20);
+  expect(window.scrollY).toBe(120);
+});
+
+it.each(['/onboarding#wallet', '/onboarding#station', '/policies#privacy'])('%s is left to its page', address => {
+  window.scrollTo.mockClear();
+  act(() => go(address));
+  expect(window.scrollTo).not.toHaveBeenCalled();
+});
