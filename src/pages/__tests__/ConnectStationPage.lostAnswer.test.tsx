@@ -10,9 +10,6 @@ const mine = jest.fn<() => Promise<unknown>>();
 await jest.unstable_mockModule('react-router', () => ({ useNavigate: () => jest.fn() }));
 const icons = ['ArrowBack', 'ArrowForward', 'CheckCircle', 'MyLocation', 'Search'];
 await jest.unstable_mockModule('@mui/icons-material', () => Object.fromEntries(icons.map(name => [name, () => null])));
-const styles = await import('@mui/material/styles');
-await jest.unstable_mockModule('@mui/material/styles', () => ({ ...styles, styled: () => () => () => null }));
-await jest.unstable_mockModule('react-leaflet', () => Object.fromEntries(['MapContainer', 'TileLayer', 'Marker', 'Circle'].map(k => [k, () => null]).concat([['useMapEvents', () => null]])));
 await jest.unstable_mockModule('../../services/authTokenStore', () => ({ getAuthToken: () => 'token', setAuthToken: () => {}, clearAuthToken: () => {}, subscribeAuthToken: () => () => {} }));
 await jest.unstable_mockModule('../../services/apiClient', () => ({
   FAUCET_DISCLAIMER: '', walletService: {},
@@ -22,7 +19,6 @@ await jest.unstable_mockModule('../../services/apiClient', () => ({
   },
 }));
 const { ConfirmStep } = await import('../ConnectStationPage');
-const { default: ManualSetupFlow } = await import('../../components/Onboarding/ManualSetupFlow');
 
 const list = (...names: string[]) => ({ stations: names.map((name, i) => ({ alias: `st_00000000000${i}`, name, status: null, lastReadingAt: null })), truncated: false, passkeyLater: false, dropped: 0 });
 const lost = Object.assign(new Error('Request timed out'), { status: 0 });
@@ -58,22 +54,4 @@ it('the device is taken after a lost answer: says the first try most likely work
   expect(screen.getByText(/most likely by your first try/)).toBeInTheDocument();
   expect(screen.queryByText('This station is already connected')).not.toBeInTheDocument();
   expect(button()).toBeDisabled();
-});
-
-it('manual setup does the same', async () => {
-  mine.mockResolvedValueOnce(list()).mockResolvedValue(list('Garden')); register.mockRejectedValue(lost);
-  const onComplete = jest.fn();
-  render(<ManualSetupFlow onComplete={onComplete} onBack={() => {}} />);
-  await press(screen.getByText('Ecowitt'));
-  for (let i = 0; i < 3; i += 1) await press(screen.getByRole('button', { name: 'Continue' }));
-  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Garden' } });
-  await press(screen.getByRole('button', { name: 'Finish Setup' }));
-  expect(screen.getByTestId('station-found')).toHaveTextContent('Garden is on your station list');
-  expect(screen.getByRole('button', { name: 'Finish Setup' })).toBeDisabled();
-  expect(register).toHaveBeenCalledTimes(1);
-  expect(onComplete).not.toHaveBeenCalled();
-  // Another name is another station.
-  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Roof' } });
-  expect(screen.queryByTestId('station-found')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Finish Setup' })).toBeEnabled();
 });

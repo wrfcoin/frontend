@@ -378,7 +378,7 @@ export default function WeatherContributorHome() {
                   fullWidth
                   variant="outlined"
                   sx={{ mt: 2 }}
-                  onClick={() => navigate('/weather/onboarding')}
+                  onClick={() => navigate('/connect-station')}
                 >
                   + Register New Station
                 </Button>

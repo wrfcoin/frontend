@@ -7,7 +7,6 @@ import FEATURES from '../config/features';
 // Weather Hub
 const WeatherContributorHome = lazy(() => import('../pages/WeatherContributorHome'));
 const WeatherContributorDashboard = lazy(() => import('../components/WeatherDashboard/WeatherContributorDashboard'));
-const SensorOnboardingWizard = lazy(() => import('../components/Onboarding/SensorOnboardingWizard'));
 const StationReportPage = lazy(() => import('../components/Weather/StationReportPage'));
 
 // Proof of Publishing
@@ -29,8 +28,6 @@ const ForecastStudio = lazy(() => import('../components/ForecastStudio'));
 const ForecastCoverageDashboardPage = lazy(() => import('../pages/ForecastCoverageDashboardPage'));
 
 // Advanced Onboarding
-const QRScannerSetup = lazy(() => import('../components/AdvancedOnboarding'));
-const AutoDetectWizard = lazy(() => import('../components/AdvancedOnboarding/AutoDetectWizard'));
 const StreakShieldManager = lazy(() => import('../components/AdvancedOnboarding/StreakShieldManager'));
 
 // Carbon & Pipelines
@@ -50,7 +47,8 @@ export default function weatherRoutes({ isFeatureEnabled = () => false } = {}) {
     {/* Weather Hub */}
     <Route path="/weather/home" element={<Navigate to="/" replace />} />
     <Route path="/weather/dashboard" element={<PageWrapper tabType="weather"><WeatherContributorDashboard /></PageWrapper>} />
-    <Route path="/weather/onboarding" element={<PageWrapper tabType="weather"><SensorOnboardingWizard /></PageWrapper>} />
+    {/* The old set-up wizards are gone (also /onboarding/qr and /onboarding/auto-detect below). */}
+    <Route path="/weather/onboarding" element={<Navigate to="/connect-station" replace />} />
     <Route path="/weather/station/:stationId" element={<PageWrapper tabType="weather"><StationReportPage /></PageWrapper>} />
 
     {/* Proof of Publishing */}
@@ -75,8 +73,8 @@ export default function weatherRoutes({ isFeatureEnabled = () => false } = {}) {
 
     {/* Advanced Onboarding */}
     {FEATURES.advancedOnboarding && <>
-      <Route path="/onboarding/qr" element={<PageWrapper tabType="weather"><QRScannerSetup /></PageWrapper>} />
-      <Route path="/onboarding/auto-detect" element={<PageWrapper tabType="weather"><AutoDetectWizard /></PageWrapper>} />
+      <Route path="/onboarding/qr" element={<Navigate to="/connect-station" replace />} />
+      <Route path="/onboarding/auto-detect" element={<Navigate to="/connect-station" replace />} />
       <Route path="/onboarding/streak-shield" element={<PageWrapper tabType="weather"><StreakShieldManager /></PageWrapper>} />
     </>}
 

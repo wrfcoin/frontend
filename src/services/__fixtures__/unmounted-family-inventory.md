@@ -48,7 +48,6 @@ Identity credential reads and writes contained fabricated fallback records and l
 | iexec | `src/components/iExec/iExecDashboard.jsx` (reachable import; inspect caller) |
 | integrations | `src/components/Integrations/AI/LangChainCard.jsx` (only behind recognized sample gate)<br>`src/components/Integrations/EnhancedIntegrationsHub.tsx` (contains sample gate; inspect live body)<br>`src/components/Integrations/IntegrationWizard.tsx` (only behind recognized sample gate)<br>`src/services/ChainlinkService.js` (not in route import graph) |
 | internet-computer | `src/components/Integrations/InternetComputerCard.jsx` (only behind recognized sample gate) |
-| iot | `src/components/AdvancedOnboarding/AutoDetectWizard.tsx` (reachable import; inspect caller) |
 | leaderboard | `src/components/Leaderboard/ContributorProfile.jsx` (contains sample gate; inspect live body) |
 | map | `src/services/bridgeService.ts` (not in route import graph) |
 | mcp | `src/components/ModelContext/MCPContextSelector.jsx` (reachable import; inspect caller)<br>`src/components/ModelContext/MCPDashboard.jsx` (reachable import; inspect caller)<br>`src/components/ModelContext/MCPModelSelector.jsx` (reachable import; inspect caller) |

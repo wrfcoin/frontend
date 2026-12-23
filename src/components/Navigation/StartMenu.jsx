@@ -46,7 +46,7 @@ const StartMenu = ({ darkMode, toggleDarkMode, isFeatureEnabled = () => false })
       submenu: [
         { name: 'Home', path: '/', icon: 'bi-house' },
         { name: 'Mission Control', path: '/weather/dashboard', icon: 'bi-speedometer' },
-        { name: 'Connect Sensor', path: '/weather/onboarding', icon: 'bi-broadcast-pin' },
+        { name: 'Connect Sensor', path: '/connect-station', icon: 'bi-broadcast-pin' },
         { name: 'Fleet Management', path: '/fleet', icon: 'bi-grid-3x3-gap' },
         { name: 'Upload Data', path: '/data/upload', icon: 'bi-cloud-arrow-up' },
         { name: 'Data Quality', path: '/quality', icon: 'bi-clipboard2-pulse' },
@@ -436,11 +436,9 @@ const StartMenu = ({ darkMode, toggleDarkMode, isFeatureEnabled = () => false })
     {
       name: 'Onboarding',
       icon: 'bi-rocket-takeoff',
-      path: '/onboarding/qr',
+      path: '/onboarding/streak-shield',
       featureKey: 'advancedOnboarding',
       submenu: [
-        { name: 'QR Scanner', path: '/onboarding/qr', icon: 'bi-qr-code-scan' },
-        { name: 'Auto-Detect', path: '/onboarding/auto-detect', icon: 'bi-search' },
         { name: 'Streak Shield', path: '/onboarding/streak-shield', icon: 'bi-shield-check' },
       ],
     },

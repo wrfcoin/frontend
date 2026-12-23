@@ -141,10 +141,6 @@
     "reason": "Math.random generates HEATMAP_DATA only when FEATURES.demoSurfaces is on (empty otherwise); the not-live branch returns before the heatmap and existingContributorBoundary.test.jsx guards it.",
     "sha256": "abdac0c1696cadcb7af2b69c9ea2664ffc6b64fa94d9631e9d8c8b04a7822148"
   },
-  "src/components/Onboarding/ManualSetupFlow.tsx": {
-    "reason": "Math.random only shuffles static station-name suggestions; no data is generated. Hash renewed after formatting-only #581; reviewed syntax and containment are unchanged. Hash renewed after the lost-answer handling of station registration; the reviewed Math.random line is unchanged.",
-    "sha256": "5357bf362690636782747e5f3539d976d4089b9a7a37cb5fdb913fdaa1ebf22e"
-  },
   "src/components/WeatherMapGL/WindFlowOverlay.tsx": {
     "reason": "Math.random seeds particle positions/ages for the wind-flow animation; it does not synthesize a measurement.",
     "sha256": "4987b36e08d335577b08983327041577ccc4c10426b76143e71095493228e517"

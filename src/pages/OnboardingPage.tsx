@@ -1010,7 +1010,7 @@ function CompleteStep({ completedSteps, completeStep }: CompleteStepProps) {
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {IS_MAINNET ? 'Register your station and contribute weather data.' : 'Start earning rewards by contributing weather data.'}
           </Typography>
-          <WrfButton variant="outline" onClick={() => navigate('/weather/onboarding')} fullWidth>
+          <WrfButton variant="outline" onClick={() => navigate('/connect-station')} fullWidth>
             Connect Weather Sensor
           </WrfButton>
         </WrfCard>
