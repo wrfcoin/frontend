@@ -55,6 +55,25 @@ describe('StationReadingCheckCard', () => {
     expect(card).not.toHaveTextContent('Nothing looked wrong');
   });
 
+  it('a temperature that does not follow the day, or follows it at the wrong time', () => {
+    const rhythm = { ...span, certainty: 'possible', days: 6, referenceStation: 'KAAA' };
+    show({ findings: [{ ...rhythm, kind: 'no_daily_rhythm', swing: 0.5, referenceSwing: 10 }, { ...rhythm, kind: 'daily_rhythm_shifted', hours: -7 }] });
+    const flat = screen.getByTestId('station-reading-check-no_daily_rhythm');
+    expect(flat).toHaveTextContent('On 6 of the last 7 days it moved by only about 0.9°F (0.5°C) between day and night. At National Weather Service station KAAA it was about 18.0°F (10.0°C).');
+    expect(flat).toHaveTextContent('not indoors');
+    const shifted = screen.getByTestId('station-reading-check-daily_rhythm_shifted');
+    expect(shifted).toHaveTextContent('about 7 hours earlier than at National Weather Service station KAAA');
+    expect(shifted).toHaveTextContent('time zone');
+    cleanup();
+    show({ findings: [{ ...rhythm, kind: 'daily_rhythm_shifted', hours: 5 }] });
+    expect(screen.getByTestId('station-reading-check-daily_rhythm_shifted')).toHaveTextContent('about 5 hours later than');
+  });
+
+  it('says why the daily rhythm was not checked', () => {
+    expect(show({ notChecked: [{ check: 'temperature_daily_rhythm', reason: 'no_clear_days' }] }))
+      .toHaveTextContent('Not checked: temperature rising and falling with the day (too few days this week with a clear difference between day and night).');
+  });
+
   it('no data, no checks, a failure and an unknown finding are each said, never "nothing wrong"', () => {
     for (const view of [
       'unavailable' as const,
@@ -76,7 +95,9 @@ describe('normalizeStationReadingCheck', () => {
     }
   });
   it('drops a finding with a missing number or a bad station id', () => {
-    const v = normalizeStationReadingCheck(body({ findings: [{ ...FINDINGS[3], referenceStation: '<b>x</b>' }, { ...FINDINGS[2], usual: null }] }));
+    const v = normalizeStationReadingCheck(body({ findings: [{ ...FINDINGS[3], referenceStation: '<b>x</b>' }, { ...FINDINGS[2], usual: null },
+      { ...span, kind: 'no_daily_rhythm', certainty: 'possible', days: 6, swing: 0.5, referenceStation: 'KAAA' },
+      { ...span, kind: 'daily_rhythm_shifted', certainty: 'possible', days: 6, hours: 7, referenceStation: '<b>x</b>' }] }));
     expect(v).toMatchObject({ findings: [], unreadFindings: true });
   });
 });
