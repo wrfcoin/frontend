@@ -102,6 +102,7 @@ export const PUBLIC_READONLY_PATHS = new Set([
   //   /governance/public[/:proposalId] reads GET /api/governance/proposals, /proposals/<id>, and the
   //                                    advisory list and /advisory/proposals/adv-<16 hex> (no query)
   //   /weather/forecast                reads GET /api/weather/current|forecast/<lat,lon at 0.1 degree>
+  //                                    and, with VITE_ENABLE_WORLD_FORECAST, GET /api/weather/world/<the same> outside the US
   //   /contributor/:key                reads GET /api/operators/c_<24 hex>/profile (opaque key only)
   '/governance/public',
   '/governance/public/:proposalId',
