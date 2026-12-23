@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import React from 'react';
 import { readFileSync } from 'node:fs';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { jest } from '@jest/globals';
 import '@testing-library/jest-dom';
@@ -41,16 +41,28 @@ describe('PublicTestnetLandingPage', () => {
     renderPage();
 
     expect(
-      screen.getByRole('heading', { level: 1, name: /Public weather-data testnet/i }),
+      screen.getByRole('heading', { level: 1, name: /Testnet.*Local weather.*Public proof/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/personal weather stations\s+contribute observations/i),
+      screen.getByText(/station or phone can help check local forecasts/i),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Testnet WRF has no monetary value, the network may reset, and no mainnet migration is promised/i),
     ).toBeInTheDocument();
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  });
+
+  it('keeps the observation fixed through the manual comparison without graphics', () => {
+    mockEdge(() => new Promise(() => {}));
+    renderPage();
+    const next = screen.getByRole('button', {name: /18.4 °C · Next step/});
+    expect(next).toHaveTextContent('Noon reading');
+    fireEvent.click(next);
+    expect(next).toHaveTextContent('18.4 °CReading verified');
+    fireEvent.click(next);
+    expect(next).toHaveTextContent(/18.4 °CForecast 19.0 °C.*0.6 °C too high/);
+    expect(screen.getByText(/eligible stations/i)).toHaveTextContent(/isn’t guaranteed/);
   });
 
   it('reads live numbers only from the three routes the public edge admits', async () => {
@@ -84,8 +96,9 @@ describe('PublicTestnetLandingPage', () => {
     renderPage();
 
     expect(await screen.findByText(/Live numbers unavailable/i)).toBeInTheDocument();
-    // Nothing numeric may stand in for a value we could not read.
-    expect(screen.queryByText(/^[\d,]+$/)).not.toBeInTheDocument();
+    // Keep illustrative steps out of the live data assertion.
+    expect(document.querySelector('details dd')).toBeNull();
+    expect(document.querySelector('details')).not.toHaveTextContent(/\d/);
   });
 
   it('marks a single missing number unavailable without blanking the others', async () => {
@@ -110,7 +123,7 @@ describe('PublicTestnetLandingPage', () => {
     expect(screen.getByText(/Reading live numbers from the testnet/i)).toBeInTheDocument();
   });
 
-  it('links every main public destination and the four policy routes, and only the support guide off-site', async () => {
+  it('prioritizes the map and station instead of repeating the menu, retaining forecast, help, faucet and policy links', async () => {
     globalThis.__VITE_ENV__ = { VITE_PUBLIC_READONLY_PATHS: 'true' };
     mockEdge(() => Promise.reject(new Error('offline')));
     renderPage();
@@ -118,42 +131,18 @@ describe('PublicTestnetLandingPage', () => {
     const hrefs = screen
       .getAllByRole('link')
       .map(link => link.getAttribute('href'));
-    // The first link is the mainnet launch line, then the forecast call to action in the hero, then the "Get test coins" line (the faucet
-    // lives in /onboarding).
-    expect(screen.getByTestId('landing-forecast-cta')).toHaveTextContent('Try it in two minutes');
+    expect(document.querySelector('.public-testnet__cards')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Explore the map' })).toHaveAttribute('href','/map');
+    expect(screen.getByRole('link', { name: 'Share weather data' })).toHaveAttribute('href','/connect-station');
+    expect(screen.getByRole('link', { name: 'Make a forecast' })).toHaveAttribute('href','/forecast/new');
+    expect(screen.getByRole('link', { name: 'Why use computing power for weather?' })).toHaveAttribute('href','/useful-work');
     expect(screen.getByRole('link', { name: 'Get test coins' })).toHaveAttribute('href', '/onboarding');
     expect(screen.getByTestId('landing-faucet')).toHaveTextContent('one claim per address every 24 hours');
     expect(screen.getByTestId('landing-mainnet-link')).toHaveTextContent('Mainnet target January 16, 2027. No sale: WRF will only be earned.');
     expect(screen.getByRole('link', { name: 'Launch status and documents' })).toHaveAttribute('href', '/mainnet');
     expect(hrefs).toEqual([
-      '/mainnet',
-      '/forecast/new',
-      '/map',
-      HELP_GUIDE_URL,
-      '/onboarding',
-      '/onboarding',
-      '/map',
-      '/explore',
-      '/nodes',
-      '/forecasters',
-      '/competitions',
-      '/challenges',
-      '/duels',
-      '/search',
-      '/leaderboard/contributors',
-      '/governance/public',
-      '/weather/forecast', '/forecast/new',
-      '/forecast-check',
-      '/forecast-skill',
-      '/coverage',
-      '/wallet',
-      '/connect-station',
-      '/mainnet',
-      '/downloads',
-      '/policies#terms',
-      '/policies#privacy',
-      '/policies#api-terms',
-      '/policies#security',
+      '/map', '/connect-station', '/useful-work', '/forecast/new', '/onboarding', '/mainnet',
+      HELP_GUIDE_URL, '/policies#terms', '/policies#privacy', '/policies#api-terms', '/policies#security',
     ]);
     // The one link off the site: the support guide, readable without an account.
     expect(hrefs.filter(href => !href.startsWith('/'))).toEqual([HELP_GUIDE_URL]);
@@ -164,7 +153,7 @@ describe('PublicTestnetLandingPage', () => {
 
   it.each([['on', 'true', 1], ['off', undefined, 0]])('passkey wallet %s: its own way to test coins', (_name, flag, count) => {
     globalThis.__VITE_ENV__ = { VITE_PUBLIC_READONLY_PATHS: 'true', VITE_ENABLE_PASSKEY_WALLET: flag };
-    mockEdge(() => Promise.reject(new Error('offline')));
+    mockEdge(() => new Promise(() => {}));
     renderPage();
     const links = screen.queryAllByRole('link', { name: 'Get them in your passkey wallet' });
     expect(links.map(link => link.getAttribute('href'))).toEqual(Array(count).fill('/wallet/passkey'));
@@ -180,7 +169,7 @@ describe('PublicTestnetLandingPage', () => {
     const hrefs = screen
       .getAllByRole('link')
       .map(link => link.getAttribute('href'));
-    expect(hrefs).toEqual(['/mainnet', HELP_GUIDE_URL, '/mainnet', '/downloads', '/policies#terms', '/policies#privacy', '/policies#api-terms', '/policies#security']);
+    expect(hrefs).toEqual(['/downloads', '/useful-work', '/mainnet', HELP_GUIDE_URL, '/policies#terms', '/policies#privacy', '/policies#api-terms', '/policies#security']);
     // No /onboarding route on this build, so no faucet link either, and no forecast call to action.
     expect(screen.queryByTestId('landing-faucet')).toBeNull();
     expect(screen.queryByTestId('landing-forecast-cta')).toBeNull();

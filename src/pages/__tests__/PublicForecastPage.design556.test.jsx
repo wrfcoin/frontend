@@ -99,3 +99,14 @@ it('makes exactly four requests per search and none afterwards (no polling)', as
   expect(calls.every(u => /^\/api\/(weather|area-warnings)\//.test(u))).toBe(true);
   expect(JSON.stringify(calls)).not.toMatch(/37\.87|122\.27/);
 });
+
+it('invites readers to useful work after the outlook without starting another scene or weather request', async () => {
+  mockFetch();
+  await search();
+  const story = screen.getByRole('link', {name: /What if mining could predict/i});
+  expect(story).toHaveAttribute('href', '/useful-work');
+  expect(screen.getByText('7-day outlook').compareDocumentPosition(story) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(story.querySelector('canvas')).toBeNull();
+  expect(story.querySelector('img')).toHaveAttribute('loading','lazy');
+  expect(calls.filter(url => url.includes('/scenes/'))).toHaveLength(0);
+});
