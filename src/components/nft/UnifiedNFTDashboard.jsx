@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import CreateNft from '../CreateNft/CreateNft';
+import NftCreateUnavailable from './NftCreateUnavailable';
 import NFTShowcase from '../ComputationalNFT/NFTShowcase';
 import WRFGFSRecipeBuilder from '../ComputationalNFT/WRFGFSRecipeBuilder';
 import EnterpriseDemo from '../ComputationalNFT/EnterpriseDemo';
@@ -16,7 +16,7 @@ import './UnifiedNFTDashboard.css';
  * - WRF/GFS Models (from /nfts page)
  * - Enterprise Demo (from /nfts page)
  * - NFT Showcase (from /nfts page)
- * - Create NFT (standard functionality)
+ * - Create NFT (a notice: not available yet)
  */
 const UnifiedNFTDashboard = () => {
   const [activeTab, setActiveTab] = useState('browse');
@@ -98,7 +98,7 @@ const UnifiedNFTDashboard = () => {
         {activeTab === 'wrf-gfs' && <WRFGFSRecipeBuilder />}
         {activeTab === 'enterprise' && <EnterpriseDemo />}
         {activeTab === 'showcase' && <NFTShowcase />}
-        {activeTab === 'create' && <CreateNft />}
+        {activeTab === 'create' && <NftCreateUnavailable />}
       </div>
     </div>
   );
