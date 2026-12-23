@@ -117,3 +117,24 @@ it('stops an impossible Mainnet spendable quote even if repeated by both endpoin
   await expect(previewVaultTransfer(from,to,'1.5')).rejects.toThrow();
   expect(posts()).toHaveLength(0);
 });
+
+const send = (path: string) => (path === 'device'
+  ? submitDeviceTransfer(quote, () => null)
+  : submitVaultTransfer(quote, 'mock', undefined, path === 'hybrid' ? { hybridPqSuite: 0x10 } : undefined));
+const answerSendWith = (reply: () => Response) => {
+  const usual = request.getMockImplementation()!;
+  request.mockImplementation(async (url, init) => (String(url).endsWith('/send') ? reply() : usual(url, init)));
+};
+
+it.each(['password', 'hybrid', 'device'].flatMap(path => [
+  [path, 503, { error: { code: 'CORE4_UNAVAILABLE' } }], [path, 409, { error: { code: 'REPLAY_REJECTED' } }], [path, 202, { status: 'submitted' }],
+] as const))('%s: a %s without a clear answer is reported as unclear and posted once', async (path, status, body) => {
+  answerSendWith(() => Response.json(body, { status }));
+  await expect(send(path)).rejects.toMatchObject({ name: 'SendUnclearError' });
+  expect(posts()).toHaveLength(1);
+});
+
+it.each(['password', 'hybrid', 'device'])('%s: a refusal keeps its code', async path => {
+  answerSendWith(() => Response.json({ error: { code: 'FEATURE_NOT_ACTIVE' } }, { status: 503 }));
+  await expect(send(path)).rejects.toMatchObject({ status: 503, details: { code: 'FEATURE_NOT_ACTIVE' } });
+});

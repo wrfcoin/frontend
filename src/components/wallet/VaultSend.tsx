@@ -13,6 +13,7 @@ import {
   suiteFromTaggedKeyStatus,
   type TaggedKeyStatus,
 } from '../../services/walletCrypto/pqWalletClient';
+import { SendUnclearError, UNCLEAR_SEND_MESSAGE } from '../../services/walletCrypto/sendOutcome';
 import { wrfToBaseUnits } from '../../services/walletCrypto/transferPayload';
 import { recipientStatus, LEGACY_RECIPIENT_MESSAGE, UNKNOWN_RECIPIENT_MESSAGE } from '../../services/walletCrypto/recipientStatus';
 import {
@@ -86,8 +87,9 @@ function chainRefusal(decision: AllowlistDecision, now: number): string | null {
   if (decision.kind === 'pending') return chainAllowlistPendingMessage(decision.etaMs - now);
   return null;
 }
-export const NOT_CONFIRMED_MESSAGE =
-  'Transfer was not confirmed. Check activity before retrying; review again and re-enter your password.';
+/** The transfer was not posted, or the answer refused it. */
+export const NOT_SENT_MESSAGE = 'Nothing was sent. Check the details, review again and re-enter your password.';
+export const ACTIVITY_NOTE = 'Recent activity shows a transfer only once it is in a block.';
 
 function CopyHash({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
@@ -126,6 +128,8 @@ export default function VaultSend({ address, availableUnits }: { address: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [hash, setHash] = useState('');
+  // The last send got no clear answer: no new review or send from this wallet.
+  const [unclear, setUnclear] = useState(false);
   // Whether this browser's device key (a session key with limits) can sign the reviewed send by itself.
   const [device, setDevice] = useState<DeviceSendDecision | null>(null);
   const [taggedKey, setTaggedKey] = useState<TaggedKeyStatus | null>(null);
@@ -159,7 +163,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
   const zeroBalance = availableBase === 0n;
   const exceedsAvailable = availableBase !== null && requested !== null && requested > availableBase;
   const review = async () => {
-    if (inFlight.current) return;
+    if (inFlight.current || unclear) return;
     if (knownLegacy) { setError(LEGACY_RECIPIENT_MESSAGE); return; }
     const refusal = guard.refusal(recipient, Date.now()) ?? chainCheck(recipient);
     if (refusal) { setError(refusal); return; }
@@ -202,6 +206,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
     inFlight.current = true; setBusy(true); setError('');
     try { setHash((await submitDeviceTransfer(preview, to => guard.refusal(to, Date.now()))).txHash); setPreview(null); }
     catch (e) {
+      if (e instanceof SendUnclearError) { setUnclear(true); setPreview(null); return; }
       if (e instanceof DeviceSendRefusedError) { setPreview(null); setError(e.message); return; }
       if (e instanceof Error && REVIEW_AGAIN_MESSAGES.has(e.message)) { setPreview(null); setError(e.message); return; }
       const code = errorCode(e);
@@ -209,7 +214,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
         // The node said no to the device key: nothing was sent. Keep the review; ask for the password.
         setDevice({ ok: false, reason: 'refused', record: device?.record ?? null });
       } else {
-        setError(NOT_CONFIRMED_MESSAGE);
+        setError(NOT_SENT_MESSAGE);
         setPreview(null);
       }
     } finally { inFlight.current = false; setBusy(false); }
@@ -233,7 +238,8 @@ export default function VaultSend({ address, availableUnits }: { address: string
     try { setHash((await pending).txHash); setPreview(null); }
     catch (e) {
       const message = e instanceof Error ? e.message : '';
-      setError(message === KEY_CANCELLED_MESSAGE || message === KEY_WRONG_SITE_MESSAGE || REVIEW_AGAIN_MESSAGES.has(message) ? message : NOT_CONFIRMED_MESSAGE);
+      if (e instanceof SendUnclearError) setUnclear(true);
+      else setError(message === KEY_CANCELLED_MESSAGE || message === KEY_WRONG_SITE_MESSAGE || REVIEW_AGAIN_MESSAGES.has(message) ? message : NOT_SENT_MESSAGE);
       setPreview(null);
     } finally { inFlight.current = false; setBusy(false); }
   };
@@ -259,7 +265,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
   ) : (
     <>
       <WrfButton variant="ghost" disabled={busy} onClick={close}>Cancel</WrfButton>
-      <WrfButton variant="primary" onClick={review} disabled={busy || knownLegacy || zeroBalance || exceedsAvailable || Boolean(allowlistRefusal) || Boolean(chainAllowlistRefusal)} loading={busy}>Review transfer</WrfButton>
+      <WrfButton variant="primary" onClick={review} disabled={busy || unclear || knownLegacy || zeroBalance || exceedsAvailable || Boolean(allowlistRefusal) || Boolean(chainAllowlistRefusal)} loading={busy}>Review transfer</WrfButton>
     </>
   );
 
@@ -295,7 +301,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
             </Box>
             <Typography component="p" sx={{ fontWeight: 600, m: 0 }}>Submitted; settlement is not yet confirmed.</Typography>
             <Typography sx={{ color: palette.text.secondary, fontSize: '0.875rem', mt: 1, mb: 2 }}>
-              It will appear in Recent activity as processing until the chain includes it.
+              {ACTIVITY_NOTE} That usually takes a few minutes at most.
             </Typography>
             <Box sx={{ textAlign: 'left', p: 1.5, borderRadius: '8px', backgroundColor: palette.background.row, display: 'flex', alignItems: 'center', gap: 1 }}>
               <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -369,8 +375,13 @@ export default function VaultSend({ address, availableUnits }: { address: string
         {stage === 'form' && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {error && (
-              <WrfAlert severity="error" title={error === NOT_CONFIRMED_MESSAGE ? 'Transfer was not confirmed' : undefined}>
+              <WrfAlert severity="error" title={error === NOT_SENT_MESSAGE ? 'Transfer not sent' : undefined}>
                 {error}
+              </WrfAlert>
+            )}
+            {unclear && (
+              <WrfAlert severity="warning" role="alert" title="No clear answer yet" data-testid="send-unclear">
+                {UNCLEAR_SEND_MESSAGE} {ACTIVITY_NOTE}
               </WrfAlert>
             )}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', p: 1.25, borderRadius: '8px', backgroundColor: palette.background.row, fontSize: '0.8125rem' }}>

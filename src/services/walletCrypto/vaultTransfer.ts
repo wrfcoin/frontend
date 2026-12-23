@@ -12,6 +12,7 @@ import { ApiClient } from '../apiClient/client';
 import { requireExactBaseUnits } from '../apiClient/number';
 import { FEATURES } from '../../config/features';
 import { assertOrdinarySendRecipient } from './recipientStatus';
+import { postSignedTransfer } from './sendOutcome';
 
 // Public transfers always use the same-origin admitted backend relay. The
 // studio's configurable service URLs cannot redirect a signed authorization.
@@ -258,10 +259,9 @@ export async function submitVaultTransfer(
       : undefined;
   // The key prompt can wait up to two minutes: check the quote and balance again after it, right before posting.
   if (securityKeyAuth !== undefined) await assertReviewedQuoteStillHolds(p);
-  const response = await client.post<{ hash?: string; status?: string }>(
+  const txHash = await postSignedTransfer(() => client.post<{ hash?: string }>(
     '/wallet/send',
     securityKeyAuth ? { ...body, security_key_auth: securityKeyAuth } : body,
-  );
-  if (typeof response.hash !== 'string' || !response.hash) throw new Error('No submission identifier returned');
-  return { txHash: response.hash, status: 'submitted' as const };
+  ));
+  return { txHash, status: 'submitted' as const };
 }

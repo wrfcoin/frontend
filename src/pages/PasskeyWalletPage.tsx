@@ -18,6 +18,7 @@ import { wrfToBaseUnits } from '../services/walletCrypto/transferPayload';
 import { recipientStatus } from '../services/walletCrypto/recipientStatus';
 import AddressBookButton, { ContactPicks, useRecipientGuard } from '../components/wallet/AddressBook';
 import { clearStoredPasskey, getPasskeyNonce, loadStoredPasskey, saveStoredPasskey, submitPasskeyTransfer } from '../services/walletCrypto/passkeySend';
+import { SendUnclearError, UNCLEAR_SEND_MESSAGE } from '../services/walletCrypto/sendOutcome';
 import { getPasskeyPublicBalance } from '../services/walletCrypto/passkeyBalance';
 import { PasskeyFaucetPanel } from '../components/wallet/PasskeyFaucetPanel';
 import PasskeyUseExisting from '../components/wallet/PasskeyUseExisting';
@@ -73,6 +74,8 @@ function unitsOf(amount: string): bigint | null {
   try { const v = wrfToBaseUnits(amount); return v > 0n ? v : null; } catch { return null; }
 }
 
+/** What to look at after an unclear send; this page has no list of transfers. */
+export const UNCLEAR_BALANCE_NOTE = 'Your balance above changes once the transfer is in a block, usually within a few minutes.';
 export const NOT_ACTIVE_MESSAGE = 'Passkey transfers are not active on the chain yet. Nothing was sent.';
 export { UNSUPPORTED_MESSAGE, SECURITY_KEY_UNSUPPORTED_MESSAGE } from './passkeyMessages';
 export const SECURITY_KEY_NOTE = 'A security key needs the physical key, a touch and its PIN every time you send. If you lose the key you lose the account: there is no recovery yet, so keep only small amounts on it.';
@@ -91,6 +94,7 @@ export function passkeySiteSentence(rpId: string): string {
 /** Said next to the buttons, because the two look alike and only one of them keeps your address. */
 export const CREATE_OR_EXISTING_NOTE = '"Create" makes a new wallet with a different address, even if you already have a passkey. "Use an existing passkey" opens the wallet you already have.';
 
+/** Every error but SendUnclearError: the transfer was not posted, or the answer refused it. */
 function describeError(error: unknown): string {
   const message = error instanceof Error ? error.message : '';
   if (message === 'PASSKEY_NOT_ACTIVE') return NOT_ACTIVE_MESSAGE;
@@ -99,7 +103,7 @@ function describeError(error: unknown): string {
   if (message === 'PASSKEY_AUTHORIZATION_INVALID') return 'The chain rejected the passkey signature. Nothing was sent.';
   if (message === 'PASSKEY_WALLET_UNAVAILABLE') return 'The passkey wallet is switched off.';
   if (/NotAllowed|cancel/i.test(`${(error as any)?.name ?? ''} ${message}`)) return 'The passkey prompt was cancelled.';
-  return 'The transfer could not be completed. Check the address and amount, then try again.';
+  return 'Nothing was sent. Check the address and amount, then try again.';
 }
 
 /** Passkey wallet preview (flag VITE_ENABLE_PASSKEY_WALLET). The account lives in the device's authenticator, not a recovery phrase. */
@@ -114,11 +118,14 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
   const [to, setTo] = useState('');
   const [amount, setAmount] = useState('');
   const [sent, setSent] = useState<string | null>(null);
+  // The account whose last send got no clear answer: sending from it stays off.
+  const [unclearFor, setUnclearFor] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
   // True from the first "Use an existing passkey" touch until that flow ends: nothing else may prompt or change the wallet.
   const [recovering, setRecovering] = useState(false);
   const locked = busy !== false || recovering;
   const address = useMemo(() => (record ? passkeyRecordAddress(record) : null), [record]);
+  const unclear = address !== null && unclearFor === address;
   const unlockedPhraseAddress = useOwnedFirstPartyAddress();
   const [balanceRead, setBalanceRead] = useState(0);
   const balance = usePasskeyBalance(address, balanceRead);
@@ -164,7 +171,7 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
   }, []);
 
   const send = useCallback(async () => {
-    if (!record || !address) return;
+    if (!record || !address || unclear) return;
     setBusy('send'); setError(null); setSent(null);
     try {
       if (noFunds) throw new Error('NO_FUNDS');
@@ -184,8 +191,11 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
       setSent(result.txHash);
       setAmount('');
       setBalanceRead(n => n + 1);
-    } catch (e) { setError(describeError(e)); } finally { setBusy(false); }
-  }, [record, address, to, amount, noFunds, exceeds, guard]);
+    } catch (e) {
+      if (e instanceof SendUnclearError) setUnclearFor(address);
+      else setError(describeError(e));
+    } finally { setBusy(false); }
+  }, [record, address, unclear, to, amount, noFunds, exceeds, guard]);
 
   // Multi-wallet builds: a wallet that owns a station is not removable (owner ruling 2026-10-28). Read when
   // the dialog opens, from this browser's public station record.
@@ -300,7 +310,7 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
           <WrfInput label="Amount (WRF)" value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" autoComplete="off" />
           {allowlistRefusal && <WrfAlert severity="error" data-testid="passkey-allowlist-refusal">{allowlistRefusal}</WrfAlert>}
           <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-            <WrfButton variant="primary" onClick={() => void send()} disabled={locked || !to.trim() || !amount.trim() || noFunds || exceeds || Boolean(allowlistRefusal)}>
+            <WrfButton variant="primary" onClick={() => void send()} disabled={locked || unclear || !to.trim() || !amount.trim() || noFunds || exceeds || Boolean(allowlistRefusal)}>
               {busy === 'send' ? 'Waiting for your device…' : 'Send with passkey'}
             </WrfButton>
             <WrfButton variant="outline" onClick={() => { setTypedTail(''); setConfirmOpen(true); }} disabled={locked}>Forget on this device</WrfButton>
@@ -363,6 +373,11 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
         />
       </WrfModal>
 
+      {unclear && (
+        <WrfAlert severity="warning" role="alert" sx={{ mt: 2 }} data-testid="passkey-send-unclear">
+          {UNCLEAR_SEND_MESSAGE} {UNCLEAR_BALANCE_NOTE}
+        </WrfAlert>
+      )}
       {error && <WrfAlert severity="error" sx={{ mt: 2 }}>{error}</WrfAlert>}
       {sent && <SentReference hash={sent} />}
     </Box>

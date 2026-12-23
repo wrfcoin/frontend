@@ -32,6 +32,7 @@ await jest.unstable_mockModule('../../services/walletCrypto/passkeySend', () => 
 }));
 const { default: PasskeyWalletPage, addressTail } = await import('../PasskeyWalletPage');
 const { passkeyRecordAddress } = await import('../../services/walletCrypto/passkey');
+const { SendUnclearError } = await import('../../services/walletCrypto/sendOutcome');
 const address = passkeyRecordAddress(record as any);
 
 const writeText = jest.fn<(t: string) => Promise<void>>();
@@ -152,6 +153,41 @@ describe('passkey wallet: balance and send gating', () => {
     expect(link).toHaveAttribute('href', `/explore/tx/${hash}`);
     expect(link).toHaveTextContent(hash);
     expect(screen.getByTestId('passkey-sent')).toHaveTextContent('It can take about a minute to show in a block.');
+  });
+});
+
+describe('passkey wallet: result of a send', () => {
+  const button = () => screen.getByRole('button', { name: 'Send with passkey' });
+  const sendOne = async () => {
+    getBalance.mockResolvedValue({ balance: '500000000' });
+    render(<PasskeyWalletPage />);
+    await screen.findByText('5.00000000 WRF');
+    fireEvent.change(screen.getByLabelText('Recipient address'), { target: { value: '0x' + '2'.repeat(40) } });
+    fireEvent.change(screen.getByLabelText('Amount (WRF)'), { target: { value: '1' } });
+    fireEvent.click(button());
+  };
+  it('no clear answer: says it may have gone through and leaves no active Send button', async () => {
+    submitPasskeyTransfer.mockRejectedValue(new SendUnclearError());
+    await sendOne();
+    expect(await screen.findByTestId('passkey-send-unclear')).toHaveTextContent('This may have gone through. Do not send again yet.');
+    await waitFor(() => expect(button()).toHaveTextContent('Send with passkey'));
+    expect(button()).toBeDisabled();
+    fireEvent.click(button());
+    expect(submitPasskeyTransfer).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).not.toMatch(/Nothing was sent|try again/i);
+  });
+  it.each([
+    ['PASSKEY_NOT_ACTIVE', /not active on the chain yet\. Nothing was sent\./],
+    ['PASSKEY_AUTHORIZATION_INVALID', /rejected the passkey signature\. Nothing was sent\./],
+    ['any other refusal', /Nothing was sent\. Check the address and amount, then try again\./],
+  ])('%s: says nothing was sent and can be tried again', async (message, text) => {
+    submitPasskeyTransfer.mockRejectedValueOnce(new Error(message)).mockResolvedValueOnce({ txHash: 'tx-second', status: 'submitted' });
+    await sendOne();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByTestId('passkey-send-unclear')).not.toBeInTheDocument();
+    await waitFor(() => expect(button()).toBeEnabled());
+    fireEvent.click(button());
+    expect(await screen.findByText('tx-second')).toBeInTheDocument();
   });
 });
 

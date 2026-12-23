@@ -34,6 +34,25 @@ describe('passkey send transport', () => {
     await expect(submitPasskeyTransfer(body)).rejects.toThrow('PASSKEY_NOT_ACTIVE');
   });
 
+  it('surfaces a refused signature', async () => {
+    featuresMock.passkeyWallet = true;
+    (global as any).fetch.mockResolvedValueOnce(json(400, { error: { code: 'AUTHORIZATION_INVALID', message: 'no' } }));
+    await expect(submitPasskeyTransfer(body)).rejects.toThrow('PASSKEY_AUTHORIZATION_INVALID');
+  });
+
+  it.each([
+    ['503 CORE4_UNAVAILABLE', () => json(503, { error: { code: 'CORE4_UNAVAILABLE', message: 'Passkey transfer failed' } })],
+    ['502', () => new Response('<html>bad gateway</html>', { status: 502 })],
+    ['409 REPLAY_REJECTED', () => json(409, { error: { code: 'REPLAY_REJECTED', message: 'seen' } })],
+    ['202 without an identifier', () => json(202, { status: 'submitted' })],
+    ['a lost reply', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('%s is unclear and is posted once', async (_name, reply) => {
+    featuresMock.passkeyWallet = true;
+    (global as any).fetch.mockImplementationOnce(async () => reply());
+    await expect(submitPasskeyTransfer(body)).rejects.toMatchObject({ name: 'SendUnclearError' });
+    expect((global as any).fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('reads the nonce from the no-login nonce route', async () => {
     featuresMock.passkeyWallet = true;
     (global as any).fetch.mockResolvedValueOnce(json(200, { address: FROM, nonce: '7' }));
