@@ -15,7 +15,7 @@ import { WrfButton } from '../DesignSystem/WrfButton';
 import { WrfInput } from '../DesignSystem/WrfInput';
 import { WrfAlert } from '../DesignSystem/WrfAlert';
 import { palette } from '../DesignSystem/tokens';
-import { readSavedWallets, shortAddress, PASSKEY_WALLET_PATH, PHRASE_WALLET_PATH, type WalletKind } from '../wallet/WalletSwitcher';
+import { readSavedWallets, shortAddress, PHRASE_WALLET_PATH, type WalletKind } from '../wallet/WalletSwitcher';
 import { loadStoredPasskey } from '../../services/walletCrypto/passkeySend';
 import type { CredentialsLike } from '../../services/walletCrypto/passkey';
 import {
@@ -30,6 +30,7 @@ import {
   type AdvisoryEligibility,
   type AdvisorySubmitted,
 } from '../../services/walletCrypto/advisoryGovernance';
+import { PASSKEY_WALLET_PATH } from '../../config/setupPaths';
 
 const bodySx = { color: palette.text.secondary, fontSize: '0.875rem', m: 0 } as const;
 const encoder = new TextEncoder();

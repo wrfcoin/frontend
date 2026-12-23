@@ -377,7 +377,7 @@ describe('OnboardingPage', () => {
       (FEATURES as { passkeyWallet: boolean }).passkeyWallet = true;
       renderPage();
       fireEvent.click(screen.getByRole('button', { name: 'Create with Face ID or fingerprint' }));
-      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/wallet/passkey'));
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/wallet#passkey'));
       expect(mockRegisterPasskey).toHaveBeenCalledWith(expect.any(String), 'WRFCoin passkey wallet', undefined, 'any');
       expect(mockSaveStoredPasskey).toHaveBeenCalledTimes(1);
     } finally {
@@ -407,7 +407,7 @@ describe('OnboardingPage', () => {
       mockLoadStoredPasskey.mockReturnValueOnce({ credentialId: new Uint8Array(1), publicKeyXY: new Uint8Array(64), rpId: 'wrfcoin.com' });
       renderPage();
       fireEvent.click(screen.getByRole('button', { name: 'Open my passkey wallet' }));
-      expect(mockNavigate).toHaveBeenCalledWith('/wallet/passkey');
+      expect(mockNavigate).toHaveBeenCalledWith('/wallet#passkey');
     } finally {
       (FEATURES as { passkeyWallet: boolean }).passkeyWallet = previous;
     }

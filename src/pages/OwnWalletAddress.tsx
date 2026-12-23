@@ -33,7 +33,7 @@ import { WrfEmptyState } from '../components/DesignSystem/WrfEmptyState';
 import { useIsDarkTheme } from '../theme/ThemeProvider';
 import { WrfTooltip } from '../components/DesignSystem/WrfTooltip';
 import { palette } from '../components/DesignSystem/tokens';
-import { WALLET_SETUP_PATH } from '../config/setupPaths';
+import { PASSKEY_WALLET_PATH, WALLET_SETUP_PATH } from '../config/setupPaths';
 
 // The device-key card and sign-in load on demand; if they cannot load, the wallet page simply goes without them.
 const DeviceKeyCard = lazy(() => import('../components/wallet/DeviceKeyCard').catch(() => ({ default: () => null })));
@@ -50,7 +50,6 @@ export function maskAddress(address: string): string {
 export const RECEIVE_CARD_ID = 'wallet-receive';
 export const LOCKED_TITLE = 'Create, import or unlock your wallet';
 /** Where the main wallet points people who would rather not keep a 12-word recovery phrase. */
-export const PASSKEY_WALLET_PATH = '/wallet/passkey';
 export const PASSKEY_PROMPT = 'Prefer no recovery words?';
 export const PASSKEY_LINK_LABEL = 'Use a passkey wallet';
 export const LOCKED_DESCRIPTION =

@@ -7,7 +7,7 @@ import { jest } from '@jest/globals';
 import React from 'react';
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 const features = { passkeyWallet: true, multiWallet: true };
 await jest.unstable_mockModule('../../../config/features', () => ({ FEATURES: features, default: features }));
@@ -35,13 +35,15 @@ const savePasskey = () => localStorage.setItem('wrfcoin.passkey.credential.v1', 
 const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const tokenFor = (sub: string) => `${b64({ alg: 'HS256' })}.${b64({ sub })}.sig`;
 
+// As WalletPage: the part after # says which wallet.
+function Wallet() { return <p>{useLocation().hash === '#passkey' ? 'passkey page' : 'phrase page'}</p>; }
+
 const mount = () => render(
   <MemoryRouter initialEntries={['/']}>
     <HeaderWalletChip />
     <Routes>
       <Route path="/" element={<p>home</p>} />
-      <Route path="/wallet" element={<p>phrase page</p>} />
-      <Route path="/wallet/passkey" element={<p>passkey page</p>} />
+      <Route path="/wallet" element={<Wallet />} />
       <Route path="/onboarding" element={<p>setup page</p>} />
     </Routes>
   </MemoryRouter>,

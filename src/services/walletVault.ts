@@ -86,6 +86,11 @@ export function hasVaultRecord(): boolean {
 }
 
 /** The stored record, or null when there is none or it is not a well-formed v1 record. */
+/** True only when this browser certainly holds no phrase wallet: a damaged record or unreadable storage is false. */
+export function isVaultSlotEmpty(): boolean {
+  try { return localStorage.getItem(VAULT_KEY) === null; } catch { return false; }
+}
+
 export function readVault(): WalletVaultRecord | null {
   try {
     const raw = localStorage.getItem(VAULT_KEY);

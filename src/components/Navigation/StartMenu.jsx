@@ -17,7 +17,7 @@ import {
   isOperatorPreviewEnabled,
   isPublicReadonlyEnabled,
 } from '../../config/contractSurfacePolicy';
-import { getPublicNavEntries, isMultiWalletEnabled, isPasskeyWalletEnabled } from '../../config/publicNavigation';
+import { getPublicNavEntries, isMultiWalletEnabled } from '../../config/publicNavigation';
 
 // Multi-wallet builds only: kept out of the shell bundle otherwise.
 const HeaderWalletChip = lazy(() => import('../wallet/HeaderWalletChip'));
@@ -523,9 +523,8 @@ const StartMenu = ({ darkMode, toggleDarkMode, isFeatureEnabled = () => false })
   // policy, so every visible link is reachable. Studio builds keep the full menu.
   const publicMenuItems = getPublicNavEntries(
     isPublicReadonlyEnabled(import.meta.env?.VITE_PUBLIC_READONLY_PATHS),
-    isPasskeyWalletEnabled(import.meta.env?.VITE_ENABLE_PASSKEY_WALLET),
   ).map(({ name, path, icon }) => ({ name, path, icon }));
-  // Read from the env at render time, like the passkey flag above (tests replace features.ts wholesale).
+  // Read from the env at render time, (tests replace features.ts wholesale).
   const multiWallet = isMultiWalletEnabled(
     import.meta.env?.VITE_ENABLE_PASSKEY_WALLET,
     import.meta.env?.VITE_ENABLE_MULTI_WALLET,

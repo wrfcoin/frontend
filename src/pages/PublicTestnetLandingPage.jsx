@@ -10,7 +10,7 @@ import { useIsDarkTheme } from '../theme/ThemeProvider';
 import { MAINNET_TARGET_DATE } from '../config/mainnetFacts';
 import { WRFCOIN_CHAIN_ID } from '../config/network';
 import WeatherStory from '../components/weatherStory/WeatherStory';
-import { STATION_SETUP_PATH, WALLET_SETUP_PATH } from '../config/setupPaths';
+import { PASSKEY_WALLET_PATH, STATION_SETUP_PATH, WALLET_SETUP_PATH } from '../config/setupPaths';
 
 const stages = [
   {
@@ -49,7 +49,6 @@ const PublicTestnetLandingPage = () => {
   // Same entries as the start menu, filtered by the same route policy.
   const entries = getPublicNavEntries(
     isPublicReadonlyEnabled(import.meta.env?.VITE_PUBLIC_READONLY_PATHS),
-    isPasskeyWalletEnabled(import.meta.env?.VITE_ENABLE_PASSKEY_WALLET),
   );
   const enabled = (path) => entries.some((entry) => entry.path === path);
   const isDark = useIsDarkTheme();
@@ -101,10 +100,10 @@ const PublicTestnetLandingPage = () => {
           <p data-testid="landing-faucet">
             <Link to={WALLET_SETUP_PATH}>Get test coins</Link> from the faucet. When funded, it offers 10 test WRF per
             claim, one claim per address every 24 hours.
-            {enabled('/wallet/passkey') && (
+            {isPasskeyWalletEnabled(import.meta.env?.VITE_ENABLE_PASSKEY_WALLET) && (
               <>
                 {' '}
-                <Link to="/wallet/passkey">Get them in your passkey wallet</Link>.
+                <Link to={PASSKEY_WALLET_PATH}>Get them in your passkey wallet</Link>.
               </>
             )}
           </p>

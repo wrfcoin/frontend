@@ -12,9 +12,10 @@ import { clearWalletAuthSession } from '../../services/walletAuthService';
 import { getAuthToken, subscribeAuthToken } from '../../services/authTokenStore';
 import { lockUnlockedWallet } from '../../services/walletSessionSwitch';
 import {
-  PASSKEY_WALLET_PATH, PHRASE_SETUP_PATH, PHRASE_WALLET_PATH, readSavedWallets, shortAddress, type WalletKind,
+  PHRASE_SETUP_PATH, PHRASE_WALLET_PATH, readSavedWallets, shortAddress, type WalletKind,
 } from './WalletSwitcher';
 import { activeWalletOf, WALLET_KIND_LABEL, WALLET_KIND_NAME, WALLETS_CHANGED_EVENT } from './activeWallet';
+import { PASSKEY_WALLET_PATH } from '../../config/setupPaths';
 
 const KIND_ICON: Record<WalletKind, typeof FingerprintIcon> = { passkey: FingerprintIcon, phrase: KeyOutlinedIcon };
 

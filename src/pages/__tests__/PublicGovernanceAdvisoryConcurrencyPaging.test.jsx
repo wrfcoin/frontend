@@ -30,7 +30,6 @@ const saved = { passkey: PASSKEY_ADDR, phrase: PHRASE_ADDR };
 jest.unstable_mockModule('../../components/wallet/WalletSwitcher', () => ({
   readSavedWallets: () => ({ ...saved }),
   shortAddress: a => `${a.slice(0, 6)}…${a.slice(-4)}`,
-  PASSKEY_WALLET_PATH: '/wallet/passkey',
   PHRASE_WALLET_PATH: '/wallet',
   default: () => null,
 }));

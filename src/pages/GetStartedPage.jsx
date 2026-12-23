@@ -32,7 +32,7 @@ function StationPart() {
 function Choices() {
   const themeVars = useForecasterThemeVars();
   const served = new Set(getPublicNavEntries(
-    isPublicReadonlyEnabled(import.meta.env?.VITE_PUBLIC_READONLY_PATHS), false,
+    isPublicReadonlyEnabled(import.meta.env?.VITE_PUBLIC_READONLY_PATHS),
   ).map(entry => entry.path));
   return (
     <div className="public-read-page fc-page gs-page" data-testid="get-started" style={themeVars}>

@@ -65,12 +65,11 @@ describe('home page of a mainnet build', () => {
 
 describe('menu descriptions', () => {
   it('never call a mainnet build a testnet or promise pay', () => {
-    for (const { path, description } of publicNavEntriesFor(true)) {
+    for (const { path, description } of publicNavEntriesFor()) {
       expect(`${path}: ${description.replace('Testnet stations register again here.', '')}`).not.toMatch(/testnet|test coin|paid more|January/i);
     }
   });
   it('are unchanged on a testnet build', () => {
-    expect(publicNavEntriesFor(true, false).find(e => e.path === '/wallet/passkey').description).toMatch(/free test coins/);
-    expect(publicNavEntriesFor(false, false).find(e => e.path === '/').description).toBe('Testnet overview and live chain numbers.');
+    expect(publicNavEntriesFor(false).find(e => e.path === '/').description).toBe('Testnet overview and live chain numbers.');
   });
 });

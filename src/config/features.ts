@@ -107,7 +107,7 @@ export const FEATURES = {
   wallet: true,
   // Public wallet Send requires the exact public flag and an unlocked vault identity.
   walletSend: WALLET_SEND,
-  /** Passkey wallet preview at /wallet/passkey. Default FALSE. */
+  /** Passkey wallet preview at /wallet#passkey. Default FALSE. */
   passkeyWallet: PASSKEY_WALLET,
   /** Chain-enforced protections on the 12-word wallet. Default FALSE; also gated on the node. */
   chainProtections: CHAIN_PROTECTIONS,

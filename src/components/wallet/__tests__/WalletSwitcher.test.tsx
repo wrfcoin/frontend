@@ -7,7 +7,7 @@ import { jest } from '@jest/globals';
 import React from 'react';
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 const features = { passkeyWallet: true };
 await jest.unstable_mockModule('../../../config/features', () => ({ FEATURES: features, default: features }));
@@ -28,11 +28,16 @@ const passkeyAddress = passkeyRecordAddress({
 }).toLowerCase();
 const savePasskey = () => localStorage.setItem('wrfcoin.passkey.credential.v1', JSON.stringify(PASSKEY));
 
-const mount = (current: 'passkey' | 'phrase', unlockedAddress: string | null = null, start = current === 'passkey' ? '/wallet/passkey' : '/wallet') => render(
+// As WalletPage: the part after # says which wallet.
+function Wallet({ unlockedAddress }: { unlockedAddress: string | null }) {
+  const kind = useLocation().hash === '#passkey' ? 'passkey' : 'phrase';
+  return <><WalletSwitcher current={kind} unlockedAddress={unlockedAddress} /><p>{kind} page</p></>;
+}
+
+const mount = (current: 'passkey' | 'phrase', unlockedAddress: string | null = null, start = current === 'passkey' ? '/wallet#passkey' : '/wallet') => render(
   <MemoryRouter initialEntries={[start]}>
     <Routes>
-      <Route path="/wallet" element={<><WalletSwitcher current="phrase" unlockedAddress={unlockedAddress} /><p>phrase page</p></>} />
-      <Route path="/wallet/passkey" element={<><WalletSwitcher current="passkey" unlockedAddress={unlockedAddress} /><p>passkey page</p></>} />
+      <Route path="/wallet" element={<Wallet unlockedAddress={unlockedAddress} />} />
       <Route path="/onboarding" element={<p>setup page</p>} />
     </Routes>
   </MemoryRouter>,
@@ -87,7 +92,7 @@ describe('WalletSwitcher', () => {
     saveVaultRecord();
     mount('phrase');
     expect(screen.getByTestId('wallet-switcher-passkey')).toHaveTextContent('Add');
-    expect(screen.getByTestId('wallet-switcher-passkey')).toHaveAttribute('href', '/wallet/passkey');
+    expect(screen.getByTestId('wallet-switcher-passkey')).toHaveAttribute('href', '/wallet#passkey');
   });
 
   it('passkey flag off: nothing is shown and the passkey record is not read', () => {
