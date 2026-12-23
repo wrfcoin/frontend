@@ -33,7 +33,17 @@ export function Wrf({ units }) {
   return <>{parts.whole}<span className="du-frac">{parts.frac}</span> WRF</>;
 }
 
-function Side({ entry, label, you, winner }) {
+/**
+ * The entry's temperature once it is public: the duel has reached judging or is decided, and the forecast's record is
+ * proven against the chain. Null before that, whatever the server sent; never decided by the browser's clock.
+ */
+export function releasedTemperature(duel, entry) {
+  const temperature = entry?.forecast?.temperature_c;
+  return entry?.recordVerified === true && (duel.phase === 'judging' || duel.phase === 'resolved')
+    && Number.isFinite(temperature) ? temperature : null;
+}
+
+function Side({ duel, entry, label, you, winner }) {
   if (!entry) {
     return (
       <div className="du-side du-side--empty">
@@ -42,14 +52,14 @@ function Side({ entry, label, you, winner }) {
       </div>
     );
   }
-  const temp = entry.forecast?.temperature_c;
+  const temp = releasedTemperature(duel, entry);
   return (
     <div className={`du-side${winner ? ' du-side--won' : ''}`} data-testid="duel-side">
       <div className="du-side-label">{label}{winner ? <span className="du-won"> Winner</span> : null}</div>
       <div className="du-side-who">{shortAddress(entry.address)}{entry.address === you ? <span className="fc-you"> You</span> : null}</div>
       <dl className="du-facts">
         <dt>Forecast</dt><dd>{entry.commitId ? (entry.recordVerified ? 'Linked and proven' : 'Linked') : 'Not linked yet'}</dd>
-        <dt>Temperature</dt><dd>{typeof temp === 'number' ? `${temp.toFixed(1)} °C` : <span className="fc-un">{entry.commitId ? 'Hidden until revealed' : '—'}</span>}</dd>
+        <dt>Temperature</dt><dd>{temp !== null ? `${temp.toFixed(1)} °C` : <span className="fc-un">{!entry.commitId ? '—' : duel.phase === 'void' || duel.phase === 'expired' ? 'Not shown' : 'Hidden until revealed'}</span>}</dd>
         <dt>Chain reward</dt><dd>{entry.chainReward ? <><Wrf units={entry.chainReward} />{entry.chainRewardFinalized ? '' : ' (not final)'}</> : <span className="fc-un">Not decided yet</span>}</dd>
       </dl>
       {entry.invalidReason ? <p className="du-invalid">Entry not valid: {entry.invalidReason.replace(/_/g, ' ')}</p> : null}
@@ -72,9 +82,9 @@ export function DuelCard({ duel, you, link = true }) {
         <span className={`du-phase du-phase--${duel.phase}`}>{PHASE_LABEL[duel.phase] ?? duel.phase}</span>
       </header>
       <div className="du-sides">
-        <Side entry={duel.creator} label="Challenger" you={you} winner={winner && winner === duel.creator?.address} />
+        <Side duel={duel} entry={duel.creator} label="Challenger" you={you} winner={winner && winner === duel.creator?.address} />
         <span className="du-vs" aria-hidden="true">vs</span>
-        <Side entry={duel.opponent} label="Opponent" you={you} winner={winner && winner === duel.opponent?.address} />
+        <Side duel={duel} entry={duel.opponent} label="Opponent" you={you} winner={winner && winner === duel.opponent?.address} />
       </div>
       {duel.outcome ? (
         <p className="du-outcome" data-testid="duel-outcome">

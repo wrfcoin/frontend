@@ -9,3 +9,5 @@
 .cov-note { margin: 10px 0 0; font-size: 0.8125rem; color: var(--fc-text-muted); max-width: 68ch; }
 .cov-card .scarcity-table th { color: var(--fc-text); }
 .cov-card a { color: var(--fc-primary-light); }
+
+.cov-try { margin: 16px 0; }

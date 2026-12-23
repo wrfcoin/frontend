@@ -1,6 +1,8 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { WrfCard } from '../components/DesignSystem';
 import { ScarcityRuleText } from '../components/PoP/ScarcityRulePanel';
+import CoverageGap from '../components/weatherStory/CoverageGap';
 import { useForecasterThemeVars } from './publicForecastersShared';
 import './PublicForecastersPage.css';
 import './CoverageGaps.css';
@@ -17,6 +19,11 @@ import { STATION_SETUP_PATH } from '../config/setupPaths';
  */
 export default function CoverageGaps({ scarcity }) {
   const themeVars = useForecasterThemeVars();
+  const ready = scarcity.state === 'ready';
+  // Counts and multipliers only: no position leaves this file. The first tile is an example, not a cell of the map.
+  const cells = useMemo(() => (ready
+    ? [{ stationCount: 0 }, ...scarcity.zones.slice(0, 8).map(({ stationCount, rewardMultiplier }) => ({ stationCount, rewardMultiplier }))]
+    : []), [ready, scarcity]);
   return (
     <div className="public-read-page fc-page cov-page" data-testid="public-coverage" style={themeVars}>
       <header className="fc-head">
@@ -34,6 +41,11 @@ export default function CoverageGaps({ scarcity }) {
       <WrfCard component="section" aria-label="Data scarcity multiplier" className="fc-section cov-card">
         <ScarcityRuleText result={scarcity} cellMap={false} />
       </WrfCard>
+
+      <section className="cov-try" aria-label="Try adding a station">
+        <CoverageGap cells={cells} rule={ready ? scarcity.rule : null} loading={scarcity.state === 'loading'} error={scarcity.state === 'unavailable'} />
+        {ready && <p className="cov-note">Tile 1 is an example of an empty cell. The other tiles show station counts from the map, not where they are.</p>}
+      </section>
 
       <WrfCard component="section" aria-label="Add a station" className="fc-section cov-card">
         <h2 className="cov-h2">Add a station in an empty cell</h2>

@@ -231,3 +231,22 @@ it('no cells yet: no promise that the next station is paid', async () => {
   expect(await screen.findByTestId('scarcity-empty')).toHaveTextContent('No cell has an active registered station yet');
   expect(screen.getByTestId('scarcity-empty')).not.toHaveTextContent(/would be paid/);
 });
+
+it('the coverage picture gets counts only, marks its example cell, and makes no second request', async () => {
+  renderPage();
+  const picture = await screen.findByRole('region', { name: 'Coverage gap' });
+  const tiles = within(picture).getAllByRole('button', { name: /^Tile \d/ }).map(b => b.getAttribute('aria-label'));
+  expect(tiles).toEqual(['Tile 1, 0 stations', 'Tile 2, 4 stations', 'Tile 3, 1 station', 'Tile 4, 2 stations', 'Tile 5, 3 stations']);
+  expect(picture.outerHTML).not.toMatch(/-93|-91|-95|45°|Hilltop|station-1/);
+  expect(screen.getByText(/Tile 1 is an example of an empty cell\./)).toBeInTheDocument();
+  expect(picture).toHaveTextContent('This preview does not register a station or guarantee payment.');
+  expect(coverageReads()).toHaveLength(1);
+});
+
+it('the coverage picture shows no tile when the counts cannot be read', async () => {
+  answer = { status: 503, body: {} };
+  renderPage();
+  expect(await screen.findByText('Coverage counts unavailable.')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Coverage gap' })).toBeNull();
+  expect(screen.queryByText(/Tile 1 is an example/)).toBeNull();
+});

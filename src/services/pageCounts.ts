@@ -14,11 +14,11 @@ export const PAGE_COUNTS_ON = import.meta.env?.VITE_PAGE_COUNTS === 'true' && !I
 /** Exact public pages and their word. Every word must be on the backend's list; a path not listed is not counted. */
 const PAGES = new Map(Object.entries({
   '/': 'home', '/mainnet': 'mainnet', '/downloads': 'downloads', '/policies': 'legal',
-  '/onboarding': 'onboarding', '/wallet': 'wallet', '/wallet/passkey': 'wallet-passkey', '/connect-station': 'connect-station', '/earn': 'earn',
-  '/explore': 'explore', '/useful-work': 'useful-work', '/map': 'map', '/coverage': 'coverage', '/nodes': 'nodes', '/status': 'status', '/faucet/bond-grants': 'faucet-grants',
-  '/weather/forecast': 'forecast', '/forecast/new': 'forecast-new', '/forecast-check': 'forecast-check', '/forecast-skill': 'forecast-skill',
-  '/forecast/daily-high': 'forecast-daily-high', '/forecasters': 'forecasters', '/competitions': 'competitions', '/challenges': 'challenges',
-  '/duels': 'duels', '/leaderboard/contributors': 'leaderboard', '/governance/public': 'governance',
+  '/onboarding': 'onboarding', '/wallet': 'wallet', '/wallet/passkey': 'wallet-passkey',
+  '/explore': 'explore', '/useful-work': 'useful-work', '/map': 'map', '/nodes': 'nodes', '/status': 'status', '/faucet/bond-grants': 'faucet-grants',
+  '/weather/forecast': 'forecast', '/forecast/new': 'forecast-new',
+  '/forecast/daily-high': 'forecast-daily-high', '/forecasters': 'forecasters', '/competitions': 'competitions',
+  '/leaderboard/contributors': 'leaderboard', '/governance/public': 'governance',
 }));
 /** Pages about one thing: only the kind of page is counted, never which one. */
 const KINDS: Array<[RegExp, string]> = [
