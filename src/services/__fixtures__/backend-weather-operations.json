@@ -1,14 +1,14 @@
 {
-  "backendCommit": "e4c401043394ea26b0d5db4433d09857d8805d5c",
+  "backendCommit": "cfaad89d6e975e3abae0308f60d155d10f5e334f",
   "sourcePath": "server/enhanced_unified_api_optimized.ts",
   "sources": [
     {
       "path": "server/enhanced_unified_api_optimized.ts",
-      "sha256": "18a3692ade4975249ba00b2c47296a4751a174bd1455e79976bdcfdfbab2f563"
+      "sha256": "2cf6aa7283339589a047932a3a0b725e0f2f57cdcd478aa0bcbde360e41381fc"
     },
     {
       "path": "server/routes/weather-routes.js",
-      "sha256": "0b16c7a224461feef00e66861296adbb3e187f4a6b2846d61227ba48d16b526e"
+      "sha256": "c501c9ef5fa96fd6dccf87d7caad6fcca51d764320d73e7103b3ba968329bba7"
     },
     {
       "path": "server/routes/station-detail-routes.ts",
@@ -72,7 +72,7 @@
       "method": "GET",
       "path": "/api/weather/alerts/:location",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 1117
+      "line": 1119
     },
     {
       "method": "GET",
@@ -102,7 +102,7 @@
       "method": "GET",
       "path": "/api/weather/health",
       "sourcePath": "server/routes/weather-routes.js",
-      "line": 1125
+      "line": 1127
     },
     {
       "method": "GET",
@@ -207,5 +207,5 @@
       "line": 475
     }
   ],
-  "checksum": "4f094f3a9e3cb417afa64f2c309d499c0e98c3028f78b92c9c67f4e67892e295"
+  "checksum": "2833981b92150d9126610abb851aa7590ec9d6871ef2ddc1d11f09dc15b5c3c9"
 }

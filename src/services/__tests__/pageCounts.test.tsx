@@ -20,8 +20,8 @@ beforeEach(() => { globalThis.fetch = jest.fn(async () => ({ ok: true })) as nev
 afterEach(() => { cleanup(); ask('doNotTrack', null); ask('globalPrivacyControl', undefined); });
 
 describe('which word', () => {
-  it.each([['/', 'home'], ['/map', 'map'], ['/map/', 'map'], ['/weather/station/st_0123456789ab', 'station'], ['/explore/address/0xabc', 'explore-item'], ['/policies', 'legal']])('%s is %s', (path, word) => expect(pageWord(path)).toBe(word));
-  it.each(['/unknown', '/constructor', '/__proto__', '/weather/station/a/b', '/mapx', '/privacy'])('%s is not counted', path => expect(pageWord(path)).toBeNull());
+  it.each([['/', 'home'], ['/map', 'map'], ['/map/', 'map'], ['/weather/station/st_0123456789ab', 'station'], ['/explore/address/0xabc', 'explore-item'], ['/policies', 'legal'], ['/useful-work', 'useful-work']])('%s is %s', (path, word) => expect(pageWord(path)).toBe(word));
+  it.each(['/unknown', '/constructor', '/__proto__', '/weather/station/a/b', '/mapx', '/privacy', '/search'])('%s is not counted', path => expect(pageWord(path)).toBeNull());
 });
 
 it('sends the word in the body, and nothing that says who or which', () => {

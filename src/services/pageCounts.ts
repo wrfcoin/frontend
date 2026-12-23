@@ -15,7 +15,7 @@ export const PAGE_COUNTS_ON = import.meta.env?.VITE_PAGE_COUNTS === 'true' && !I
 const PAGES = new Map(Object.entries({
   '/': 'home', '/mainnet': 'mainnet', '/downloads': 'downloads', '/policies': 'legal',
   '/onboarding': 'onboarding', '/wallet': 'wallet', '/wallet/passkey': 'wallet-passkey', '/connect-station': 'connect-station', '/earn': 'earn',
-  '/explore': 'explore', '/search': 'search', '/map': 'map', '/coverage': 'coverage', '/nodes': 'nodes', '/status': 'status', '/faucet/bond-grants': 'faucet-grants',
+  '/explore': 'explore', '/useful-work': 'useful-work', '/map': 'map', '/coverage': 'coverage', '/nodes': 'nodes', '/status': 'status', '/faucet/bond-grants': 'faucet-grants',
   '/weather/forecast': 'forecast', '/forecast/new': 'forecast-new', '/forecast-check': 'forecast-check', '/forecast-skill': 'forecast-skill',
   '/forecast/daily-high': 'forecast-daily-high', '/forecasters': 'forecasters', '/competitions': 'competitions', '/challenges': 'challenges',
   '/duels': 'duels', '/leaderboard/contributors': 'leaderboard', '/governance/public': 'governance',
