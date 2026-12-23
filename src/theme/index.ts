@@ -231,6 +231,9 @@ function buildShadowArray(base: Record<string, string>): Theme['shadows'] {
 /** Selected tab label colour on dark surfaces; held to 4.5:1 by theme/__tests__/darkTabContrast.test.ts. */
 export const darkTabSelectedColor = primaryLight;
 
+/** Label of the focused field on dark surfaces; held to 4.5:1 by theme/__tests__/darkFocusedLabel.test.ts. */
+export const darkFocusedLabelColor = primaryLight;
+
 /**
  * Disabled filled primary buttons on the dark page: the same gradient-outranks-disabled problem as
  * {@link lightDisabledButton} left a dim blue label on the blue gradient. Flat slate-700 with slate-300
@@ -401,6 +404,18 @@ export const darkTheme = createTheme({
         },
         filled: {
           backgroundColor: bgTertiary,
+        },
+      },
+    },
+    // Field labels (InputLabel is a FormLabel). MUI uses primary.main when focused, about 4.3:1 on dark dialogs.
+    MuiFormLabel: {
+      styleOverrides: {
+        root: {
+          // No stronger than MUI's own rules, so a page that styles its labels itself still wins.
+          variants: [
+            { props: { color: 'primary' }, style: { '&.Mui-focused': { color: darkFocusedLabelColor } } },
+            { props: { error: true }, style: { '&.Mui-error': { color: error } } },
+          ],
         },
       },
     },
