@@ -138,6 +138,7 @@ export const SCENARIOS = [
   { name: 'station-detail-archive-stop', route: '/weather/station/st_84834b6d03b3', note: 'signed in as the owner: asked once more before stopping' },
   { name: 'station-detail-archive-changed', route: '/weather/station/st_84834b6d03b3', note: 'signed in as the owner: the yes ended because the station changed on the chain; say yes again' },
   { name: 'station-detail-archive-exact', route: '/weather/station/st_84834b6d03b3', note: 'signed in as the owner: the public position is too exact, so no yes is offered' },
+  { name: 'station-detail-archive-unknown', route: '/weather/station/st_84834b6d03b3', note: 'signed in as the owner: a yes was sent, no reply came, and it is not known whether it was stored' },
   { name: 'station-detail-archive-older', route: '/weather/station/st_84834b6d03b3', note: 'signed in as the owner: a station that needs a new id first' },
   { name: 'station-detail-report', route: '/weather/station/st-1', note: 'station report summary: recent reporting with an hour missing, reading-trail counts, what is not shown yet' },
   { name: 'station-detail-reward-trail', route: '/weather/station/st-1', note: 'reading trail: each recent reading with its stages (in wallet, settled, waiting, not eligible, unknown)' },

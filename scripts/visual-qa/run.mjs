@@ -641,7 +641,7 @@ async function runViewport(browser, vp, tall, theme) {
         await installRoutes(page, fx);
       } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
-    for (const [name, mode, press] of [['station-detail-archive-ask', 'ask'], ['station-detail-archive-sign', 'ask', 'Yes, archive my readings'], ['station-detail-archive-yes', 'yes'], ['station-detail-archive-stop', 'yes', 'Stop archiving new days'], ['station-detail-archive-changed', 'changed'], ['station-detail-archive-exact', 'exact'], ['station-detail-archive-older', 'older']]) {
+    for (const [name, mode, press] of [['station-detail-archive-ask', 'ask'], ['station-detail-archive-sign', 'ask', 'Yes, archive my readings'], ['station-detail-archive-yes', 'yes'], ['station-detail-archive-stop', 'yes', 'Stop archiving new days'], ['station-detail-archive-changed', 'changed'], ['station-detail-archive-exact', 'exact'], ['station-detail-archive-unknown', 'lost', 'Yes, archive my readings'], ['station-detail-archive-older', 'older']]) {
       if (!want(name)) continue;
       const route = `/weather/station/${ARCHIVE_STATION.alias}`;
       try {
@@ -653,6 +653,11 @@ async function runViewport(browser, vp, tall, theme) {
         const card = page.getByTestId('station-archive-consent');
         await card.waitFor({ timeout: 15_000 });
         if (press) await card.getByRole('button', { name: press }).click();
+        if (mode === 'lost') {
+          await card.getByLabel('Wallet password').fill('qa-password-123');
+          await card.getByRole('button', { name: 'Sign my yes' }).click();
+          await card.getByRole('button', { name: 'Check again' }).waitFor({ timeout: 15_000 });
+        }
         await card.evaluate(e => e.scrollIntoView({ block: 'center' }));
         await capture(page, errors, name, `${route} (owner signed in, public archive ${mode}${press ? ', button pressed' : ''})`, suffix);
         await page.unroute(() => true);
