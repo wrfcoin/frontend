@@ -155,7 +155,7 @@ interface WalletStepProps {
 /** Under the 12-word card when a passkey card is offered too: why this is the one to pick for earning now. */
 export const PHRASE_OWNER_EARNS = IS_MAINNET
   ? 'Recommended: a station owned by your phrase wallet can be registered on chain. The Mainnet page lists which activities currently earn WRF.'
-  : 'Recommended: a station owned by your phrase wallet earns rewards once it is registered on chain.';
+  : 'Recommended: once it is registered on chain, a station owned by your phrase wallet is eligible for rewards. Rewards depend on verified readings.';
 
 /** Which wallet owns the station: the 12-word (ed25519) wallet, or a passkey wallet (Phase 1, not earning yet). */
 export type OwnerKind = 'phrase' | 'passkey';

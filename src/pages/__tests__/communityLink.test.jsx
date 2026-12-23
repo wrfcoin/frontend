@@ -20,6 +20,6 @@ it('shows no community link while none is set, and says where to get help', asyn
   await show();
   expect(document.body.textContent).not.toMatch(/discord|telegram|reddit/i);
   for (const text of ['Report a problem', 'Ask for help']) {
-    expect(screen.getByText(text).getAttribute('href')).toBe('https://github.com/wrfcoin/testnet-support/issues');
+    expect(screen.getByText(text).getAttribute('href')).toBe('https://github.com/wrfcoin/testnet-support/issues/new/choose');
   }
 });

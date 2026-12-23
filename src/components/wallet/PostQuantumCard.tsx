@@ -39,7 +39,7 @@ export const PQ_STATION_UNKNOWN_NOTICE =
 export const PQ_STATION_CHECKING_NOTICE = 'Checking whether this account owns a weather station…';
 export const PQ_STATION_NOTHING_TO_DO =
   'You do not need to do anything. Your wallet, your station and your recovery words keep working as they do now.';
-export const PQ_HELP_URL = 'https://github.com/wrfcoin/testnet-support/issues';
+export const PQ_HELP_URL = 'https://github.com/wrfcoin/testnet-support/issues/new/choose';
 
 /** Both signing keys come from one recovery phrase, so the upgrade adds no second way to recover the wallet. */
 export const PQ_ONE_PHRASE_NOTICE =

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { usePublicTestnetStats } from '../hooks/usePublicTestnetStats';
 import { getPublicNavEntries, isPasskeyWalletEnabled, isStatusPageEnabled } from '../config/publicNavigation';
 import { isPublicReadonlyEnabled } from '../config/contractSurfacePolicy';
+import { HELP_GUIDE_URL } from '../config/community';
 import './PublicTestnetLandingPage.css';
 
 /**
@@ -43,6 +44,8 @@ const PublicTestnetLandingPage = () => {
   const statusPath = isStatusPageEnabled(import.meta.env?.VITE_ENABLE_STATUS_PAGE) ? '/status' : null;
   // The faucet lives in the wallet onboarding; only link it where that route is published.
   const faucetPath = mainLinks.some(e => e.path === '/onboarding') ? '/onboarding' : null;
+  // A passkey wallet has its own faucet button, so its owner needs no second wallet.
+  const passkeyPath = mainLinks.some(e => e.path === '/wallet/passkey') ? '/wallet/passkey' : null;
   // The one thing a visitor can do in a couple of minutes; only offered where the route is published.
   const forecastPath = mainLinks.some(e => e.path === '/forecast/new') ? '/forecast/new' : null;
   // Secondary exploration action in the hero; only offered where the route is published.
@@ -162,6 +165,9 @@ const PublicTestnetLandingPage = () => {
             Read the rules before anything else: the terms, the privacy notice,
             the API terms, and the security policy are linked below.
           </li>
+          <li data-testid="landing-help">
+            Need help? <a href={HELP_GUIDE_URL} target="_blank" rel="noopener noreferrer">Read the support guide</a> (on GitHub, no account needed).
+          </li>
           <li>
             Join in. Open a wallet and connect a weather station using the
             links below; testnet tokens have no value.
@@ -170,6 +176,9 @@ const PublicTestnetLandingPage = () => {
             <li data-testid="landing-faucet">
               <Link to={faucetPath}>Get test coins</Link> from the faucet once you have a
               wallet: 10 test WRF per claim, one claim per address every 24 hours.
+              {passkeyPath && (
+                <> Have a passkey wallet? <Link to={passkeyPath}>Get them in your passkey wallet</Link>.</>
+              )}
             </li>
           )}
         </ul>
