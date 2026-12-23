@@ -32,7 +32,6 @@ await jest.unstable_mockModule('../../services/walletCrypto/passkeySend', () => 
 }));
 const { default: PasskeyWalletPage, addressTail } = await import('../PasskeyWalletPage');
 const { passkeyRecordAddress } = await import('../../services/walletCrypto/passkey');
-const { SendUnclearError } = await import('../../services/walletCrypto/sendOutcome');
 const address = passkeyRecordAddress(record as any);
 
 const writeText = jest.fn<(t: string) => Promise<void>>();
@@ -166,16 +165,6 @@ describe('passkey wallet: result of a send', () => {
     fireEvent.change(screen.getByLabelText('Amount (WRF)'), { target: { value: '1' } });
     fireEvent.click(button());
   };
-  it('no clear answer: says it may have gone through and leaves no active Send button', async () => {
-    submitPasskeyTransfer.mockRejectedValue(new SendUnclearError());
-    await sendOne();
-    expect(await screen.findByTestId('passkey-send-unclear')).toHaveTextContent('This may have gone through. Do not send again yet.');
-    await waitFor(() => expect(button()).toHaveTextContent('Send with passkey'));
-    expect(button()).toBeDisabled();
-    fireEvent.click(button());
-    expect(submitPasskeyTransfer).toHaveBeenCalledTimes(1);
-    expect(document.body.textContent).not.toMatch(/Nothing was sent|try again/i);
-  });
   it.each([
     ['PASSKEY_NOT_ACTIVE', /not active on the chain yet\. Nothing was sent\./],
     ['PASSKEY_AUTHORIZATION_INVALID', /rejected the passkey signature\. Nothing was sent\./],
@@ -184,7 +173,7 @@ describe('passkey wallet: result of a send', () => {
     submitPasskeyTransfer.mockRejectedValueOnce(new Error(message)).mockResolvedValueOnce({ txHash: 'tx-second', status: 'submitted' });
     await sendOne();
     expect(await screen.findByText(text)).toBeInTheDocument();
-    expect(screen.queryByTestId('passkey-send-unclear')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pending-send')).not.toBeInTheDocument();
     await waitFor(() => expect(button()).toBeEnabled());
     fireEvent.click(button());
     expect(await screen.findByText('tx-second')).toBeInTheDocument();

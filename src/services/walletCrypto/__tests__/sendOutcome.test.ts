@@ -1,13 +1,18 @@
-import { describe, expect, it } from '@jest/globals';
+/** @jest-environment jsdom */
+import { beforeEach, describe, expect, it } from '@jest/globals';
 import ApiError, { ApiErrorCode } from '../../../utils/apiError';
 import { postSignedTransfer, SendUnclearError, UNCLEAR_SEND_MESSAGE } from '../sendOutcome';
+import { readPendingSend } from '../pendingSend';
 
 const reply = (status: number, code?: string) => new ApiError('x', status, undefined, code ? { code } : undefined);
-const outcome = async (error: unknown) => postSignedTransfer(async () => { throw error; }).catch(e => e);
+const by = { from: '0x' + '1'.repeat(40), nonce: '7' };
+beforeEach(() => localStorage.clear());
+const outcome = async (error: unknown) => postSignedTransfer(by, async () => { throw error; }).catch(e => e);
 
 describe('result of the one post of a signed transfer', () => {
   it('returns the identifier of an accepted transfer', async () => {
-    await expect(postSignedTransfer(async () => ({ hash: 'id-1' }))).resolves.toBe('id-1');
+    await expect(postSignedTransfer(by, async () => ({ hash: 'id-1' }))).resolves.toBe('id-1');
+    expect(readPendingSend(by.from)).toMatchObject({ nonce: '7', state: 'accepted' });
   });
 
   it.each([
@@ -25,10 +30,11 @@ describe('result of the one post of a signed transfer', () => {
     const e = await outcome(error);
     expect(e).toBeInstanceOf(SendUnclearError);
     expect(e.message).toBe(UNCLEAR_SEND_MESSAGE);
+    expect(readPendingSend(by.from)).toMatchObject({ nonce: '7', state: 'posted' });
   });
 
   it.each([undefined, {}, { hash: '' }, { hash: null }])('an accepted reply without an identifier (%p) is unclear', async body => {
-    await expect(postSignedTransfer(async () => body)).rejects.toBeInstanceOf(SendUnclearError);
+    await expect(postSignedTransfer(by, async () => body)).rejects.toBeInstanceOf(SendUnclearError);
   });
 
   it.each([
@@ -38,5 +44,6 @@ describe('result of the one post of a signed transfer', () => {
   ] as const)('%s %s is a clear refusal and is passed on unchanged', async (status, code) => {
     const error = reply(status, code);
     expect(await outcome(error)).toBe(error);
+    expect(readPendingSend(by.from)).toBeNull();
   });
 });

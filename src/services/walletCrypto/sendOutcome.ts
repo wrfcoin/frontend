@@ -1,3 +1,5 @@
+import { beginSend } from './pendingSend';
+
 /**
  * What a failed send means. A signed transfer is posted once, and only an answer that refuses it proves
  * it was not taken. A timeout, a lost reply, a gateway error or a reply with no identifier proves nothing.
@@ -27,15 +29,20 @@ export function sendDefinitelyRefused(error: unknown): boolean {
   return status >= 400 && status < 500;
 }
 
-/** Runs the one post of a signed transfer and returns its identifier. */
-export async function postSignedTransfer(post: () => Promise<{ hash?: unknown } | undefined>): Promise<string> {
+/**
+ * Runs the one post of a transfer signed by `from` with `nonce` and returns its identifier. The send is saved
+ * first (see pendingSend.ts); this throws SendWaitsError, and posts nothing, while an earlier one is waiting.
+ */
+export async function postSignedTransfer({ from, nonce }: { from: string; nonce: string }, post: () => Promise<{ hash?: unknown } | undefined>): Promise<string> {
+  const pending = beginSend(from, nonce);
   let hash: unknown;
   try {
     hash = (await post())?.hash;
   } catch (error) {
-    if (sendDefinitelyRefused(error)) throw error;
+    if (sendDefinitelyRefused(error)) { pending.refused(); throw error; }
     throw new SendUnclearError();
   }
   if (typeof hash !== 'string' || !hash) throw new SendUnclearError();
+  pending.accepted();
   return hash;
 }

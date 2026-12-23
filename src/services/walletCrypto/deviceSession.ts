@@ -184,7 +184,7 @@ export async function submitDeviceTransfer(
   const signature = bytesToHex(await device.sign(message));
   // A balance or quote change while the device was signing invalidates the review.
   await assertReviewedQuoteStillHolds(p);
-  const txHash = await postSignedTransfer(() => client.post<{ hash?: string }>('/wallet/send', {
+  const txHash = await postSignedTransfer(p, () => client.post<{ hash?: string }>('/wallet/send', {
     from: p.from, to: p.to, amount: p.amountBaseUnits, nonce: p.nonce,
     session_key_auth: { session_public_key: device.publicKeyHex, signature },
   }));
