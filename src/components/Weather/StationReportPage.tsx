@@ -65,6 +65,7 @@ import {
   stationStatusPresentation,
 } from '../../lib/weatherViewModels';
 import FirstEarnCelebration from './FirstEarnCelebration';
+import StationArchiveConsentCard from '../station/StationArchiveConsentCard';
 import StationOwnershipCard from '../station/StationOwnershipCard';
 import StationCalibrationCard, { CalibrationBadge } from '../station/StationCalibrationCard';
 import StationCompareCard from '../station/StationCompareCard';
@@ -778,6 +779,8 @@ const StationReportPage: React.FC = () => {
           </CardContent>
         </Card>
       )}
+
+      {knownStationId && <StationArchiveConsentCard stationId={knownStationId} isOwner={compareOwner !== null} />}
 
       <Card sx={{ bgcolor: palette.card, border: `1px solid ${palette.border}`, borderRadius: 3 }}>
         <CardContent sx={{ p: 3 }}>
