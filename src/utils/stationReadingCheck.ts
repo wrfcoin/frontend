@@ -12,6 +12,9 @@ export type ReadingFinding = { from: number; to: number; certainty: Certainty } 
   | { kind: 'dew_point_above_temperature'; readings: number; largestExcessC: number }
   | { kind: 'jump_and_back'; variable: ReadingVariable; usual: number; jumpedTo: number }
   | { kind: 'stuck_value'; variable: ReadingVariable; value: number; hours: number; referenceStation: string; referenceChange: number }
+  | { kind: 'no_daily_rhythm'; days: number; swing: number; referenceStation: string; referenceSwing: number }
+  /** hours > 0: this station's day runs later than the reference's; < 0: earlier. */
+  | { kind: 'daily_rhythm_shifted'; days: number; hours: number; referenceStation: string }
 );
 
 const CHECK_LABEL = {
@@ -22,6 +25,7 @@ const CHECK_LABEL = {
   temperature_stuck: 'stuck temperature',
   humidity_stuck: 'stuck humidity',
   pressure_stuck: 'stuck pressure',
+  temperature_daily_rhythm: 'temperature rising and falling with the day',
 } as const;
 export type CheckName = keyof typeof CHECK_LABEL;
 
@@ -29,6 +33,7 @@ const REASON_LABEL = {
   not_reported: 'we have no such readings from this station',
   not_enough_readings: 'not enough readings yet',
   no_hourly_history: 'no hourly comparison with a National Weather Service station yet',
+  no_clear_days: 'too few days this week with a clear difference between day and night',
 } as const;
 export type NotCheckedReason = keyof typeof REASON_LABEL;
 
@@ -68,6 +73,18 @@ function findingOf(v: unknown): ReadingFinding | null {
     const largestExcessC = num(v.largestExcessC);
     return readings === null || largestExcessC === null ? null : { ...base, kind: v.kind, readings, largestExcessC };
   }
+  const referenceStation = typeof v.referenceStation === 'string' && NWS_ID_RE.test(v.referenceStation) ? v.referenceStation : null;
+  if (v.kind === 'no_daily_rhythm' || v.kind === 'daily_rhythm_shifted') {
+    const days = num(v.days);
+    if (days === null || referenceStation === null) return null;
+    if (v.kind === 'daily_rhythm_shifted') {
+      const hours = num(v.hours);
+      return hours === null || hours === 0 ? null : { ...base, kind: v.kind, days, hours, referenceStation };
+    }
+    const swing = num(v.swing);
+    const referenceSwing = num(v.referenceSwing);
+    return swing === null || referenceSwing === null ? null : { ...base, kind: v.kind, days, swing, referenceStation, referenceSwing };
+  }
   if (!isVariable(v.variable)) return null;
   if (v.kind === 'jump_and_back') {
     const usual = num(v.usual);
@@ -78,7 +95,6 @@ function findingOf(v: unknown): ReadingFinding | null {
     const value = num(v.value);
     const hours = num(v.hours);
     const referenceChange = num(v.referenceChange);
-    const referenceStation = typeof v.referenceStation === 'string' && NWS_ID_RE.test(v.referenceStation) ? v.referenceStation : null;
     return value === null || hours === null || referenceChange === null || referenceStation === null
       ? null : { ...base, kind: v.kind, variable: v.variable, value, hours, referenceStation, referenceChange };
   }
@@ -149,6 +165,20 @@ export function describeFinding(f: ReadingFinding): { title: string; seen: strin
         ? 'Restart the console and check that it is still sending new readings.'
         : 'Check the outdoor sensor for ice, dirt or a weak battery, and that the console is still sending new readings.',
     };
+  case 'no_daily_rhythm':
+    return {
+      title: 'The temperature does not follow the day',
+      seen: `On ${f.days} of the last 7 days it moved by only about ${change('temperature_c', f.swing)} between day and night. At National Weather Service station ${f.referenceStation} it was about ${change('temperature_c', f.referenceSwing)}.`,
+      tryThis: 'Check that this is the outdoor sensor and that it hangs in open air, not indoors or in a closed box. Right beside water, small changes can be normal.',
+    };
+  case 'daily_rhythm_shifted': {
+    const hours = Math.abs(f.hours);
+    return {
+      title: 'The warm part of the day comes at the wrong time',
+      seen: `On ${f.days} of the last 7 days the temperature rose and fell about ${hours} ${hours === 1 ? 'hour' : 'hours'} ${f.hours > 0 ? 'later' : 'earlier'} than at National Weather Service station ${f.referenceStation}.`,
+      tryThis: 'Check the date, time and time zone on the console or computer that sends the readings. Also check for a heater, vent or late sun near the sensor.',
+    };
+  }
   }
 }
 
