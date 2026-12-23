@@ -1,4 +1,5 @@
 import { beginSend } from './pendingSend';
+import { whileSending } from './sendInProgress';
 
 /**
  * What a failed send means. A signed transfer is posted once, and only an answer that refuses it proves
@@ -37,7 +38,7 @@ export async function postSignedTransfer({ from, nonce }: { from: string; nonce:
   const pending = beginSend(from, nonce);
   let hash: unknown;
   try {
-    hash = (await post())?.hash;
+    hash = (await whileSending(post))?.hash;
   } catch (error) {
     if (sendDefinitelyRefused(error)) { pending.refused(); throw error; }
     throw new SendUnclearError();
