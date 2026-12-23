@@ -148,7 +148,7 @@ async function checkPages(name, size, api) {
       if (shots) {
         fs.mkdirSync(shots, { recursive: true });
         const file = `${name}-${route === '/' ? 'home' : route.slice(1).replace(/\//g, '-').slice(0, 40)}-${size.name}-${api}-${theme}.png`;
-        // The app scrolls inside .page-content, so a tall window is how to see the whole page.
+        // A tall window shows the whole page with the header once, at the top.
         await page.setViewportSize({ width: size.width, height: size.width < 600 ? 3600 : 2000 });
         await page.waitForTimeout(300);
         await page.screenshot({ path: path.join(shots, file) });

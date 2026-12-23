@@ -6,7 +6,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { jest } from '@jest/globals';
 import '@testing-library/jest-dom';
 import PublicTestnetLandingPage from '../PublicTestnetLandingPage';
-import { HELP_GUIDE_URL } from '../../config/community';
 
 const STATUS = { blockHeight: 12345, network: 'testnet' };
 const BLOCKS = {
@@ -45,9 +44,6 @@ describe('PublicTestnetLandingPage', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/station or phone can help check local forecasts/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Testnet WRF has no monetary value, the network may reset, and no mainnet migration is promised/i),
     ).toBeInTheDocument();
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
@@ -145,10 +141,7 @@ describe('PublicTestnetLandingPage', () => {
     expect(screen.getByRole('link', { name: 'Launch status and documents' })).toHaveAttribute('href', '/mainnet');
     expect(hrefs).toEqual([
       '/map', '/connect-station', '/useful-work', '/forecast/new', '/onboarding', '/mainnet',
-      HELP_GUIDE_URL, '/policies#terms', '/policies#privacy', '/policies#api-terms', '/policies#security',
-    ]);
-    // The one link off the site: the support guide, readable without an account.
-    expect(hrefs.filter(href => !href.startsWith('/'))).toEqual([HELP_GUIDE_URL]);
+    ]); // Help, the policies and the test-coins sentence are in the site footer (SiteFooter.test.jsx).
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     delete globalThis.__VITE_ENV__;
@@ -160,7 +153,6 @@ describe('PublicTestnetLandingPage', () => {
     renderPage();
     const links = screen.queryAllByRole('link', { name: 'Get them in your passkey wallet' });
     expect(links.map(link => link.getAttribute('href'))).toEqual(Array(count).fill('/wallet/passkey'));
-    expect(screen.getByRole('link', { name: 'Read the support guide' })).toHaveAttribute('href', 'https://github.com/wrfcoin/testnet-support/blob/main/SUPPORT.md');
     delete globalThis.__VITE_ENV__;
   });
 
@@ -172,7 +164,7 @@ describe('PublicTestnetLandingPage', () => {
     const hrefs = screen
       .getAllByRole('link')
       .map(link => link.getAttribute('href'));
-    expect(hrefs).toEqual(['/downloads', '/useful-work', '/mainnet', HELP_GUIDE_URL, '/policies#terms', '/policies#privacy', '/policies#api-terms', '/policies#security']);
+    expect(hrefs).toEqual(['/downloads', '/useful-work', '/mainnet']);
     // No /onboarding route on this build, so no faucet link either, and no forecast call to action.
     expect(screen.queryByTestId('landing-faucet')).toBeNull();
     expect(screen.queryByTestId('landing-forecast-cta')).toBeNull();

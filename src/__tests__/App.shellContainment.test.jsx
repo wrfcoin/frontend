@@ -425,6 +425,14 @@ async function renderAppWithStudioFlag(
       __esModule: true,
       default: () => <div data-testid="start-menu" />,
     }));
+    jest.unstable_mockModule('../components/Navigation/SiteHeader', () => ({
+      __esModule: true,
+      default: makeShellFeatureMock('site-header'),
+    }));
+    jest.unstable_mockModule('../components/Navigation/SiteFooter', () => ({
+      __esModule: true,
+      default: makeShellFeatureMock('site-footer'),
+    }));
 
     jest.unstable_mockModule('../components/DesignSystem', () => ({
       __esModule: true,
@@ -519,6 +527,7 @@ async function renderAppWithStudioFlag(
       prefetchNextPageData,
       initialize,
       hasNotFoundPage: () => hasNotFoundPage(mountPoint),
+      mountPoint,
       queryByTestId: testId => byTestId(mountPoint, testId),
       queryProtocolBanner: () => byTestId(mountPoint, 'protocol-banner'),
       features,
@@ -623,6 +632,26 @@ describe('App shell containment (full-studio policy)', () => {
       expect(disallowedRoute.hasNotFoundPage()).toBe(true);
     },
   );
+});
+
+// The public site has a website header and footer; the desktop frame is for operator and full-studio builds.
+describe('App shell frame: one navigation per build, never two', () => {
+  it.each([
+    ['public build', undefined, undefined, 'site'],
+    ['public build with the preview banner', undefined, 'true', 'site'],
+    ['full studio', 'true', undefined, 'desktop'],
+    ['operator', 'true', 'true', 'desktop'],
+  ])('%s', async (_label, studio, preview, frame) => {
+    const { queryByTestId, mountPoint } = await renderAppWithStudioFlag(studio, '/', preview);
+    const site = frame === 'site';
+    expect(Boolean(queryByTestId('site-header'))).toBe(site);
+    expect(Boolean(queryByTestId('site-footer'))).toBe(site);
+    expect(Boolean(queryByTestId('start-menu'))).toBe(!site);
+    expect(Boolean(mountPoint.querySelector('.app-shell--site'))).toBe(site);
+    expect(Boolean(mountPoint.querySelector('.start-menu-layout'))).toBe(!site);
+    expect(mountPoint.querySelectorAll('main')).toHaveLength(1);
+    expect(mountPoint.querySelector('main').id).toBe('main-content');
+  });
 });
 
 // frontend#345/#346, owner ruling 2026-09-26: web send is operator-only.

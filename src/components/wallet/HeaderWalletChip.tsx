@@ -25,12 +25,13 @@ export function walletRowStatus(kind: WalletKind, signedIn: boolean): string {
 }
 
 /**
- * The wallet button in the taskbar (multi-wallet builds only). It names the active wallet, the one the login
+ * The wallet button in the site header, or in the operator taskbar (multi-wallet builds only). It names the active wallet, the one the login
  * token was issued to, by kind and short address, and its menu lists both wallets this browser holds, opens
  * either one, and signs out. It reads public addresses only: it never decrypts, signs or logs in. Choosing a
  * wallet opens its page; a session only ever changes by that wallet signing in itself.
+ * `below`: the list opens under the button (header); without it, above (the taskbar is at the bottom).
  */
-export default function HeaderWalletChip() {
+export default function HeaderWalletChip({ below = false }: { below?: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const token = useSyncExternalStore(subscribeAuthToken, getAuthToken, getAuthToken);
@@ -56,7 +57,7 @@ export default function HeaderWalletChip() {
   const go = useCallback((path: string) => { setOpen(false); navigate(path); }, [navigate]);
   const signOut = useCallback(async () => {
     setOpen(false);
-    // The taskbar sits outside every wallet provider, so this locks through the provider manager itself: an
+    // The button sits outside every wallet provider, so this locks through the provider manager itself: an
     // unlocked 12-word wallet is locked (a mounted wallet page hears it and updates), then the token goes.
     await lockUnlockedWallet().catch(() => {});
     clearWalletAuthSession();
@@ -123,8 +124,8 @@ export default function HeaderWalletChip() {
         anchorEl={buttonRef.current}
         open={open}
         onClose={() => setOpen(false)}
-        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        anchorOrigin={{ vertical: below ? 'bottom' : 'top', horizontal: 'right' }}
+        transformOrigin={{ vertical: below ? 'top' : 'bottom', horizontal: 'right' }}
         MenuListProps={{ 'aria-label': 'Your wallets' }}
         slotProps={{ paper: { className: 'wallet-chip-menu' } }}
       >

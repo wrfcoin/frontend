@@ -16,6 +16,7 @@ export const EXPLORE_BLOCK = 44807;
 
 export const ROUTES = [
   { name: 'home', route: '/' },
+  { name: 'useful-work', route: '/useful-work' },
   { name: 'onboarding', route: '/onboarding' },
   { name: 'map', route: '/map' },
   { name: 'explore', route: '/explore' },
@@ -67,8 +68,8 @@ export const SCENARIOS = [
   { name: 'forecast-warnings', route: '/weather/forecast', note: 'official warnings card: one in force, sign-up, one area switched on' },
   { name: 'forecast-warnings-clear', route: '/weather/forecast', note: 'official warnings card: none in force at the time of the check' },
   { name: 'forecast-warnings-failed', route: '/weather/forecast', note: 'official warnings card: the check failed' },
-  { name: 'home-dismissed', route: '/', note: 'testnet banner dismissed; chip in the taskbar' },
-  { name: 'menu-open', route: '/', note: 'the Start menu opened: every public menu entry' },
+  { name: 'home-dismissed', route: '/', note: 'testnet banner dismissed' },
+  { name: 'menu-open', route: '/', note: 'the menu opened: every public menu entry' },
   { name: 'downloads-unpublished', route: '/downloads', note: 'the shipped manifest (nothing published)' },
   { name: 'downloads-signing-pending', route: '/downloads', note: 'shipped manifest: Windows installer card scrolled to the unsigned note and the pending code-signing line' },
   { name: 'wallet-unlocked', route: '/wallet', note: 'after the real web-wallet setup and ed25519 login (stubbed challenge)' },

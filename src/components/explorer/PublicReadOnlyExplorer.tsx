@@ -235,8 +235,7 @@ function Explorer({ initialQuery }: { initialQuery: string | null }) {
   return (
     <Box
       data-testid="public-readonly-explorer"
-      // Extra bottom room on phones so the last card scrolls clear of the pinned Start bar.
-      sx={{ maxWidth: 1200, mx: 'auto', px: { xs: 2, md: 3 }, pt: { xs: 2, md: 3 }, pb: { xs: 10, md: 3 } }}
+      sx={{ maxWidth: 1200, mx: 'auto', px: { xs: 2, md: 3 }, pt: { xs: 2, md: 3 }, pb: 3 }}
     >
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 2, mb: 2 }}>
         <Typography variant="h4" component="h1" fontWeight={700} sx={{ m: 0 }}>Block Explorer</Typography>

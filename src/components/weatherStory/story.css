@@ -382,8 +382,7 @@
   color: var(--ocean);
   margin: 14px 0 8px;
 }
-.ws-more dl,
-.ws-more nav {
+.ws-more dl {
   display: flex;
   gap: 10px 22px;
   flex-wrap: wrap;
@@ -392,11 +391,6 @@
   margin: 0;
   color: var(--ink);
   font-weight: 600;
-}
-.ws-more nav {
-  padding-top: 16px;
-  margin-top: 17px;
-  border-top: 1px solid var(--line);
 }
 .ws-more p + p {
   margin-top: 8px;

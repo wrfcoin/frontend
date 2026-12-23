@@ -37,7 +37,7 @@ const only = (opt('--only', '') || '').split(',').filter(Boolean);
 const viewportFilter = (opt('--viewport', '') || '').split(',').filter(Boolean);
 const tallToo = !args.includes('--no-tall');
 const auditA11y = args.includes('--axe');
-// The site defaults to dark and ignores prefers-color-scheme; the taskbar toggle stores the choice
+// The site defaults to dark and ignores prefers-color-scheme; the header toggle stores the choice
 // under this key, so a theme is selected the way a returning visitor's browser would select it.
 const THEME_STORAGE_KEY = 'wrfcoin-theme-mode';
 const themeArg = opt('--theme', 'both');
@@ -127,7 +127,7 @@ async function loadRoute(page, route, errors = []) {
 const META_SCRIPT = () => {
   const root = document.getElementById('root');
   const after = root ? getComputedStyle(root, '::after').content : '';
-  // Page text excludes the shell (banner, taskbar): the route's own content is what must have mounted.
+  // Page text excludes the shell (banner, header, footer): the route's own content is what must have mounted.
   const content = document.querySelector('.page-content') || root;
   const text = (content?.innerText || '').replace(/\s+/g, ' ').trim();
   const h1 = Array.from(document.querySelectorAll('h1')).map(h => h.textContent.trim()).slice(0, 2);
@@ -312,11 +312,9 @@ async function runViewport(browser, vp, tall, theme) {
     if (want('menu-open')) {
       try {
         await loadRoute(page, '/', errors);
-        await dismissBanner(page);
-        await page.getByText('Start', { exact: true }).first().click();
-        await page.getByTestId('start-menu-item-Home').waitFor();
-        await page.waitForTimeout(1200); // let the open animation finish
-        await capture(page, errors, 'menu-open', '/ (Start menu open)', suffix);
+        await page.getByRole('button', { name: 'Menu' }).click();
+        await page.getByTestId('site-menu-item-Home').waitFor();
+        await capture(page, errors, 'menu-open', '/ (menu open)', suffix);
       } catch (e) { console.log('FAIL menu-open', suffix, String(e).slice(0, 160)); report.push({ name: 'menu-open', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
     if (want('downloads-unpublished')) {
@@ -760,11 +758,11 @@ async function runViewport(browser, vp, tall, theme) {
           await page.getByTestId('practice-score').first().waitFor({ timeout: 20_000 }).catch(() => undefined);
           await capture(page, errors, 'forecast-new-scored', '/forecast/new (signed in, practice scores)', suffix);
           // The scores are below the form: a second capture with the first scored forecast in view.
-          await page.evaluate(() => { const el = document.querySelector('.page-content'); const h = document.querySelector('.ps--scored')?.closest('article'); if (el && h) el.scrollTop += h.getBoundingClientRect().top - el.getBoundingClientRect().top - 12; });
+          await page.evaluate(() => { const h = document.querySelector('.ps--scored')?.closest('article'); h?.scrollIntoView({ block: 'start' }); });
           await page.waitForTimeout(400);
           await capture(page, errors, 'forecast-new-scored-list', '/forecast/new (my forecasts, practice scores)', suffix);
           // The daily challenge card (streak and practice counts) sits just above My forecasts.
-          await page.evaluate(() => { const el = document.querySelector('.page-content'); const h = document.querySelector('[data-testid="forecast-daily-streak"]')?.closest('section'); if (el && h) el.scrollTop += h.getBoundingClientRect().top - el.getBoundingClientRect().top - 12; });
+          await page.evaluate(() => { const h = document.querySelector('[data-testid="forecast-daily-streak"]')?.closest('section'); h?.scrollIntoView({ block: 'start' }); });
           await page.waitForTimeout(400);
           await capture(page, errors, 'forecast-new-scored-streak', '/forecast/new (daily challenge: streak and practice counts)', suffix);
           await page.unroute(() => true);
@@ -775,8 +773,8 @@ async function runViewport(browser, vp, tall, theme) {
           await goClientSide(page, '/wallet');
           const card = page.getByTestId('my-stations');
           await card.getByTestId('my-stations-row').first().waitFor({ timeout: 20_000 });
-          // The app scrolls inside .page-content: bring the card to the top of the view.
-          await page.evaluate(() => { const el = document.querySelector('.page-content'); const c = document.querySelector('[data-testid="my-stations"]'); if (el && c) el.scrollTop += c.getBoundingClientRect().top - el.getBoundingClientRect().top - 12; });
+          // Bring the card to the top of the view.
+          await page.evaluate(() => { const c = document.querySelector('[data-testid="my-stations"]'); c?.scrollIntoView({ block: 'start' }); });
           await page.waitForTimeout(400);
           await capture(page, errors, 'wallet-my-stations', '/wallet (Your stations)', suffix);
         }
@@ -794,7 +792,7 @@ async function runViewport(browser, vp, tall, theme) {
           await notice.first().waitFor({ timeout: 20_000 });
           // Only an account known to have no station is offered the upgrade.
           if (noStation && myStationsOn) await page.getByRole('button', { name: /Upgrade to Post-Quantum/ }).click();
-          await page.evaluate(() => { const el = document.querySelector('.page-content'); const c = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,span,div')).find(e => e.childElementCount === 0 && e.textContent === 'Post-quantum hybrid signatures'); if (el && c) el.scrollTop += c.getBoundingClientRect().top - el.getBoundingClientRect().top - 24; });
+          await page.evaluate(() => { const c = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,span,div')).find(e => e.childElementCount === 0 && e.textContent === 'Post-quantum hybrid signatures'); c?.scrollIntoView({ block: 'start' }); });
           await page.waitForTimeout(400);
           await capture(page, errors, name, noStation ? '/wallet (post-quantum upgrade, no station)' : '/wallet (post-quantum upgrade, owns a station)', suffix);
           if (noStation) { await page.unroute(() => true); await installRoutes(page, fx); }
@@ -972,7 +970,7 @@ async function runViewport(browser, vp, tall, theme) {
         if (want('wallet-device-on')) await capture(page, errors, 'wallet-device-on', '/wallet (This device set up)', suffix);
         for (const [name, amount, waitFor] of [['wallet-send-device', '2', 'device-signs'], ['wallet-send-over-limit', '25', 'device-fallback']]) {
           if (!want(name)) continue;
-          await page.locator('.page-content').evaluate(el => el.scrollTo(0, 0)).catch(() => undefined);
+          await page.evaluate(() => window.scrollTo(0, 0)).catch(() => undefined);
           await page.getByRole('button', { name: /^Send$/ }).click();
           await page.getByLabel('Recipient address').fill(fx.PEER);
           await page.getByLabel('Amount in WRF').fill(amount);

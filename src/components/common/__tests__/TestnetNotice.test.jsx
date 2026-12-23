@@ -61,6 +61,11 @@ test('the global app shell mounts the notice outside page content and the taskba
   const taskbar = readFileSync('src/components/Navigation/StartMenu.jsx', 'utf8');
   expect(taskbar).toContain('{!IS_MAINNET && <TestnetChip />}');
   expect(taskbar).toContain('<NetworkSwitch />');
+  // The public site says it in the footer of every page, whether or not the banner was dismissed.
+  const footer = readFileSync('src/components/Navigation/SiteFooter.jsx', 'utf8');
+  expect(footer).toContain('{!IS_MAINNET && (');
+  expect(footer).toContain('href={DISCLAIMER_URL}');
+  expect(footer).toContain('<NetworkSwitch />');
 });
 
 test('the canonical public document is bundled for invitees', () => {

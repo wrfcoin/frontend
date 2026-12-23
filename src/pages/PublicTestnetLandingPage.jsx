@@ -1,13 +1,11 @@
 import { Link } from 'react-router-dom';
 import { usePublicTestnetStats } from '../hooks/usePublicTestnetStats';
 import {
-  PUBLIC_POLICY_LINKS,
   getPublicNavEntries,
   isPasskeyWalletEnabled,
   isStatusPageEnabled,
 } from '../config/publicNavigation';
 import { isPublicReadonlyEnabled } from '../config/contractSurfacePolicy';
-import { HELP_GUIDE_URL } from '../config/community';
 import { useIsDarkTheme } from '../theme/ThemeProvider';
 import { WRFCOIN_CHAIN_ID } from '../config/network';
 import WeatherStory from '../components/weatherStory/WeatherStory';
@@ -91,7 +89,6 @@ const PublicTestnetLandingPage = () => {
       </WeatherStory>
       <div className="ws-more">
         <p>Eligible stations can earn test WRF for verified readings. Payment isn’t guaranteed.</p>
-        <p>Testnet WRF has no monetary value, the network may reset, and no mainnet migration is promised.</p>
         {enabled('/forecast/new') && (
           <p data-testid="landing-forecast-cta">
             <Link to="/forecast/new">Make a forecast</Link> with a recovery-phrase wallet. Browser practice is
@@ -142,16 +139,6 @@ const PublicTestnetLandingPage = () => {
             <Link to="/mainnet">Launch status and documents</Link>
           </p>
         )}
-        <nav aria-label="Testnet help and policies">
-          <a href={HELP_GUIDE_URL} target="_blank" rel="noopener noreferrer">
-            Read the support guide
-          </a>
-          {PUBLIC_POLICY_LINKS.map((entry) => (
-            <Link key={entry.path} to={entry.path}>
-              {entry.name}
-            </Link>
-          ))}
-        </nav>
       </div>
     </div>
   );

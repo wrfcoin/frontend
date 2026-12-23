@@ -122,6 +122,34 @@ export function publicNavEntriesFor(passkeyWalletEnabled: boolean, mainnet = IS_
   return [...PUBLIC_NAV_ENTRIES.slice(0, at), PASSKEY_WALLET_NAV_ENTRY, ...PUBLIC_NAV_ENTRIES.slice(at)];
 }
 
+export type PublicMenuGroup = { name: string; entries: PublicNavEntry[] };
+
+/** The website menu: four short lists, wallet first. */
+const MENU_GROUPS: ReadonlyArray<{ name: string; paths: readonly string[] }> = [
+  { name: 'Wallet & setup', paths: ['/wallet', '/wallet/passkey', '/onboarding', '/connect-station', '/downloads'] },
+  { name: 'Weather', paths: ['/map', '/coverage', '/weather/forecast', '/forecast/new'] },
+  { name: 'Games & results', paths: ['/competitions', '/challenges', '/duels', '/forecasters', '/forecast-check', '/forecast-skill', '/leaderboard/contributors'] },
+  { name: 'Network & site', paths: ['/', '/explore', '/nodes', '/governance/public', '/mainnet', '/policies'] },
+];
+/** Beside "Make a forecast", "Forecast" alone does not say which of the two it is. */
+const MENU_LABELS: Readonly<Record<string, string>> = { '/weather/forecast': 'See forecast' };
+
+/**
+ * The given entries (already filtered by the route policy) in their menu lists; a list with nothing in it is left
+ * out. An entry no list names goes at the end of the last one, so a new page is never missing from the menu.
+ */
+export function groupPublicMenu(entries: readonly PublicNavEntry[]): PublicMenuGroup[] {
+  const named = new Set(MENU_GROUPS.flatMap(group => group.paths));
+  const rest = entries.filter(entry => !named.has(entry.path));
+  return MENU_GROUPS.map(({ name, paths }, index) => ({
+    name,
+    entries: [
+      ...paths.flatMap(path => entries.filter(entry => entry.path === path)),
+      ...(index === MENU_GROUPS.length - 1 ? rest : []),
+    ].map(entry => ({ ...entry, name: MENU_LABELS[entry.path] ?? entry.name })),
+  })).filter(group => group.entries.length > 0);
+}
+
 /** Public routes that are intentionally not menu entries (passkey flag off), with the reason. */
 export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/explorer': 'redirects to /explore?tab=blocks (same page; one menu entry, frontend#561)',
@@ -132,6 +160,7 @@ export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/search': 'opens the transaction, address or block that was searched for, else the search box on /explore (old link)',
   '/docs': 'redirects to /downloads (keeps old docs links from ending in a 404)',
   '/weather/station/:stationId': 'detail page reached from the map and lists, not a destination',
+  '/useful-work': 'Origin story linked from Home and Forecast',
   '/earn': 'alias of /connect-station (same page)',
   '/governance/public/:proposalId': 'proposal detail reached from the governance list, not a destination',
   '/governance': 'redirects to /governance/public (old link; same page)',
@@ -179,5 +208,6 @@ export function allPublicPolicyPaths(): string[] {
     '/downloads',
     '/docs',
     '/mainnet',
+    '/useful-work',
   ];
 }
