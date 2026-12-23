@@ -71,9 +71,7 @@ const { default: ExploreAddressPage } = await import('../../pages/ExploreAddress
 const { default: PublicReadOnlySearch } = await import(
   '../../components/Search/PublicReadOnlySearch'
 );
-const { default: EnhancedWeatherMap } = await import(
-  '../../components/WeatherMapGL/EnhancedWeatherMap'
-);
+const { default: WeatherMapPage } = await import('../../pages/WeatherMapPage');
 const { default: StationReportPage } = await import(
   '../../components/Weather/StationReportPage'
 );
@@ -171,7 +169,7 @@ async function renderPublicRoute(
             }),
             React.createElement(Route, {
               path: '/map',
-              element: React.createElement(EnhancedWeatherMap),
+              element: React.createElement(WeatherMapPage),
             }),
             React.createElement(Route, {
               path: '/weather/station/:stationId',

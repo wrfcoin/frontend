@@ -89,7 +89,7 @@ function renderMap() {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/map']}>
         <Routes>
-          <Route path="/map" element={<EnhancedWeatherMap />} />
+          <Route path="/map" element={<EnhancedWeatherMap view="stations" scarcity={{ state: 'unavailable' }} />} />
           <Route path="/weather/station/:stationId" element={<div>station report route</div>} />
         </Routes>
       </MemoryRouter>

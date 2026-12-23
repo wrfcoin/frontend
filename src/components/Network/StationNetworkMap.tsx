@@ -23,6 +23,9 @@ import {
   TravelExplore as TravelExploreIcon,
 } from '@mui/icons-material';
 import EnhancedWeatherMap from '../WeatherMapGL';
+import { useScarcityRule } from '../../hooks/useScarcityRule';
+
+const StationMap: React.FC = () => <EnhancedWeatherMap view="stations" scarcity={useScarcityRule()} />;
 import { WrfStatCard } from '../ui';
 import { colors, spacing } from '../ui/tokens';
 import { useWeatherStationsWithCoords } from '../../hooks/api/useWeatherQueries';
@@ -109,7 +112,7 @@ const StationNetworkMap: React.FC = () => {
   if (isEmbed) {
     return (
       <Box sx={{ width: '100vw', height: '100vh', background: '#0F172A', overflow: 'hidden' }}>
-        <EnhancedWeatherMap />
+        <StationMap />
       </Box>
     );
   }
@@ -212,7 +215,7 @@ const StationNetworkMap: React.FC = () => {
           border: `1px solid ${colors.border.default}`,
         }}
       >
-        <EnhancedWeatherMap />
+        <StationMap />
       </Box>
 
       {/* ── Embed panel ────────────────────────────────────────────────────── */}

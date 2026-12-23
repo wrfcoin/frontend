@@ -1,0 +1,12 @@
+/* The two views of /map. Phone first: two equal buttons, then side by side at their own width. */
+.wm-views { display: flex; gap: 8px; padding-top: 12px; margin-bottom: 12px; }
+.wm-view {
+  flex: 1; min-height: 44px; padding: 8px 18px; border-radius: 10px; cursor: pointer;
+  font: inherit; font-size: 0.9375rem; font-weight: 600;
+  color: #cbd5e1; background: #1e293b; border: 1px solid rgba(148, 163, 184, 0.35);
+}
+.wm-view[aria-pressed="true"] { color: #fff; background: #1d4ed8; border-color: #1d4ed8; }
+.wm-view:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+body.light-mode .wm-view { color: #334155; background: #fff; }
+body.light-mode .wm-view[aria-pressed="true"] { color: #fff; background: #1d4ed8; }
+@media (min-width: 768px) { .wm-view { flex: none; } }

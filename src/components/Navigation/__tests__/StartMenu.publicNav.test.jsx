@@ -67,7 +67,7 @@ describe('StartMenu in the public build', () => {
     const names = items.map(el => el.dataset.testid.replace('start-menu-item-', ''));
     expect(names).toEqual([
       'Home', 'Get started', 'Weather map', 'Explore', 'Nodes', 'Forecasters', 'Forecast games',
-      'Leaderboard', 'Governance', 'Forecast', 'Make a forecast', 'Forecast check', 'Forecast skill', 'Coverage', 'Wallet', 'Connect a station', 'Mainnet', 'Downloads', 'Policies',
+      'Leaderboard', 'Governance', 'Forecast', 'Make a forecast', 'Forecast check', 'Forecast skill', 'Wallet', 'Connect a station', 'Mainnet', 'Downloads', 'Policies',
     ]);
     const paths = renderedPaths();
     expect(paths).not.toContain(undefined);

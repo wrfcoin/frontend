@@ -1,5 +1,5 @@
 import React from 'react';
-import { useScarcityRule, type ScarcityRuleView } from '../../hooks/useScarcityRule';
+import { useScarcityRule, type ScarcityRuleState, type ScarcityRuleView } from '../../hooks/useScarcityRule';
 import './ScarcityRulePanel.css';
 
 /** Minimum map span so a lone cell is not blown up to fill the frame. */
@@ -94,7 +94,11 @@ function ScarcityMap({ view }: { view: ScarcityRuleView }) {
  * Every figure comes from the response; when it cannot be read the panel says so.
  */
 export default function ScarcityRulePanel() {
-  const result = useScarcityRule();
+  return <ScarcityRuleText result={useScarcityRule()} />;
+}
+
+/** The same panel for a caller that has read the rule already; `cellMap={false}` where the cells are on a map above it. */
+export function ScarcityRuleText({ result, cellMap = true }: { result: ScarcityRuleState; cellMap?: boolean }) {
 
   if (result.state === 'loading') {
     return (
@@ -137,7 +141,7 @@ export default function ScarcityRulePanel() {
         </p>
       ) : (
         <>
-          <ScarcityMap view={result} />
+          {cellMap && <ScarcityMap view={result} />}
           {rule.active ? (
             <ul className="scarcity-legend" aria-label="Legend">
               <li><span className="scarcity-swatch scarcity-cell-bonus" aria-hidden="true" /> {fmtMultiplier(rule.desertBonusMultiplier)} today (fewer than {rule.minStationDensity} active registered stations)</li>

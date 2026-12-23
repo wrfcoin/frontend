@@ -21,7 +21,7 @@ The public build includes the pages below. Live values depend on the configured 
 | --- | --- |
 | `/` | Testnet overview and navigation. |
 | `/onboarding`, `/wallet` | Wallet setup, own-address balances, receive and client-signed testnet Send (subject to the Send switch and API readiness). |
-| `/map`, `/weather/station/:stationId` | Station coverage and station details. |
+| `/map`, `/weather/station/:stationId` | One map with two views, Stations and Coverage gaps (`/coverage` leads to the second), and station details. |
 | `/explore` | Recent blocks, and one search box for a transaction, an address or a block. `/explorer` and `/search?q=…` lead here or to the result. |
 | `/leaderboard/contributors`, `/contributor/:key` | Payments by role, one short list per role under one time range, station rankings, and contributor profiles. |
 | `/governance/public`, `/governance/public/:proposalId` | Testnet proposals. Advisory propose and vote controls appear once the build flag is on and the node reports `advisory_governance` active; otherwise the page is read-only. It shows no treasury. |
