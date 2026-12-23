@@ -29,12 +29,12 @@ const passkeyAddress = passkeyRecordAddress({
 const savePasskey = () => localStorage.setItem('wrfcoin.passkey.credential.v1', JSON.stringify(PASSKEY));
 
 // As WalletPage: the part after # says which wallet.
-function Wallet({ unlockedAddress }: { unlockedAddress: string | null }) {
+function Wallet({ unlockedAddress }: { unlockedAddress?: string | null }) {
   const kind = useLocation().hash === '#passkey' ? 'passkey' : 'phrase';
   return <><WalletSwitcher current={kind} unlockedAddress={unlockedAddress} /><p>{kind} page</p></>;
 }
 
-const mount = (current: 'passkey' | 'phrase', unlockedAddress: string | null = null, start = current === 'passkey' ? '/wallet#passkey' : '/wallet') => render(
+const mount = (current: 'passkey' | 'phrase', unlockedAddress: string | null | undefined = null, start = current === 'passkey' ? '/wallet#passkey' : '/wallet') => render(
   <MemoryRouter initialEntries={[start]}>
     <Routes>
       <Route path="/wallet" element={<Wallet unlockedAddress={unlockedAddress} />} />
@@ -85,6 +85,14 @@ describe('WalletSwitcher', () => {
     cleanup();
     mount('phrase', `0x${'ee'.repeat(20)}`);
     expect(screen.getByTestId('wallet-switcher-phrase')).toHaveTextContent('Locked');
+  });
+
+  it('says neither Locked nor Unlocked when that is not certain', () => {
+    saveVaultRecord();
+    render(<MemoryRouter><WalletSwitcher current="passkey" /></MemoryRouter>);
+    const tab = screen.getByTestId('wallet-switcher-phrase');
+    expect(tab).toHaveTextContent('0xcdcd');
+    expect(`${tab.textContent} ${tab.getAttribute('aria-label')}`).not.toMatch(/locked/i);
   });
 
   it('a missing wallet shows Add: no 12-word wallet goes to wallet setup', () => {

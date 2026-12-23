@@ -29,7 +29,7 @@ import NotifyMe from '../components/explorer/NotifyMe';
 import WalletSwitcher, { shortAddress } from '../components/wallet/WalletSwitcher';
 import { WALLETS_CHANGED_EVENT } from '../components/wallet/activeWallet';
 import { stationBound } from '../services/stationBoundWallets';
-import { useOwnedFirstPartyAddress } from '../hooks/useOwnedFirstPartyAddress';
+import { useUnlockedPhraseAddress } from '../hooks/useUnlockedPhraseAddress';
 import { UNSUPPORTED_MESSAGE, SECURITY_KEY_UNSUPPORTED_MESSAGE } from './passkeyMessages';
 import { WALLET_SETUP_PATH } from '../config/setupPaths';
 
@@ -136,7 +136,7 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
     if (!pendingPassed) return;
     setBalanceRead(n => n + 1);
   }, [pendingPassed]);
-  const unlockedPhraseAddress = useOwnedFirstPartyAddress();
+  const unlockedPhraseAddress = useUnlockedPhraseAddress();
   const balance = usePasskeyBalance(address, balanceRead);
   const chain = usePublicTestnetStats();
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');

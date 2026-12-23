@@ -153,7 +153,8 @@ export default function OwnWalletAddress() {
   return (
     <Box component="section" aria-label="Your wallet" sx={{ maxWidth: 1120, mx: 'auto', px: { xs: 2, md: 3 }, py: { xs: 2, md: 3 } }}>
       {/* Passkey build: both wallets this browser holds, side by side (the passkey link moved in here). */}
-      <WalletSwitcher current="phrase" unlockedAddress={ownsAddress ? account : null} />
+      {/* A wallet that is being connected, or is held but cannot sign, is neither surely locked nor unlocked. */}
+      <WalletSwitcher current="phrase" unlockedAddress={ownsAddress ? account : identity || isConnected ? undefined : null} />
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, mb: 3 }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="h4" component="h1" fontWeight={700} sx={{ m: 0 }}>Your wallet</Typography>

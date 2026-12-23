@@ -114,7 +114,10 @@ function WalletTab({ kind, selected, address, status, href, onSelect }: TabProps
  */
 interface SwitcherProps {
   current: WalletKind;
-  /** The signed-in first-party (12-word) address, if any (useOwnedFirstPartyAddress); it marks the 12-word tab Unlocked. */
+  /**
+   * The phrase wallet unlocked in this tab, null when none is. Left out when that is not certain: the tab then says
+   * neither Locked nor Unlocked.
+   */
   unlockedAddress?: string | null;
 }
 
@@ -128,7 +131,7 @@ function RoutedWalletSwitcher(props: SwitcherProps) {
   return <WalletSwitcherView {...props} navigate={navigate} />;
 }
 
-function WalletSwitcherView({ current, unlockedAddress = null, navigate }: SwitcherProps & { navigate?: (path: string) => void }) {
+function WalletSwitcherView({ current, unlockedAddress, navigate }: SwitcherProps & { navigate?: (path: string) => void }) {
   const [saved, setSaved] = useState(readSavedWallets);
   // A wallet removed on this page (RemovePhraseWallet), or added or removed in another tab, must not stay listed.
   useEffect(() => {
@@ -165,7 +168,7 @@ function WalletSwitcherView({ current, unlockedAddress = null, navigate }: Switc
           kind="phrase"
           selected={current === 'phrase'}
           address={saved.phrase}
-          status={saved.phrase ? (phraseUnlocked ? 'Unlocked' : 'Locked') : undefined}
+          status={saved.phrase && unlockedAddress !== undefined ? (phraseUnlocked ? 'Unlocked' : 'Locked') : undefined}
           href={hrefOf('phrase')}
           onSelect={go('phrase')}
         />
