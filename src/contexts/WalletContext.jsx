@@ -38,7 +38,6 @@ const initialState = {
 
   // Loading states
   isLoadingBalance: false,
-  isLoadingTransaction: false,
 };
 
 // Action types
@@ -56,7 +55,6 @@ const ActionTypes = {
   SET_WALLET_NOTICE: 'SET_WALLET_NOTICE',
   SET_WALLET_SELECTOR_OPEN: 'SET_WALLET_SELECTOR_OPEN',
   SET_LOADING_BALANCE: 'SET_LOADING_BALANCE',
-  SET_LOADING_TRANSACTION: 'SET_LOADING_TRANSACTION',
 };
 
 // Reducer function
@@ -138,7 +136,6 @@ const walletReducer = (state, action) => {
       ...state,
       error: action.payload,
       isConnecting: false,
-      isLoadingTransaction: false,
     };
 
   case ActionTypes.CLEAR_ERROR:
@@ -157,12 +154,6 @@ const walletReducer = (state, action) => {
     return {
       ...state,
       isLoadingBalance: action.payload,
-    };
-
-  case ActionTypes.SET_LOADING_TRANSACTION:
-    return {
-      ...state,
-      isLoadingTransaction: action.payload,
     };
 
   default:
@@ -409,29 +400,6 @@ export const WalletProvider = ({ children, passive }) => {
     }
   };
 
-  const sendTransaction = async transaction => {
-    if (!state.isConnected) {
-      throw new Error('Wallet not connected');
-    }
-
-    try {
-      dispatch({ type: ActionTypes.SET_LOADING_TRANSACTION, payload: true });
-      dispatch({ type: ActionTypes.CLEAR_ERROR });
-
-      const txHash = await walletProviderManager.sendTransaction(transaction);
-
-      // Refresh balance after successful transaction
-      setTimeout(() => refreshBalance(), 2000);
-
-      return txHash;
-    } catch (error) {
-      dispatch({ type: ActionTypes.SET_ERROR, payload: error.message });
-      throw error;
-    } finally {
-      dispatch({ type: ActionTypes.SET_LOADING_TRANSACTION, payload: false });
-    }
-  };
-
   const switchChain = async chainId => {
     if (!state.isConnected) {
       throw new Error('Wallet not connected');
@@ -516,7 +484,6 @@ export const WalletProvider = ({ children, passive }) => {
     connectWallet: passiveGuard(connectWallet),
     disconnectWallet,
     refreshBalance,
-    sendTransaction: passiveGuard(sendTransaction),
     switchChain: passiveGuard(switchChain),
     openWalletSelector: isPassive ? () => {} : openWalletSelector,
     closeWalletSelector,

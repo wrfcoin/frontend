@@ -41,6 +41,10 @@ const DELETED = [
   'components/routes/AppRoutes.jsx',
   'components/LazyLoader.jsx',
   'node_os',
+  // The old wallet page and its Send window: no route loaded them; /wallet is OwnWalletAddress.
+  'pages/NewWalletPage.jsx',
+  ...['MobileBottomNav', 'NFTGallerySection', 'QuickActionsPanel', 'ReceiveModal', 'SendModal', 'TokenList',
+    'TokenRow', 'TransactionFeed', 'WalletHero', 'WalletOverviewSection'].map(name => `components/wallet/v2/${name}.jsx`),
 ];
 
 // Module specifiers that must no longer appear in any import/require/import().
@@ -52,7 +56,7 @@ const SPECIFIERS = [
   'IoTDashboard/DeviceRegistrationFlow', 'ForecastViewer/mockData', 'SmartContractGraph/', 'mockSmartContractData',
   'utils/cryptoUtils', 'quantumWalletUtils', 'ApiConsolidationService', 'routeMapper', 'routeIntegration',
   'CortexAI/ZkPrivacyDashboard', 'environmental/RealTimeDataFeed', 'FairLaunch/StakeCalculator', 'routes/AppRoutes',
-  'components/LazyLoader', 'node_os/',
+  'components/LazyLoader', 'node_os/', 'pages/NewWalletPage', 'wallet/v2/SendModal',
 ];
 
 const walk = (dir, out = []) => {

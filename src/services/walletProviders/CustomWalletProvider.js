@@ -9,10 +9,7 @@ import { getSecureWallet } from '../secureWalletStorage.ts';
 import { readVault, isPasswordSaltedLegacyRecord, LEGACY_PASSWORD_WALLET_NOTICE } from '../walletVault.ts';
 import { walletService } from '../apiClient/index.ts';
 import { deriveAccount, bytesToHex } from '../walletCrypto/firstPartyKeys.ts';
-import { buildSignedTransfer, wrfToBaseUnits } from '../walletCrypto/transferPayload.ts';
 import { genericMessageSigningBytes } from '../walletCrypto/genericMessage.ts';
-import { assertOrdinarySendRecipient } from '../walletCrypto/recipientStatus.ts';
-import { assertSigningNetwork, networkIdFrom } from '../../config/network.ts';
 import {
   assertEd25519LoginChallenge,
   resolveEd25519LoginExpectations,
@@ -172,49 +169,6 @@ export class CustomWalletProvider extends BaseWalletProvider {
       return balance.balance;
     } catch (error) {
       console.error('Failed to get balance from custom wallet:', error);
-      throw error;
-    }
-  }
-
-  async sendTransaction(transaction) {
-    assertOrdinarySendRecipient(transaction.to);
-    if (this.vaultIdentity) throw new Error('Use the password-confirmed wallet Send flow');
-    try {
-      if (!this.account) {
-        throw new Error('Custom wallet not connected');
-      }
-      if (!this.signingAccount || this.signingAccount.address.toLowerCase() !== this.account.toLowerCase()) {
-        throw new Error('Legacy or locked wallet is receive-only');
-      }
-      const amount = String(transaction.value || transaction.amount);
-      const nonce = BigInt(await walletService.getNonce(this.account));
-      const chainId = String(
-        this.config?.chainId ?? import.meta.env?.VITE_WRFCOIN_CHAIN_ID ?? '',
-      ).trim();
-      // The build's network (unset = testnet), the rule every signer uses (config/network.ts).
-      const networkId = String(
-        this.config?.networkId ?? networkIdFrom(import.meta.env?.VITE_WRFCOIN_NETWORK_ID) ?? '',
-      ).trim();
-      if (!chainId || !networkId) {
-        throw new Error(
-          'WRFCoin signing identity is not configured; refusing to sign',
-        );
-      }
-      // The pair must be this build's own, and the build's settings must agree (config/network.ts).
-      assertSigningNetwork(chainId, networkId);
-      const payload = buildSignedTransfer({
-        from: this.account,
-        to: transaction.to,
-        amountBaseUnits: wrfToBaseUnits(amount),
-        nonce,
-        chainId,
-        networkId,
-      }, this.signingAccount);
-      const result = await walletService.sendSignedTransaction(payload);
-
-      return result.txHash;
-    } catch (error) {
-      console.error('Custom wallet transaction failed:', error);
       throw error;
     }
   }
@@ -455,7 +409,6 @@ export class CustomWalletProvider extends BaseWalletProvider {
       'connect',
       'disconnect',
       'getBalance',
-      'sendTransaction',
       'signMessage',
       'signLoginChallenge',
       'switchChain',

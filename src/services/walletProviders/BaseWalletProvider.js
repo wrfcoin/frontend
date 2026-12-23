@@ -78,15 +78,6 @@ export class BaseWalletProvider {
   }
 
   /**
-   * Send transaction
-   * @param {Object} transaction Transaction object
-   * @returns {Promise<string>} Transaction hash
-   */
-  async sendTransaction(transaction) {
-    throw new Error('sendTransaction() must be implemented by wallet provider');
-  }
-
-  /**
    * Sign message
    * @param {string} message Message to sign
    * @returns {Promise<string>} Signature
@@ -140,7 +131,6 @@ export class BaseWalletProvider {
       'connect',
       'disconnect',
       'getBalance',
-      'sendTransaction',
       'signMessage',
       'switchChain',
     ];

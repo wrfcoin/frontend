@@ -9,8 +9,6 @@
  * "Coming soon (post-testnet)" panel. The underlying mock components are kept
  * in the tree (unrendered) so they can be re-enabled once the backend exposes
  * the missing per-token-balance and fiat-price endpoints.
- *
- * @see NewWalletPage.jsx for usage / gating.
  */
 
 import React from 'react';

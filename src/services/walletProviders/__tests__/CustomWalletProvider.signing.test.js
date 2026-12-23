@@ -12,8 +12,6 @@ const address = '0x3f995ceb27e8177077dbed8b1e4f696af74da492';
 const walletManager = { currentWallet: null };
 const walletService = {
   getBalance: jest.fn(),
-  getNonce: jest.fn(),
-  sendSignedTransaction: jest.fn(),
 };
 
 await jest.unstable_mockModule('../../../utils/walletUtils.ts', () => ({ walletManager }));
@@ -70,7 +68,7 @@ describe('CustomWalletProvider signing boundary', () => {
     walletManager.currentWallet = null;
   });
 
-  it('marks a legacy address receive-only and refuses to send', async () => {
+  it('marks a legacy address receive-only', async () => {
     const provider = new CustomWalletProvider({
       chainId: '777',
       networkId: 'testnet',
@@ -79,8 +77,6 @@ describe('CustomWalletProvider signing boundary', () => {
 
     expect(connected).toMatchObject({ receiveOnly: true });
     expect(connected.notice).toContain('receive-only');
-    await expect(provider.sendTransaction({ to: address, amount: '1' })).rejects.toThrow('receive-only');
-    expect(walletService.sendSignedTransaction).not.toHaveBeenCalled();
   });
 
   describe('signNftCreate is purpose-tagged (frontend#374)', () => {
@@ -171,59 +167,6 @@ describe('CustomWalletProvider signing boundary', () => {
     walletService.getBalance.mockRejectedValueOnce(new Error('node unavailable'));
 
     await expect(provider.getBalance()).rejects.toThrow('node unavailable');
-  });
-
-  it('submits only the client-signed transfer body', async () => {
-    const provider = new CustomWalletProvider({
-      chainId: '777',
-      networkId: 'testnet',
-    });
-    await provider.connect({ address, mnemonic });
-    walletService.getNonce.mockResolvedValueOnce('3');
-    walletService.sendSignedTransaction.mockResolvedValueOnce({ txHash: '0xchainhash' });
-
-    await expect(provider.sendTransaction({
-      to: '0x1111111111111111111111111111111111111111',
-      amount: '1.25',
-    })).resolves.toBe('0xchainhash');
-    expect(walletService.sendSignedTransaction).toHaveBeenCalledWith(expect.objectContaining({
-      from: address,
-      amount: '125000000',
-      nonce: '3',
-      auth_pubkey: 'e96b1c6b8769fdb0b34fbecfdf85c33b053cecad9517e1ab88cba614335775c1',
-      auth_signature: expect.stringMatching(/^[0-9a-f]{128}$/),
-    }));
-  });
-
-  it('refuses to sign when chain or network identity is unset', async () => {
-    const build = Reflect.get(globalThis, '__VITE_ENV__');
-    Reflect.set(globalThis, '__VITE_ENV__', {});
-    try {
-      const provider = new CustomWalletProvider();
-      await provider.connect({ address, mnemonic });
-      walletService.getNonce.mockResolvedValueOnce('3');
-
-      await expect(provider.sendTransaction({
-        to: '0x1111111111111111111111111111111111111111',
-        amount: '1.25',
-      })).rejects.toThrow('signing identity is not configured');
-      expect(walletService.sendSignedTransaction).not.toHaveBeenCalled();
-    } finally {
-      Reflect.set(globalThis, '__VITE_ENV__', build);
-    }
-  });
-
-  it('refuses to sign for a pair that is not this build\'s network (Codex #152)', async () => {
-    for (const config of [{ chainId: '888', networkId: 'testnet' }, { chainId: '777', networkId: 'mainnet' }, { chainId: '111', networkId: 'mainnet' }]) {
-      const provider = new CustomWalletProvider(config);
-      await provider.connect({ address, mnemonic });
-      walletService.getNonce.mockResolvedValueOnce('3');
-      await expect(provider.sendTransaction({
-        to: '0x1111111111111111111111111111111111111111',
-        amount: '1.25',
-      })).rejects.toThrow('Wrong signing network');
-    }
-    expect(walletService.sendSignedTransaction).not.toHaveBeenCalled();
   });
 
   describe('getLoginIdentity (backend#1205 ed25519 login)', () => {

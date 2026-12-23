@@ -191,18 +191,6 @@ export class WalletProviderManager {
   }
 
   /**
-   * Send transaction using active provider
-   * @param {Object} transaction Transaction object
-   * @returns {Promise<string>} Transaction hash
-   */
-  async sendTransaction(transaction) {
-    if (!this.activeProvider) {
-      throw new Error('No wallet connected');
-    }
-    return await this.activeProvider.sendTransaction(transaction);
-  }
-
-  /**
    * Sign message using active provider
    * @param {string} message Message to sign
    * @returns {Promise<string>} Signature
