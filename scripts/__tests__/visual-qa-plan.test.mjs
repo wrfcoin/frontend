@@ -15,7 +15,8 @@ test('every public navigation path is in the visual QA plan', () => {
   assert.ok(navPaths.length >= 10, `expected the public nav list, found ${navPaths.length} paths`);
   const planned = new Set(ROUTES.map(r => r.route));
   for (const p of [...navPaths, ...nonMenu]) {
-    const concrete = p.includes(':') ? PARAM_ROUTE_EXAMPLES[p] : p;
+    // A link to a heading (/policies#terms) is covered by the page it is on.
+    const concrete = p.includes(':') ? PARAM_ROUTE_EXAMPLES[p] : p.split('#')[0];
     if (p === '/earn') continue; // alias of /connect-station, same page
     assert.ok(concrete, `no example route for parameterised path ${p}`);
     assert.ok(planned.has(concrete), `${p} (${concrete}) is not in ROUTES`);

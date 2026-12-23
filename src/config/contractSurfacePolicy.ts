@@ -59,6 +59,8 @@ export function isWalletSendEnabled(
  */
 const PUBLIC_TESTNET_CORE_PATHS = new Set([
   '/',
+  // The four policy texts on one page, static. The four old addresses only redirect to their heading on it.
+  '/policies',
   '/terms',
   '/privacy',
   '/api-terms',

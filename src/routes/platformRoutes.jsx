@@ -69,10 +69,11 @@ export default function platformRoutes() {
     <Route path="/resources" element={<PageWrapper tabType="resources"><Resources /></PageWrapper>} />
     <Route path="/resources/wiki" element={<PageWrapper tabType="resources"><WikiDocs /></PageWrapper>} />
     {FEATURES.developer && <Route path="/developer" element={<PageWrapper tabType="resources"><DeveloperPortal /></PageWrapper>} />}
-    <Route path="/terms" element={<PageWrapper tabType="resources"><PublicPolicyPage /></PageWrapper>} />
-    <Route path="/privacy" element={<PageWrapper tabType="resources"><PublicPolicyPage /></PageWrapper>} />
-    <Route path="/api-terms" element={<PageWrapper tabType="resources"><PublicPolicyPage /></PageWrapper>} />
-    <Route path="/security" element={<PageWrapper tabType="resources"><PublicPolicyPage /></PageWrapper>} />
+    <Route path="/policies" element={<PageWrapper tabType="resources"><PublicPolicyPage /></PageWrapper>} />
+    <Route path="/terms" element={<DeprecatedRedirect to="/policies#terms" keepQuery />} />
+    <Route path="/privacy" element={<DeprecatedRedirect to="/policies#privacy" keepQuery />} />
+    <Route path="/api-terms" element={<DeprecatedRedirect to="/policies#api-terms" keepQuery />} />
+    <Route path="/security" element={<DeprecatedRedirect to="/policies#security" keepQuery />} />
     <Route path="/downloads" element={<PageWrapper tabType="resources"><PublicDownloadsPage /></PageWrapper>} />
     <Route path="/docs" element={<DeprecatedRedirect to="/downloads" />} />
     {/* Mainnet launch status (2026-12-15 mainnet sprint): static, reads nothing over the network */}

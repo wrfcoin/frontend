@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { usePublicTestnetStats } from '../hooks/usePublicTestnetStats';
-import { getPublicNavEntries, isPasskeyWalletEnabled, isStatusPageEnabled } from '../config/publicNavigation';
+import { PUBLIC_POLICY_LINKS, getPublicNavEntries, isPasskeyWalletEnabled, isStatusPageEnabled } from '../config/publicNavigation';
 import { isPublicReadonlyEnabled } from '../config/contractSurfacePolicy';
 import { MAINNET_FACTS, MAINNET_STATUS_PATH } from '../config/mainnetFacts';
 import { NETWORK_NAME, OTHER_NETWORK_LABEL, OTHER_NETWORK_URL, WRFCOIN_CHAIN_ID } from '../config/network';
@@ -28,7 +28,6 @@ export default function PublicMainnetHomePage() {
     isPasskeyWalletEnabled(import.meta.env?.VITE_ENABLE_PASSKEY_WALLET),
   );
   const mainLinks = entries.filter(e => e.group === 'main' && e.path !== '/');
-  const policyLinks = entries.filter(e => e.group === 'legal');
   const published = path => mainLinks.some(e => e.path === path);
   const statusPath = isStatusPageEnabled(import.meta.env?.VITE_ENABLE_STATUS_PAGE) ? '/status' : null;
 
@@ -132,7 +131,7 @@ export default function PublicMainnetHomePage() {
 
       <nav className="public-testnet__links" aria-label="Site policies">
         {statusPath && <Link to={statusPath}>Network status</Link>}
-        {policyLinks.map(entry => <Link key={entry.path} to={entry.path}>{entry.name}</Link>)}
+        {PUBLIC_POLICY_LINKS.map(entry => <Link key={entry.path} to={entry.path}>{entry.name}</Link>)}
       </nav>
     </div>
   );

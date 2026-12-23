@@ -27,7 +27,7 @@ const profiles = opt('--profile') ? [opt('--profile')] : Object.keys(PROFILES);
 const keepDist = opt('--dist');
 const distRoot = keepDist ? path.resolve(keepDist) : fs.mkdtempSync(path.join(os.tmpdir(), 'built-networks-'));
 const WIDTHS = [{ name: '390', width: 390, height: 850 }, { name: '1366', width: 1366, height: 850 }];
-const PAGES = ['/terms', '/privacy', '/api-terms', '/security', '/', '/onboarding', '/earn', '/connect-station', '/wallet', '/wallet/passkey', '/downloads', '/mainnet', '/map',
+const PAGES = ['/policies', '/terms', '/privacy', '/api-terms', '/security', '/', '/onboarding', '/earn', '/connect-station', '/wallet', '/wallet/passkey', '/downloads', '/mainnet', '/map',
   '/explore', '/search', '/nodes', '/status', '/forecasters', '/competitions', '/challenges', '/duels',
   '/governance/public', '/weather/forecast', '/forecast/new', '/forecast-check', '/forecast-skill', '/coverage', '/faucet/bond-grants'];
 // With the API down, the leaderboard is not served (it needs the capabilities answer) and a proof card is only a notice.

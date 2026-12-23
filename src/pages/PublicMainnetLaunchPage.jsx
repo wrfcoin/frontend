@@ -198,7 +198,7 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
           Keep wallet addresses, receipts, station IDs, locations, screenshots and secrets private.
         </p>
         <p className="ml-muted ml-contact">
-          Report security concerns privately through the <Link className="fc-guide" to="/security">security policy</Link>.
+          Report security concerns privately through the <Link className="fc-guide" to="/policies#security">security policy</Link>.
           {' '}View the source at <a className="fc-guide" href="https://github.com/wrfcoin" target="_blank" rel="noreferrer">github.com/wrfcoin</a>.
         </p>
       </WrfCard>

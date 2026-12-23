@@ -47,11 +47,16 @@ export const PUBLIC_NAV_ENTRIES: readonly PublicNavEntry[] = [
   { name: 'Connect a station', path: '/connect-station', icon: 'bi-broadcast-pin', group: 'main', description: 'Link your weather station to your wallet.' },
   { name: 'Mainnet', path: '/mainnet', icon: 'bi-flag', group: 'main', description: 'Mainnet timing under review. status, how WRF is earned, and launch documents. No sale.' },
   { name: 'Downloads', path: '/downloads', icon: 'bi-download', group: 'main', description: 'What you can install, where it works, and how to verify it.' },
-  { name: 'Terms', path: '/terms', icon: 'bi-file-text', group: 'legal', description: 'Terms of use.' },
-  { name: 'Privacy', path: '/privacy', icon: 'bi-shield-lock', group: 'legal', description: 'Privacy notice.' },
-  { name: 'API terms', path: '/api-terms', icon: 'bi-file-code', group: 'legal', description: 'Terms for the public API.' },
-  { name: 'Security', path: '/security', icon: 'bi-shield-check', group: 'legal', description: 'Security policy and reporting.' },
+  { name: 'Policies', path: '/policies', icon: 'bi-shield-check', group: 'legal', description: 'Terms, privacy, API terms, and how to report a security problem.' },
 ];
+
+/** The four policies, each a heading (`id`) on /policies: the named links in the page footers and on the page itself. */
+export const PUBLIC_POLICY_LINKS = [
+  { id: 'terms', name: 'Terms', path: '/policies#terms' },
+  { id: 'privacy', name: 'Privacy', path: '/policies#privacy' },
+  { id: 'api-terms', name: 'API terms', path: '/policies#api-terms' },
+  { id: 'security', name: 'Security', path: '/policies#security' },
+] as const;
 
 /**
  * The passkey wallet flag as features.ts reads it (VITE_ENABLE_PASSKEY_WALLET, exact "true" only), for
@@ -121,6 +126,10 @@ export function publicNavEntriesFor(passkeyWalletEnabled: boolean, mainnet = IS_
 /** Public routes that are intentionally not menu entries (passkey flag off), with the reason. */
 export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/explorer': 'redirects to /explore?tab=blocks (same page; one menu entry, frontend#561)',
+  '/terms': 'redirects to its heading on /policies (old link; same text)',
+  '/privacy': 'redirects to its heading on /policies (old link; same text)',
+  '/api-terms': 'redirects to its heading on /policies (old link; same text)',
+  '/security': 'redirects to its heading on /policies (old link, also named in security.txt; same text)',
   '/docs': 'redirects to /downloads (keeps old docs links from ending in a 404)',
   '/weather/station/:stationId': 'detail page reached from the map and lists, not a destination',
   '/earn': 'alias of /connect-station (same page)',
@@ -162,6 +171,7 @@ export function allPublicPolicyPaths(): string[] {
     ...PUBLIC_READONLY_PATHS,
     ...PUBLIC_ONBOARDING_PATHS,
     '/',
+    '/policies',
     '/terms',
     '/privacy',
     '/api-terms',

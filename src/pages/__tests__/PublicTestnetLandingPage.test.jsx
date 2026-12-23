@@ -150,10 +150,10 @@ describe('PublicTestnetLandingPage', () => {
       '/connect-station',
       '/mainnet',
       '/downloads',
-      '/terms',
-      '/privacy',
-      '/api-terms',
-      '/security',
+      '/policies#terms',
+      '/policies#privacy',
+      '/policies#api-terms',
+      '/policies#security',
     ]);
     // The one link off the site: the support guide, readable without an account.
     expect(hrefs.filter(href => !href.startsWith('/'))).toEqual([HELP_GUIDE_URL]);
@@ -180,7 +180,7 @@ describe('PublicTestnetLandingPage', () => {
     const hrefs = screen
       .getAllByRole('link')
       .map(link => link.getAttribute('href'));
-    expect(hrefs).toEqual(['/mainnet', HELP_GUIDE_URL, '/mainnet', '/downloads', '/terms', '/privacy', '/api-terms', '/security']);
+    expect(hrefs).toEqual(['/mainnet', HELP_GUIDE_URL, '/mainnet', '/downloads', '/policies#terms', '/policies#privacy', '/policies#api-terms', '/policies#security']);
     // No /onboarding route on this build, so no faucet link either, and no forecast call to action.
     expect(screen.queryByTestId('landing-faucet')).toBeNull();
     expect(screen.queryByTestId('landing-forecast-cta')).toBeNull();
