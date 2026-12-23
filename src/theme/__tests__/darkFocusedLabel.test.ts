@@ -27,6 +27,6 @@ describe('dark theme: label of the focused field', () => {
   });
   it('a field with an error keeps the error colour while focused', () => {
     // Same strength as the focus rule and after it, so it wins.
-    expect(root?.variants.at(-1)).toEqual({ props: { error: true }, style: { '&.Mui-error': { color: error } } });
+    expect(root?.variants.slice(-1)[0]).toEqual({ props: { error: true }, style: { '&.Mui-error': { color: error } } });
   });
 });
