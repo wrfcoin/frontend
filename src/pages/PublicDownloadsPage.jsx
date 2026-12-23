@@ -198,9 +198,9 @@ function CardHead({ icon, title, badge }) {
  */
 function WindowsSigningStatus() {
   return (
-        <span className="dl-signing-pending" data-testid="windows-node-signing-pending">
+    <span className="dl-signing-pending" data-testid="windows-node-signing-pending">
           The Windows installers are unsigned for now. <a href={LINKS.signPath} target="_blank" rel="noopener noreferrer">SignPath Foundation</a>, which offers free code signing for open-source projects, will review us again once the project has more users. You can compare the file identity against <span className="dl-mono">SHA256SUMS</span>.
-        </span>
+    </span>
   );
 }
 
@@ -273,8 +273,8 @@ function WindowsNode({ state, artifact }) {
         <ExternalLink className="dl-link" href={LINKS.windowsJoin}>Windows testnet walkthrough</ExternalLink>
       </div>
       <WrfAlert severity="info" role="note" className="dl-alert" data-testid="windows-node-unsigned">
-        This is a testnet preview and the installer is not code-signed yet, so Windows may say it protected your PC and Microsoft Defender may flag it. A matching hash proves this is the file we published, not that it is harmless. If Windows warns you, stop before running setup.
-        {' '}If Defender quarantines it, leave it there: <strong>do not add an antivirus exclusion or turn Defender off</strong>. Wait for a reviewed build. You can <a href={LINKS.reportBug} target="_blank" rel="noopener noreferrer">tell us</a> on the public Testnet tracker. Leave out account details.
+        This is a testnet preview and the installer is not code-signed yet, so Windows may say it protected your PC and Microsoft Defender may flag it. A matching hash proves this is the file we published, not that it is harmless. If the hash matched, choose <strong>More info</strong>, then <strong>Run anyway</strong>.
+        {' '}If Defender quarantines it, leave it there: <strong>do not add an antivirus exclusion or turn Defender off</strong>. Update Defender, download again and check the hash. If it is still flagged, wait for a newer build and <a href={LINKS.reportBug} target="_blank" rel="noopener noreferrer">tell us</a> on the public Testnet tracker. Leave out account details.
         <WindowsSigningStatus />
       </WrfAlert>
       <ExternalLink className="dl-link" href={LINKS.windowsGuide}>Windows node guide</ExternalLink>
