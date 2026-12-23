@@ -77,7 +77,7 @@ Routes are extracted from `App.jsx`. The "Feature Flag" column shows the guard f
 |---|---|---|---|---|
 | `/weather/home` | WeatherContributorHome | always | weather | active |
 | `/weather/dashboard` | WeatherContributorDashboard | always | weather | active |
-| `/weather/onboarding` | SensorOnboardingWizard | always | weather | active |
+| `/weather/onboarding` | `<Navigate to="/connect-station" />` | always | weather | redirect |
 | `/weather/station/:stationId` | StationReportPage | always | weather | active |
 | `/pop` | PopDashboard | always | pop | active |
 | `/pop/submit` | EnhancedEnvironmentalDataForm | always | pop | active |
@@ -171,10 +171,10 @@ Routes are extracted from `App.jsx`. The "Feature Flag" column shows the guard f
 
 | Route Pattern | Component | Feature Flag | Module | Status |
 |---|---|---|---|---|
-| `/weather/onboarding` | SensorOnboardingWizard | always | weather | active |
+| `/weather/onboarding` | `<Navigate to="/connect-station" />` | always | weather | redirect |
 | `/onboarding` | EasyOnboardingSection | `mobile` | onboarding | active (non-MVP) |
-| `/onboarding/qr` | QRScannerSetup | `advancedOnboarding` | advanced-onboarding | active |
-| `/onboarding/auto-detect` | AutoDetectWizard | `advancedOnboarding` | advanced-onboarding | active |
+| `/onboarding/qr` | `<Navigate to="/connect-station" />` | `advancedOnboarding` | advanced-onboarding | redirect |
+| `/onboarding/auto-detect` | `<Navigate to="/connect-station" />` | `advancedOnboarding` | advanced-onboarding | redirect |
 | `/onboarding/streak-shield` | StreakShieldManager | `advancedOnboarding` | advanced-onboarding | active |
 
 ### ZK Verification

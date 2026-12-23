@@ -13,7 +13,6 @@ await jest.unstable_mockModule('react-router', () => ({
 }));
 
 const { StationStep } = await import('../ConnectStationPage');
-const { StationNamer } = await import('../../components/Onboarding/ManualSetupFlow');
 const { STATION_NAME_PUBLIC_NOTICE } = await import('../../config/stationNamePublicNotice');
 
 const EMPTY_FORM = {
@@ -56,11 +55,5 @@ describe('station name is public notice', () => {
     );
     expect(screen.getByText(STATION_NAME_PUBLIC_NOTICE)).toBeTruthy();
     expectNoticeDescribes(screen.getByLabelText('Station name'));
-  });
-
-  it('Manual setup flow: on the station-naming field', () => {
-    render(<StationNamer name="" onNameChange={() => undefined} />);
-    expect(screen.getByText(STATION_NAME_PUBLIC_NOTICE)).toBeTruthy();
-    expectNoticeDescribes(screen.getByPlaceholderText('e.g., Rooftop Weather Station'));
   });
 });
