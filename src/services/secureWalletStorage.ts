@@ -86,12 +86,17 @@ export function getSecureImportedWallet<T = Record<string, unknown>>(): T | null
   return decryptPayload<T>(sessionStorage.getItem(IMPORTED_KEY));
 }
 
-/** A wallet was removed from this browser: its address and public key leave this tab too. Any other wallet stays. */
+/**
+ * A wallet was removed from this browser: its address and public key leave this tab too. Any other wallet stays, and so
+ * does an old record with the same address, which may be the only copy: it goes back to where it was, never away.
+ */
 export function forgetWalletInTab(address: string): void {
   if (!canUseStorage()) return;
   for (const key of [WALLET_KEY, IMPORTED_KEY]) {
     const copy = decryptPayload<{ address?: unknown }>(sessionStorage.getItem(key));
-    if (String(copy?.address ?? '').toLowerCase() === address.toLowerCase()) sessionStorage.removeItem(key);
+    if (String(copy?.address ?? '').toLowerCase() !== address.toLowerCase()) continue;
+    if (!isOldWalletRecord(copy)) sessionStorage.removeItem(key);
+    else try { returnOldWalletRecord(); } catch { /* The browser refuses: the tab keeps it. */ }
   }
 }
 

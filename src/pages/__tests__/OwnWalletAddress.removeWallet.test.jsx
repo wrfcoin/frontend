@@ -110,6 +110,16 @@ describe('wallet page: remove the 12-word wallet from this browser', () => {
     expect(holdsNoPhraseWallet()).toBe(true);
   });
 
+  it.each([
+    ['created, without words', { type: 'created', address: ADDRESS }],
+    ['with words', { type: 'imported', address: ADDRESS, mnemonic: 'invented words, not a wallet' }],
+  ])('an old record with the same address, only in this tab (%s): it is written back, not deleted', async (_kind, old) => {
+    setSecureWallet(old);
+    await removeIt();
+    expect(localStorage.getItem('wrfcoin_wallet') === JSON.stringify(old)).toBe(true);
+    expect(holdsNoPhraseWallet()).toBe(false);
+  });
+
   it('another wallet in this tab stays', async () => {
     setSecureWallet({ address: OTHER_WALLET, publicKey: 'ab'.repeat(32) });
     await removeIt();
