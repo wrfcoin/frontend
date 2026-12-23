@@ -99,3 +99,16 @@ body.light-mode .pf-hero--empty { background: var(--pf-bg-secondary); }
   .pf-day__temps { grid-column: 4; grid-row: 1; margin: 0; text-align: right; align-self: end; }
   .pf-day__pop { grid-column: 4; grid-row: 2; justify-self: end; margin: 0; align-self: start; }
 }
+
+/* Official warnings card */
+.pf-warn { display: grid; gap: 12px; color: var(--pf-text); }
+.pf-warn a { color: var(--pf-info); }
+.pf-warn p { margin: 0; }
+.pf-warn h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.pf-warn-signup { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--pf-border); }
+.pf-warn-line { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 0.875rem; }
+.pf-warn-line label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+.pf-warn-topic { align-items: flex-end; margin-top: 8px; }
+.pf-warn ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.pf-warn li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.875rem; }
+.pf-warn li span { overflow-wrap: anywhere; }

@@ -90,12 +90,12 @@ it('pairs day and night periods into 7-day cards and keeps the 24-hour section',
   expect(screen.getByRole('region', { name: 'Next 24 hours' })).toHaveTextContent('Now');
 });
 
-it('makes exactly three requests per search and none afterwards (no polling)', async () => {
+it('makes exactly four requests per search and none afterwards (no polling)', async () => {
   mockFetch();
   await search();
-  await waitFor(() => expect(calls.length).toBe(3));
+  await waitFor(() => expect(calls.length).toBe(4));
   await new Promise(resolve => setTimeout(resolve, 50));
-  expect(calls.length).toBe(3);
-  expect(calls.every(u => u.startsWith('/api/weather/'))).toBe(true);
+  expect(calls.length).toBe(4);
+  expect(calls.every(u => /^\/api\/(weather|area-warnings)\//.test(u))).toBe(true);
   expect(JSON.stringify(calls)).not.toMatch(/37\.87|122\.27/);
 });

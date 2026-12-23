@@ -63,6 +63,9 @@ export const ROUTES = [
 
 export const SCENARIOS = [
   { name: 'forecast-filled', route: '/weather/forecast', note: 'coordinates entered, stubbed NOAA proxy' },
+  { name: 'forecast-warnings', route: '/weather/forecast', note: 'official warnings card: one in force, sign-up, one area switched on' },
+  { name: 'forecast-warnings-clear', route: '/weather/forecast', note: 'official warnings card: none in force at the time of the check' },
+  { name: 'forecast-warnings-failed', route: '/weather/forecast', note: 'official warnings card: the check failed' },
   { name: 'home-dismissed', route: '/', note: 'testnet banner dismissed; chip in the taskbar' },
   { name: 'menu-open', route: '/', note: 'the Start menu opened: every public menu entry' },
   { name: 'downloads-unpublished', route: '/downloads', note: 'the shipped manifest (nothing published)' },
