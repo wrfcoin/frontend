@@ -1,4 +1,8 @@
 import React, { Component } from 'react';
+import { isPartLoadError, siteWasUpdated } from '../../utils/siteUpdated.js';
+import { sendInProgress, subscribeSendInProgress } from '../../services/walletCrypto/sendInProgress';
+
+const NO_ERROR = { hasError: false, error: null, errorInfo: null, updated: false };
 
 /**
  * Error Boundary Component
@@ -7,22 +11,35 @@ import React, { Component } from 'react';
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = {
-      hasError: false,
-      error: null,
-      errorInfo: null,
-    };
+    this.state = { ...NO_ERROR, sending: sendInProgress() };
+  }
+
+  componentDidMount() {
+    this.mounted = true;
+    this.unsubscribe = subscribeSendInProgress(() => this.setState({ sending: sendInProgress() }));
+    this.setState({ sending: sendInProgress() });
+  }
+
+  componentWillUnmount() {
+    this.mounted = false;
+    this.unsubscribe?.();
   }
 
   static getDerivedStateFromError(error) {
     // Update state so the next render will show the fallback UI
-    return { hasError: true, error };
+    return { hasError: true, error, updated: false };
   }
 
   componentDidCatch(error, errorInfo) {
     // Log the error to console
     console.error('Error caught by ErrorBoundary:', error, errorInfo);
     this.setState({ errorInfo });
+
+    if (isPartLoadError(error)) {
+      siteWasUpdated(error).then(updated => {
+        if (updated && this.mounted && this.state.error === error) this.setState({ updated: true });
+      });
+    }
   }
 
   getUserFriendlyMessage(error) {
@@ -32,6 +49,7 @@ class ErrorBoundary extends Component {
 
     // Network errors
     if (
+      isPartLoadError(error) ||
       msg.includes('fetch') ||
       msg.includes('ECONNREFUSED') ||
       msg.includes('NetworkError') ||
@@ -53,7 +71,43 @@ class ErrorBoundary extends Component {
     return 'Something went wrong.';
   }
 
+  // The person reloads, never this page by itself: something may still be open in another part of it.
+  renderUpdated() {
+    const { sending } = this.state;
+    return (
+      <div
+        className="error-boundary"
+        role="alert"
+        style={{
+          padding: 'var(--spacing-lg)',
+          margin: 'var(--spacing-lg)',
+          background: 'var(--bg-color)',
+          border: '1px solid var(--primary-color)',
+          borderRadius: 'var(--border-radius-md)',
+          color: 'var(--text-color)',
+        }}
+      >
+        <h2>The website was updated. Reload the page.</h2>
+        <p>
+          {sending
+            ? 'A transfer is still being sent. You can reload when it is done.'
+            : 'You may have to sign in again.'}
+        </p>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={sending}
+          onClick={this.props.onReload ?? (() => window.location.reload())}
+        >
+          Reload
+        </button>
+      </div>
+    );
+  }
+
   render() {
+    if (this.state.hasError && this.state.updated) return this.renderUpdated();
+
     if (this.state.hasError) {
       const friendlyMessage = this.getUserFriendlyMessage(this.state.error);
 
@@ -95,7 +149,7 @@ class ErrorBoundary extends Component {
           <div style={{ marginTop: 'var(--spacing-md)', display: 'flex', gap: '10px', alignItems: 'center' }}>
             <button
               onClick={() =>
-                this.setState({ hasError: false, error: null, errorInfo: null })
+                this.setState(NO_ERROR)
               }
               style={{
                 background: 'var(--primary-color)',
