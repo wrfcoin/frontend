@@ -1,14 +1,16 @@
 /** @jest-environment jsdom */
 /**
- * Address box on /explore (owner demo 2026-10-31): paste a 0x or wrf address, see the balance and
+ * Address box on /explore/address/:address (owner demo 2026-10-31): paste a 0x or wrf address, see the balance and
  * the earned total from GET /api/public/balance/<0x addr>, with calm Unavailable / Busy states and
  * never a guessed number.
  */
 import React from 'react';
 import '@testing-library/jest-dom/jest-globals';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import AddressLookup, { wrfText } from '../AddressLookup';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { wrfText } from '../AddressLookup';
+import ExploreAddressPage from '../../../pages/ExploreAddressPage';
 import {
   lookupPublicAddress,
   normalizeLookupAddress,
@@ -29,6 +31,18 @@ function backend(body: unknown, status = 200) {
   return calls;
 }
 
+const show = (address: string) => render(
+  <MemoryRouter initialEntries={['/', `/explore/address/${address}`]} initialIndex={1}>
+    <Probe />
+    <Routes>
+      <Route path="/" element={<p>home</p>} />
+      <Route path="/explore/address/:address" element={<ExploreAddressPage />} />
+    </Routes>
+  </MemoryRouter>,
+);
+let at: ReturnType<typeof useLocation>;
+let go: ReturnType<typeof useNavigate>;
+function Probe() { at = useLocation(); go = useNavigate(); return null; }
 function lookUp(value: string) {
   fireEvent.change(screen.getByTestId('address-lookup-input'), { target: { value } });
   fireEvent.click(screen.getByRole('button', { name: /look up/i }));
@@ -104,21 +118,10 @@ describe('address helpers', () => {
   });
 });
 
-describe('<AddressLookup />', () => {
-  it('a payout notification link (/explore?address=0x…) opens with that address looked up', async () => {
-    const calls = backend({ address: LOWER, balance: '1', height: 7, earned: '1' });
-    globalThis.history.pushState({}, '', `/explore?address=${LOWER}`);
-    try {
-      render(<AddressLookup />);
-      await waitFor(() => expect(screen.getByTestId('address-lookup-result')).toBeInTheDocument());
-      expect(calls.some(c => c.url === `/api/public/balance/${LOWER}`)).toBe(true);
-    } finally { globalThis.history.pushState({}, '', '/'); }
-  });
-
+describe('/explore/address/:address', () => {
   it('shows balance and earned total for a wrf address, asking the 0x form with no credential', async () => {
     const calls = backend({ address: LOWER, balance: '1250000000', height: 10114, earned: '37925925888' });
-    render(<AddressLookup />);
-    lookUp(`wrf${HEX}`);
+    show(`wrf${HEX}`);
     await waitFor(() => expect(screen.getByTestId('address-lookup-result')).toBeInTheDocument());
     // One balance read; the only other request is the public notification config (backend#389, no credential).
     const balanceCalls = calls.filter(c => c.url.startsWith('/api/public/balance/'));
@@ -135,26 +138,67 @@ describe('<AddressLookup />', () => {
 
   it('says Unavailable for the earned total when the server does not send it, and keeps the balance', async () => {
     backend({ address: LOWER, balance: '100000000', height: 7 });
-    render(<AddressLookup />);
-    lookUp(`0x${HEX}`);
+    show(`0x${HEX}`);
     await waitFor(() => expect(screen.getByTestId('address-lookup-result')).toBeInTheDocument());
     expect(screen.getByTestId('address-lookup-balance')).toHaveTextContent('1.00000000 WRF');
     expect(screen.getByTestId('address-lookup-earned')).toHaveTextContent('Unavailable');
     expect(screen.getByTestId('address-lookup-earned')).not.toHaveTextContent('0.00000000');
   });
 
-  it('refuses a malformed address without asking the server', () => {
-    const calls = backend({});
-    render(<AddressLookup />);
+  it('refuses a malformed address without asking the server, and keeps the result and its link', async () => {
+    const calls = backend({ address: LOWER, balance: '100000000', height: 7 });
+    show(LOWER);
+    await screen.findByTestId('address-lookup-result');
+    const before = calls.length;
     lookUp('0x1234');
     expect(screen.getByText('Enter 0x or wrf followed by 40 hex characters.')).toBeInTheDocument();
+    expect(calls).toHaveLength(before);
+    expect(at.pathname).toBe(`/explore/address/${LOWER}`);
+    expect(screen.getByTestId('address-lookup-address')).toHaveTextContent(LOWER);
+  });
+
+  it('a malformed address in the path says so and asks nothing', () => {
+    const calls = backend({});
+    show('0x1234');
+    expect(screen.getByTestId('address-lookup-message')).toHaveTextContent('Not an address');
     expect(calls).toHaveLength(0);
+  });
+
+  it('a second address changes the page address with the result; Back returns to the first; Copy gives the one shown', async () => {
+    const second = `0x${'2'.repeat(40)}`;
+    global.fetch = jest.fn(async (input: unknown) => {
+      const address = String(input).split('/').pop();
+      return new Response(JSON.stringify({ address, balance: address === LOWER ? '100000000' : '200000000', height: 7 }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    const writeText = jest.fn(async (_text: string) => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const agrees = async (address: string, balance: string) => {
+      await waitFor(() => expect(screen.getByTestId('address-lookup-balance')).toHaveTextContent(balance));
+      expect(at.pathname).toBe(`/explore/address/${address}`);
+      expect(screen.getByTestId('address-lookup-address').textContent).toBe(address);
+      fireEvent.click(screen.getByRole('button', { name: 'Copy address' }));
+      await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(address));
+    };
+    show(LOWER);
+    await agrees(LOWER, '1.00000000 WRF');
+    lookUp(`wrf${'2'.repeat(40)}`);
+    await agrees(second, '2.00000000 WRF');
+    act(() => go(-1));
+    await agrees(LOWER, '1.00000000 WRF');
+    act(() => go(-1));
+    expect(at.pathname).toBe('/');
+  });
+
+  it('Try again asks once more after the node did not answer', async () => {
+    const calls = backend({ success: false, error: { code: 'UPSTREAM_ERROR' } }, 502);
+    show(LOWER);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
   });
 
   it('says Unavailable (switched off) when the public read is off (404)', async () => {
     backend({ error: 'Not found' }, 404);
-    render(<AddressLookup />);
-    lookUp(`0x${HEX}`);
+    show(`0x${HEX}`);
     await waitFor(() => expect(screen.getByTestId('address-lookup-message')).toHaveTextContent('Unavailable'));
     expect(screen.getByTestId('address-lookup-message')).toHaveTextContent('switched off');
     expect(screen.queryByText(/WRF/)).toBeNull();
@@ -162,15 +206,13 @@ describe('<AddressLookup />', () => {
 
   it('says Busy on a rate limit', async () => {
     backend({ success: false, error: { code: 'RATE_LIMITED' } }, 429);
-    render(<AddressLookup />);
-    lookUp(`0x${HEX}`);
+    show(`0x${HEX}`);
     await waitFor(() => expect(screen.getByTestId('address-lookup-message')).toHaveTextContent('Busy'));
   });
 
   it('says Unavailable when the node cannot answer, never a zero', async () => {
     backend({ success: false, error: { code: 'UPSTREAM_ERROR' } }, 502);
-    render(<AddressLookup />);
-    lookUp(`0x${HEX}`);
+    show(`0x${HEX}`);
     await waitFor(() => expect(screen.getByTestId('address-lookup-message')).toHaveTextContent('did not answer'));
     expect(screen.queryByText(/0\.00000000/)).toBeNull();
   });

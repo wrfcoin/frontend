@@ -19,7 +19,7 @@ export function readFixture(name) {
 
 /** Everything the stubs serve, built once per run. */
 // The build's chain and network (run.mjs passes them to Vite): a mainnet capture needs a mainnet challenge.
-const LOGIN_CHAIN = process.env.VITE_WRFCOIN_CHAIN_ID || '777';
+const LOGIN_CHAIN = process.env.VITE_WRFCOIN_CHAIN_ID || '888';
 const LOGIN_NETWORK = process.env.VITE_WRFCOIN_NETWORK_ID || 'testnet';
 
 export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_CHAIN, networkId = LOGIN_NETWORK }) {
@@ -37,7 +37,10 @@ export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_
       `URI: ${origin}`, 'Version: 1', 'Scheme: ed25519', `Chain ID: ${chainId}`, `Network: ${networkId}`, `Nonce: ${nonce}`, `Issued At: ${issued.toISOString()}`, `Expiration Time: ${expiry.toISOString()}`].join('\n');
   };
 
-  const BLOCKS = Array.from({ length: 25 }, (_, i) => ({ height: 44812 - i, hash: `0x${hex(64)}`, previousHash: `0x${hex(64)}`, timestamp: iso(60_000 + i * 77_000), transactions: [3, 0, 1, 7, 2, 0, 4, 1, 0, 12][i % 10] }));
+  // One tip for every page, and hashes that link: each block names the one before it.
+  const TIP = 44812;
+  const blockHashes = Array.from({ length: 26 }, () => `0x${hex(64)}`);
+  const BLOCKS = Array.from({ length: 25 }, (_, i) => ({ height: TIP - i, hash: blockHashes[i], previousHash: blockHashes[i + 1], timestamp: iso(60_000 + i * 77_000), transactions: [3, 0, 1, 7, 2, 4, 0, 1, 0, 12][i % 10] }));
   // Coordinates are coarse (0.1 degree) fixture cells, not any real station.
   const STATIONS = [
     ['Aurora Ridge', 44.9, -93.2, 'active'], ['Birch Hollow', 45.1, -93.4, 'active'], ['Cedar Flats', 44.7, -92.9, 'active'],
@@ -48,7 +51,7 @@ export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_
   // The chain's data-scarcity view (backend /api/weather/coverage-zones over core4 /network/scarcity): synthetic
   // ~2 degree cell centres and counts, no real station.
   const ZONES = {
-    source: 'chain', observedAtHeight: 44812,
+    source: 'chain', observedAtHeight: TIP,
     rule: { gridKm: 222, cellSizeDegrees: 2, minStationDensity: 3, desertBonusMultiplier: 1.5, baselineMultiplier: 1, activationHeight: 3400, active: true },
     zones: [[45, -93, 4], [45, -91, 1], [43, -93, 2], [47, -95, 1], [41, -87, 5], [39, -105, 1], [37, -121, 3]].map(([lat, lng, n]) => ({
       lat, lng, radius: 111, type: n < 3 ? 'sparse' : 'covered', rewardMultiplier: n < 3 ? 1.5 : 1, stationCount: n,
@@ -373,11 +376,11 @@ export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_
   };
   // /explore/tx/:hash (backend GET /api/blockchain/transactions/:hash): an included forecast commit.
   const EXPLORE_TX = 'f0reca57'.replace(/[^0-9a-f]/g, '0').padEnd(64, 'a');
-  const EXPLORE_TX_ANSWER = { success: true, data: { hash: `0x${EXPLORE_TX}`, status: 'included', blockHeight: 44807, txType: 'ForecastCommit', timestamp: iso(7 * 77_000), windowLimited: true } };
+  const EXPLORE_TX_ANSWER = { success: true, data: { hash: `0x${EXPLORE_TX}`, status: 'included', blockHeight: 44807, txType: 'ForecastCommit', timestamp: BLOCKS[TIP - 44807].timestamp, windowLimited: true } };
   // /explore/block/:height (backend GET /api/blockchain/blocks/:height, backend#65 projection): the block
   // holding EXPLORE_TX, with aggregates only (no address, station id or per-identity amount).
   const EXPLORE_BLOCK_ANSWER = {
-    height: 44807, hash: hex(64), previousHash: hex(64), timestamp: Math.floor((Date.now() - 7 * 77_000) / 1000), transactionCount: 4,
+    height: 44807, hash: blockHashes[TIP - 44807].slice(2), previousHash: blockHashes[TIP - 44807 + 1].slice(2), timestamp: Math.floor(Date.parse(BLOCKS[TIP - 44807].timestamp) / 1000), transactionCount: 4,
     transactions: [
       { type: 'ForecastCommit' },
       { type: 'ContributionReveal', payload: { commit_id: PROOF_COMMIT } },
@@ -418,7 +421,7 @@ export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_
     { stationAlias: 'st_41c0de9a7b22', day: dayOf(0), probs: [0, 0, 1000, 6000, 3000, 0, 0, 0], submittedAt: iso(26 * 3_600_000), closesAt: bucketQ('st_41c0de9a7b22', 0, 'today').closesAt, status: 'settled', buckets: BUCKET_LABELS, result: { highC: '12.48', highF: '54.5', bucket: 3, points: 962500, chanceOnOutcome: 6000 } },
     { stationAlias: 'st_7d29a4c1e0b8', day: dayOf(-1), probs: [0, 0, 0, 2000, 6000, 2000, 0, 0], submittedAt: iso(50 * 3_600_000), closesAt: iso(40 * 3_600_000), status: 'settled', buckets: BUCKET_LABELS, result: { highC: '13.9', highF: '57.0', bucket: 4, points: 940000, chanceOnOutcome: 6000 } },
   ] };
-  return { BUCKET_STATUS, BUCKET_QUESTIONS, BUCKET_LEADERS, BUCKET_MINE, EXPLORE_TX, EXPLORE_TX_ANSWER, EXPLORE_BLOCK_ANSWER, NETWORK_NODES, NETWORK_STATUS, PEER, jwtFor, challengeFor, BLOCKS, STATIONS, ZONES, LEADERBOARD, PROPOSALS, TREASURY, CURRENT, hourly, daily, wallet, OBSERVATIONS, SUBMISSIONS, PROFILE, FORECASTERS, FORECASTERS_EMPTY, FORECASTER, COMPETITIONS, COMPETITION, BOND_GRANTS, PROOF_COMMIT, PROOF_CARD, WOLFRAM_ANSWER, CALIBRATION, FORECAST_CHECK, FORECAST_CHECK_EMPTY, MY_FORECASTS, CHALLENGE_CODE, CHALLENGE: challengeFor_, TEAM_CHALLENGE, DUEL_ID, DUELS, DUEL_DECIDED, downloadsManifest: readFixture('downloads-manifest.json') };
+  return { TIP, chainId, BUCKET_STATUS, BUCKET_QUESTIONS, BUCKET_LEADERS, BUCKET_MINE, EXPLORE_TX, EXPLORE_TX_ANSWER, EXPLORE_BLOCK_ANSWER, NETWORK_NODES, NETWORK_STATUS, PEER, jwtFor, challengeFor, BLOCKS, STATIONS, ZONES, LEADERBOARD, PROPOSALS, TREASURY, CURRENT, hourly, daily, wallet, OBSERVATIONS, SUBMISSIONS, PROFILE, FORECASTERS, FORECASTERS_EMPTY, FORECASTER, COMPETITIONS, COMPETITION, BOND_GRANTS, PROOF_COMMIT, PROOF_CARD, WOLFRAM_ANSWER, CALIBRATION, FORECAST_CHECK, FORECAST_CHECK_EMPTY, MY_FORECASTS, CHALLENGE_CODE, CHALLENGE: challengeFor_, TEAM_CHALLENGE, DUEL_ID, DUELS, DUEL_DECIDED, downloadsManifest: readFixture('downloads-manifest.json') };
 }
 
 /**
@@ -543,7 +546,7 @@ export async function installRoutes(page, fx, options = {}) {
     if (/^\/api\/weather\/forecast\//.test(p)) return json(route, { forecast: { periods: url.search.includes('hourly') ? fx.hourly : fx.daily } });
     if ((m = /^\/api\/wallet\/(0x[0-9a-fA-F]{40})\/session-keys$/.exec(p))) {
       const owner = m[1].toLowerCase();
-      return json(route, { success: true, data: { owner, feature_active: sessionKeysMode === 'on', next_height: 48913, next_registration_nonce: (fx.sessionKeyRecords.get(owner) || []).length, chain_id: '777', session_keys: sessionKeysMode === 'on' ? (fx.sessionKeyRecords.get(owner) || []) : [] } });
+      return json(route, { success: true, data: { owner, feature_active: sessionKeysMode === 'on', next_height: 48913, next_registration_nonce: (fx.sessionKeyRecords.get(owner) || []).length, chain_id: fx.chainId, session_keys: sessionKeysMode === 'on' ? (fx.sessionKeyRecords.get(owner) || []) : [] } });
     }
     if (p === '/api/wallet/session-keys' && req.method() === 'POST') {
       if (sessionKeysMode !== 'on') return json(route, { ok: false, error: { code: 'FEATURE_NOT_ACTIVE', message: 'session_keys is not active' } }, 503);
@@ -622,7 +625,7 @@ export async function installRoutes(page, fx, options = {}) {
         cannotJoinBecause: exact ? 'This station\'s public position on the chain is more exact than 0.1 degree, so it cannot join the archive.' : null,
         stoppedByHand: false, stationChanged: archiveMode === 'changed', firstArchivedDay: running ? new Date((nowS + 82_800) * 1000).toISOString().slice(0, 10) : null,
         notice: { kind: 'website', version: '1', sha256: createHash('sha256').update(paragraphs.join('\n\n')).digest('hex'), paragraphs },
-        sign: { chainId: '777', networkId: 'testnet', stationId: ARCHIVE_STATION.id, ownerAddress: fx.lastLoginAddress, counter: yes ? 2 : 1, maxValiditySeconds: 600, serverTime: nowS } });
+        sign: { chainId: fx.chainId, networkId: 'testnet', stationId: ARCHIVE_STATION.id, ownerAddress: fx.lastLoginAddress, counter: yes ? 2 : 1, maxValiditySeconds: 600, serverTime: nowS } });
     }
     if (/^\/api\/stations\/[^/]+\/reading-check$/.test(p)) {
       // Owner only on the real backend: 404 while off, 401 without the wallet session token.
@@ -729,7 +732,7 @@ export async function installRoutes(page, fx, options = {}) {
     if ((m = /^\/api\/public\/balance\/(0x[0-9a-fA-F]{40})$/.exec(p))) {
       if (publicBalanceMode === 'off') return json(route, { error: 'Not found' }, 404);
       // A house-node payout account after two paid epochs (2 x 189.62962944 WRF).
-      return json(route, { address: m[1].toLowerCase(), balance: '37925925888', height: 10114, earned: '37925925888' });
+      return json(route, { address: m[1].toLowerCase(), balance: '37925925888', height: fx.TIP, earned: '37925925888' });
     }
     if (p === '/api/integrations/wolfram/reading-check' && req.method() === 'POST') return json(route, fx.WOLFRAM_ANSWER);
     if ((m = /^\/api\/calibration-certificates\/station\/(st_[0-9a-f]{12})$/.exec(p))) {

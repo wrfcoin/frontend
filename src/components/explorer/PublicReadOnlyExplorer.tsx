@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link as RouterLink, Navigate, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
@@ -8,7 +9,6 @@ import LinkIcon from '@mui/icons-material/Link';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { WrfCard } from '../DesignSystem/WrfCard';
 import { WrfTooltip } from '../DesignSystem/WrfTooltip';
-import { WrfStatCard } from '../DesignSystem/WrfStatCard';
 import { WrfBadge } from '../DesignSystem/WrfBadge';
 import { WrfButton } from '../DesignSystem/WrfButton';
 import { WrfEmptyState } from '../DesignSystem/WrfEmptyState';
@@ -16,16 +16,17 @@ import { WrfSkeleton } from '../DesignSystem/WrfSkeleton';
 import { palette, spacingScale, borderRadiusScale } from '../DesignSystem/tokens';
 import { publicReadonlyApi } from '../../config/publicReadonlyApi';
 import { NETWORK_NAME, WRFCOIN_CHAIN_ID } from '../../config/network';
-import AddressLookup from './AddressLookup';
+import { resolvePublicSearch } from '../../services/publicSearch';
+import ExploreSearch from './ExploreSearch';
 
 /**
  * The public block explorer (/explore; /explorer redirects here).
  *
  * One read of the 25 most recent blocks from the public edge, shown as
- * cards (frontend#561): height, local time, transaction count, short hash
- * with copy, and a permalink to the card. Nothing here is fabricated: a
- * field the API did not send renders as "unavailable". Above the blocks, an
- * address box (AddressLookup) shows an address's balance and earned total.
+ * rows: a link to the block, transaction count, local time, and its hash and
+ * link to copy. Nothing here is fabricated: a
+ * field the API did not send renders as "unavailable". Above the blocks,
+ * one search box (ExploreSearch) opens a transaction, an address or a block.
  */
 
 type BlockRow = Record<string, unknown>;
@@ -141,114 +142,64 @@ const CopyButton: React.FC<{ text: string; label: string; icon?: React.ReactNode
   );
 };
 
-const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
-  <Box
-    sx={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: `${spacingScale.sm}px`,
-      minHeight: 32,
-    }}
-  >
-    <Typography
-      component="span"
-      sx={{ fontSize: '0.75rem', fontWeight: 600, color: palette.text.muted, textTransform: 'uppercase', letterSpacing: '0.05em', flexShrink: 0 }}
-    >
-      {label}
-    </Typography>
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: '2px', minWidth: 0, textAlign: 'right' }}>{children}</Box>
-  </Box>
-);
+const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
-export const BlockCard: React.FC<{ block: ExplorerBlock; now?: number }> = ({ block, now }) => {
+/** One recent block: a link to its page, then what the list knows about it. */
+export const RecentBlock: React.FC<{ block: ExplorerBlock; now?: number }> = ({ block, now }) => {
   const date = parseBlockDate(block.timestamp);
-  const heightLabel = block.height === null ? 'unavailable' : block.height.toLocaleString();
-  const anchor = block.height === null ? undefined : `block-${block.height}`;
-  // The block's own page, which looks the block up by height: it still works once the block has left the
-  // recent list (a #block-N anchor on /explore only matched while the card was on screen).
-  const blockPath = block.height === null ? null : `/explore/block/${block.height}`;
-  const permalink =
-    blockPath && typeof window !== 'undefined'
-      ? `${window.location.origin}${blockPath}`
-      : null;
   const relative = relativeTime(date, now);
-
+  const path = block.height === null ? null : `/explore/block/${block.height}`;
+  const name = `Block ${block.height === null ? 'unavailable' : block.height.toLocaleString()}`;
   return (
-    <WrfCard
-      id={anchor}
-      variant="outlined"
-      data-testid="explorer-block-card"
-      header={
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 1 }}>
-          <Typography component="h2" sx={{ fontSize: '1.125rem', fontWeight: 700, m: 0, color: palette.text.primary }}>
-            Block {heightLabel}
-          </Typography>
-          <WrfBadge
-            status={block.transactions === null ? 'neutral' : block.transactions > 0 ? 'info' : 'neutral'}
-            label={
-              block.transactions === null
-                ? 'txs unavailable'
-                : `${block.transactions.toLocaleString()} ${block.transactions === 1 ? 'tx' : 'txs'}`
-            }
-          />
-        </Box>
-      }
-      sx={{ scrollMarginTop: 96, backgroundColor: palette.background.secondary, borderRadius: `${borderRadiusScale.md}px` }}
+    <Box
+      component="li"
+      // Old links to /explore#block-N still find their row.
+      id={block.height === null ? undefined : `block-${block.height}`}
+      data-testid="explorer-block-row"
+      sx={{
+        display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr) auto', md: '150px 110px minmax(0, 1fr) auto' },
+        alignItems: 'center', columnGap: 2, rowGap: 0.25, px: 2, py: 1.25, minWidth: 0,
+        borderTop: `1px solid ${palette.background.row}`, '&:first-of-type': { borderTop: 0 },
+      }}
     >
-      <Row label="Time">
-        {date ? (
-          <Typography component="time" dateTime={date.toISOString()} sx={{ fontSize: '0.875rem', color: palette.text.primary }}>
-            {localTime.format(date)}
-            {relative ? (
-              <Typography component="span" sx={{ fontSize: '0.75rem', color: palette.text.muted, ml: 1 }}>
-                {relative}
-              </Typography>
-            ) : null}
-          </Typography>
-        ) : (
-          <Typography component="span" sx={{ fontSize: '0.875rem', color: palette.text.muted }}>unavailable</Typography>
-        )}
-      </Row>
-      <Row label="Hash">
-        <Typography
-          component="code"
-          title={block.hash ?? undefined}
-          sx={{ fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.8125rem', color: palette.text.primary }}
-        >
-          {shortHash(block.hash)}
+      <Typography component="h3" sx={{ m: 0, fontSize: '1rem', fontWeight: 700, color: palette.text.primary }}>
+        {path ? <Box component={RouterLink} to={path} sx={{ color: palette.text.link }}>{name}</Box> : name}
+      </Typography>
+      <Box sx={{ justifySelf: { xs: 'end', md: 'start' } }}>
+        <WrfBadge
+          status={block.transactions !== null && block.transactions > 0 ? 'info' : 'neutral'}
+          label={block.transactions === null ? 'txs unavailable' : `${block.transactions.toLocaleString()} ${block.transactions === 1 ? 'tx' : 'txs'}`}
+        />
+      </Box>
+      <Typography component="span" sx={{ fontSize: '0.8125rem', color: palette.text.secondary }}>
+        {date ? <time dateTime={date.toISOString()}>{localTime.format(date)} · {relative}</time> : 'time unavailable'}
+      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifySelf: 'end', minWidth: 0 }}>
+        <Typography component="code" title={block.hash ?? undefined} sx={{ fontFamily: mono, fontSize: '0.75rem', color: palette.text.secondary, display: { xs: 'none', sm: 'inline' } }}>
+          {block.hash ? shortHash(block.hash) : 'hash unavailable'}
         </Typography>
         {block.hash ? <CopyButton text={block.hash} label="Copy block hash" /> : null}
-      </Row>
-      <Row label="Previous">
-        <Typography
-          component="code"
-          title={block.previousHash ?? undefined}
-          sx={{ fontFamily: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '0.8125rem', color: palette.text.secondary }}
-        >
-          {shortHash(block.previousHash)}
-        </Typography>
-        {block.previousHash ? <CopyButton text={block.previousHash} label="Copy previous block hash" /> : null}
-      </Row>
-      <Row label="Link">
-        {permalink ? (
-          <>
-            <Typography component="a" href={blockPath ?? undefined} sx={{ fontSize: '0.8125rem', color: palette.text.link, textDecoration: 'none' }}>
-              {blockPath}
-            </Typography>
-            <CopyButton text={permalink} label="Copy link to this block" icon={<LinkIcon fontSize="small" />} />
-          </>
-        ) : (
-          <Typography component="span" sx={{ fontSize: '0.875rem', color: palette.text.muted }}>unavailable</Typography>
-        )}
-      </Row>
-    </WrfCard>
+        {path ? <CopyButton text={`${window.location.origin}${path}`} label="Copy link to this block" icon={<LinkIcon fontSize="small" />} /> : null}
+      </Box>
+    </Box>
   );
 };
 
 type LoadState = 'loading' | 'ready' | 'error';
 
+/**
+ * `?q=` is a search that /search could not resolve; `?address=` is the link in a payout notification. One that names
+ * a transaction, an address or a block opens that page before any block is read.
+ */
 export default function PublicReadOnlyExplorer() {
+  const [params] = useSearchParams();
+  const query = params.get('q') ?? params.get('address');
+  const result = query === null ? null : resolvePublicSearch(query);
+  if (result?.kind === 'found') return <Navigate to={result.path} replace />;
+  return <Explorer initialQuery={query} />;
+}
+
+function Explorer({ initialQuery }: { initialQuery: string | null }) {
   const [blocks, setBlocks] = useState<ExplorerBlock[]>([]);
   const [state, setState] = useState<LoadState>('loading');
   const [reloadToken, setReloadToken] = useState(0);
@@ -280,7 +231,6 @@ export default function PublicReadOnlyExplorer() {
     [blocks],
   );
   const latestDate = parseBlockDate(latest?.timestamp ?? null);
-  const txTotal = blocks.reduce((sum, block) => sum + (block.transactions ?? 0), 0);
 
   return (
     <Box
@@ -288,28 +238,32 @@ export default function PublicReadOnlyExplorer() {
       // Extra bottom room on phones so the last card scrolls clear of the pinned Start bar.
       sx={{ maxWidth: 1200, mx: 'auto', px: { xs: 2, md: 3 }, pt: { xs: 2, md: 3 }, pb: { xs: 10, md: 3 } }}
     >
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2, mb: 3 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 2, mb: 2 }}>
+        <Typography variant="h4" component="h1" fontWeight={700} sx={{ m: 0 }}>Block Explorer</Typography>
+        <Typography color="text.secondary" sx={{ fontSize: '0.875rem' }}>
+          {NETWORK_NAME}{WRFCOIN_CHAIN_ID && ` · Chain ${WRFCOIN_CHAIN_ID}`}
+        </Typography>
+      </Box>
+
+      <ExploreSearch initialQuery={initialQuery} blocks={blocks} />
+
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 1 }}>
         <Box>
-          <Typography variant="h4" component="h1" fontWeight={700} sx={{ m: 0 }}>Block Explorer</Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            {NETWORK_NAME}{WRFCOIN_CHAIN_ID && ` · Chain ${WRFCOIN_CHAIN_ID}`} · Latest blocks from the public API
-          </Typography>
+          <Typography component="h2" sx={{ m: 0, fontSize: '1.125rem', fontWeight: 700 }}>Recent blocks</Typography>
+          {state === 'ready' && latest?.height != null && (
+            <Typography data-testid="explorer-latest" sx={{ fontSize: '0.8125rem', color: palette.text.secondary }}>
+              Latest block {latest.height.toLocaleString()} · {relativeTime(latestDate, now) ?? 'time unavailable'}. Times are in your time zone.
+            </Typography>
+          )}
         </Box>
         <WrfButton variant="outline" size="sm" onClick={refresh} startIcon={<RefreshIcon fontSize="small" />} disabled={state === 'loading'}>
           Refresh
         </WrfButton>
       </Box>
 
-      <AddressLookup />
-
       {state === 'loading' && (
         <Box aria-busy="true" aria-label="Loading blocks" role="status" data-testid="explorer-loading">
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2, mb: 3 }}>
-            {[0, 1, 2].map(i => <WrfSkeleton key={i} variant="rect" height={104} sx={{ borderRadius: `${borderRadiusScale.lg}px` }} />)}
-          </Box>
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 2 }}>
-            {[0, 1, 2, 3, 4, 5].map(i => <WrfSkeleton key={i} variant="rect" height={220} sx={{ borderRadius: `${borderRadiusScale.md}px` }} />)}
-          </Box>
+          <WrfSkeleton variant="rect" height={320} sx={{ borderRadius: `${borderRadiusScale.md}px` }} />
         </Box>
       )}
 
@@ -334,32 +288,11 @@ export default function PublicReadOnlyExplorer() {
       )}
 
       {state === 'ready' && blocks.length > 0 && (
-        <>
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 2, mb: 3 }} data-testid="explorer-stats">
-            <WrfStatCard label="Latest height" value={latest?.height === null || latest === null ? 'unavailable' : latest.height.toLocaleString()} />
-            <WrfStatCard
-              label="Latest block"
-              value={latestDate ? localTime.format(latestDate) : 'unavailable'}
-              color={palette.info.main}
-            />
-            <WrfStatCard
-              label={`Transactions in ${blocks.length} blocks`}
-              value={txTotal.toLocaleString()}
-              color={palette.secondary.main}
-            />
+        <WrfCard variant="outlined" noPadding sx={{ backgroundColor: palette.background.secondary, borderRadius: `${borderRadiusScale.md}px` }}>
+          <Box component="ul" aria-label="Recent blocks" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+            {blocks.map((block, index) => <RecentBlock key={`${block.height ?? index}-${block.hash ?? index}`} block={block} now={now} />)}
           </Box>
-          <Box
-            component="ul"
-            aria-label="Recent blocks"
-            sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }, gap: 2 }}
-          >
-            {blocks.map((block, index) => (
-              <Box component="li" key={`${block.height ?? index}-${block.hash ?? index}`} sx={{ minWidth: 0 }}>
-                <BlockCard block={block} now={now} />
-              </Box>
-            ))}
-          </Box>
-        </>
+        </WrfCard>
       )}
     </Box>
   );

@@ -54,12 +54,14 @@ test('the populated downloads manifest fixture is well-formed and clearly a fixt
 test('fixtures build without a browser and the login challenge has the 14-line shape', () => {
   const fx = buildFixtures({ origin: 'http://127.0.0.1:5199', host: '127.0.0.1:5199', now: Date.UTC(2026, 9, 19, 12) });
   assert.equal(fx.BLOCKS.length, 25);
+  // The example blocks link, as on a real chain.
+  for (let i = 1; i < fx.BLOCKS.length; i += 1) assert.equal(fx.BLOCKS[i - 1].previousHash, fx.BLOCKS[i].hash);
   assert.equal(fx.PROPOSALS.length, 5);
   const challenge = fx.challengeFor('0xABCDEF0123456789ABCDEF0123456789ABCDEF01', 'n1').split('\n');
   assert.equal(challenge.length, 14);
   assert.equal(challenge[0], 'wrfcoin_wallet_login_ed25519_v1');
   assert.equal(challenge[2], '0xabcdef0123456789abcdef0123456789abcdef01');
-  assert.ok(challenge.includes('Chain ID: 777') && challenge.includes('Network: testnet'));
+  assert.ok(challenge.includes('Chain ID: 888') && challenge.includes('Network: testnet'));
   const jwt = fx.jwtFor('0xABC');
   assert.equal(jwt.split('.').length, 3);
 });

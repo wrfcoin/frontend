@@ -299,7 +299,7 @@ Routes are extracted from `App.jsx`. The "Feature Flag" column shows the guard f
 | `/resources` | Resources | always | resources | active |
 | `/resources/wiki` | WikiDocs | always | resources | active |
 | `/developer` | DeveloperPortal | `developer` | developer | active (non-MVP) |
-| `/search` | SearchResults | always | search | active |
+| `/search` | public build: result page, else `/explore?q=…` (PublicReadOnlySearch); full studio: SearchResults | always | search | redirect |
 
 ### System & Ops
 
