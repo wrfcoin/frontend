@@ -420,7 +420,7 @@ Use our [profitability calculator](https://calc.wrfcoin.network) for estimates.
 - Use efficient mining software
 - Consider undervolting hardware
 
-For technical support, join our [Mining Discord](https://discord.gg/wrfcoin-mining) or visit the [mining forum](https://forum.wrfcoin.network/mining).`,
+For technical support, visit the [mining forum](https://forum.wrfcoin.network/mining).`,
 
     wallet: `# Wallet Management
 
@@ -899,7 +899,7 @@ Access DeFi protocols across networks:
 - Cross-chain DEX aggregation
 - Unified liquidity pools
 
-For bridge support and updates, visit [bridge.wrfcoin.network](https://bridge.wrfcoin.network) or join our [Telegram support](https://t.me/wrfcoin_bridge).`,
+For bridge support and updates, visit [bridge.wrfcoin.network](https://bridge.wrfcoin.network).`,
 
     nft: `# Computational NFTs
 
@@ -1232,7 +1232,7 @@ Participate in CNFT ecosystem decisions:
 - Industry standards compliance
 - Professional certifications
 
-For CNFT development resources, visit [cnft.wrfcoin.network](https://cnft.wrfcoin.network) or join our [developer community](https://discord.gg/wrfcoin-dev).`,
+For CNFT development resources, visit [cnft.wrfcoin.network](https://cnft.wrfcoin.network).`,
 
     governance: `# Governance
 
@@ -1403,9 +1403,6 @@ wrfcoin-cli governance propose \
 
 **Primary Channels:**
 - [Governance Forum](https://gov.wrfcoin.network)
-- [Discord #governance](https://discord.gg/wrfcoin-gov)
-- [Telegram Governance](https://t.me/wrfcoin_governance)
-- [Reddit r/WrfcoinGov](https://reddit.com/r/WrfcoinGov)
 
 **Discussion Guidelines:**
 - Respectful and constructive dialogue
@@ -1565,7 +1562,7 @@ wrfcoin-cli governance analyze --type participation
 - Predictive governance models
 - Self-evolving protocols
 
-For governance support and participation, visit [gov.wrfcoin.network](https://gov.wrfcoin.network) or join our [governance community](https://discord.gg/wrfcoin-governance).`,
+For governance support and participation, visit [gov.wrfcoin.network](https://gov.wrfcoin.network).`,
   };
 
   useEffect(() => {

@@ -353,7 +353,6 @@ npm run test:a11y
 ## Support
 
 - **Documentation**: `/docs/fair-launch`
-- **Discord**: `https://discord.gg/wrfcoin`
 - **GitHub Issues**: Create issues for bugs or features
 - **Email**: `support@wrfcoin.io`
 

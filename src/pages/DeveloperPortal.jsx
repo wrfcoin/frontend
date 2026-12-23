@@ -11,6 +11,7 @@ import ApiDocumentation from '../components/developer/ApiDocumentation';
 import SDKDownloads from '../components/developer/SDKDownloads';
 import RealTimeApiDashboard from '../components/developer/RealTimeApiDashboard';
 import ComingSoonPanel from '../components/wallet/v2/ComingSoonPanel';
+import { DISCORD_INVITE, SUPPORT_URL } from '../config/community';
 
 const DeveloperPortal = () => {
   const [activeTab, setActiveTab] = useState('api-keys');
@@ -198,10 +199,17 @@ const DeveloperPortal = () => {
             <h4>Support</h4>
             <ul>
               <li>
-                <a href="https://discord.gg/wrfcoin" target="_blank">
-                  Discord Community
+                <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
+                  Report a problem
                 </a>
               </li>
+              {DISCORD_INVITE && (
+                <li>
+                  <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer">
+                    Discord
+                  </a>
+                </li>
+              )}
               <li>
                 <a href="https://github.com/wrfcoin" target="_blank">
                   GitHub
