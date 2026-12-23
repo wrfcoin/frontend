@@ -17,6 +17,7 @@ const body = (flags: unknown[]) => ({
 });
 const PRESSURE: SiteFlag = { kind: 'pressure_offset_changed', shiftPercent: -0.6, approxHeightChangeM: 50, heightDirection: 'higher' };
 const TEMPERATURE: SiteFlag = { kind: 'temperature_pattern_changed', shiftC: 5 };
+const HEIGHT: SiteFlag = { kind: 'entered_height_does_not_fit', enteredHeightM: 1640, pressureHeightM: 500 };
 
 describe('normalizeStationSiteCheck', () => {
   it('keeps the flags it can read and drops the rest', () => {
@@ -66,6 +67,31 @@ describe('StationSiteCheckCard', () => {
   it('renders nothing without a flag', () => {
     render(<StationSiteCheckCard view={{ status: 'ok', referenceStation: 'KAAA', flags: [] }} />);
     expect(screen.queryByTestId('station-site-check')).toBeNull();
+  });
+});
+
+describe('an entered height that does not fit', () => {
+  it('names both heights and drops one it cannot read', () => {
+    expect(flagSentence(HEIGHT, 'KAAA')).toBe(
+      'You entered a height of about 5,380 ft (1,640 m) above sea level. Its pressure, next to KAAA, fits about 1,640 ft (500 m).',
+    );
+    const v = normalizeStationSiteCheck(body([HEIGHT, { ...HEIGHT, pressureHeightM: '500' }, { ...HEIGHT, enteredHeightM: 90_000 }, { ...HEIGHT, enteredHeightM: 500 }]));
+    expect(v).toMatchObject({ flags: [HEIGHT] });
+  });
+  it('alone, does not ask whether the station moved', () => {
+    render(<StationSiteCheckCard view={{ status: 'ok', referenceStation: 'KAAA', flags: [HEIGHT] }} />);
+    const card = screen.getByTestId('station-site-check');
+    expect(card).toHaveTextContent('Is the height you entered right?');
+    expect(card).not.toHaveTextContent(/moved/);
+    expect(card).toHaveTextContent('feet instead of metres');
+    expect(card).toHaveTextContent('Shown only to you');
+  });
+  it('together with a move, says both', () => {
+    render(<StationSiteCheckCard view={{ status: 'ok', referenceStation: 'KAAA', flags: [PRESSURE, HEIGHT] }} />);
+    const card = screen.getByTestId('station-site-check');
+    expect(card).toHaveTextContent('Has this station moved?');
+    expect(card).toHaveTextContent('registered location is still right');
+    expect(card).toHaveTextContent('feet instead of metres');
   });
 });
 
