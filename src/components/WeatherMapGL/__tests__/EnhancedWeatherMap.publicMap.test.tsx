@@ -7,13 +7,13 @@
  *  - the popup's "Station report" set location.hash under BrowserRouter, so it
  *    never navigated; "Fleet view" pointed at an operator-only route;
  *  - the popup said earnings were "Syncing" in a build that never reads them;
- *  - a failed station list read said "No stations connected yet.";
+ *  - a failed station list read said "No stations connected yet.", and later "0 registered stations";
  *  - the wind layer scattered particles over the map with no wind data.
  */
 import React from 'react';
 import '@testing-library/jest-dom/jest-globals';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
@@ -62,6 +62,7 @@ await jest.unstable_mockModule('../TemperatureOverlay', () => ({
 }));
 
 const { default: EnhancedWeatherMap } = await import('../EnhancedWeatherMap');
+const { readAgo } = await import('../MapNotice');
 
 type StationRow = { id: string; name: string; latitude: number; longitude: number; status?: unknown };
 
@@ -83,8 +84,17 @@ function backend(stations: StationRow[] | 'error') {
   }) as typeof fetch;
 }
 
-function renderMap() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const luminance = (color: string) => {
+  const parts = color.startsWith('#') ? [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)) : (color.match(/\d+/g) ?? []).map(Number);
+  const [r, g, b] = parts.map(v => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+
+function renderMap(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/map']}>
@@ -169,17 +179,86 @@ describe('Stage 1.5 public map', () => {
     expect(screen.queryByText('Syncing')).toBeNull();
   });
 
-  it('a failed station read is not reported as an empty network', async () => {
+  const cannotLoad = 'The stations can\'t be loaded right now.';
+  const inHeader = () => screen.getByTestId('map-header').textContent ?? '';
+
+  it('a failed station read names no number of stations, and trying again shows them', async () => {
     backend('error');
     renderMap();
-    expect(await screen.findByText('Station data is unavailable right now.')).toBeTruthy();
+    expect(await screen.findByText(cannotLoad)).toBeTruthy();
     expect(screen.queryByText('No stations connected yet.')).toBeNull();
+    expect(screen.queryByText('Loading live station map...')).toBeNull();
+    expect(inHeader()).toBe('Weather Network MapThe number of stations is not known right now');
+
+    backend([ONE]);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByText('Station report');
+    expect(screen.queryByText(cannotLoad)).toBeNull();
+    expect(inHeader()).toContain('across 1 registered stations');
   });
 
-  it('an empty network says so', async () => {
+  it('while the first read is on its way it says "loading", not a number and not a failure', async () => {
+    global.fetch = jest.fn(() => new Promise(() => undefined)) as unknown as typeof fetch;
+    renderMap();
+    expect(await screen.findByText('Loading live station map...')).toBeTruthy();
+    expect(inHeader()).toBe('Weather Network MapLoading the stations…');
+    expect(screen.queryByText(cannotLoad)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('a read that waits for the connection is not an empty network', async () => {
+    backend('error');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: 3, retryDelay: 1, networkMode: 'offlineFirst' } } });
+    onlineManager.setOnline(false);
+    try {
+      renderMap(client);
+      expect(await screen.findByText(cannotLoad)).toBeTruthy();
+      expect(inHeader()).not.toMatch(/\d/);
+      expect(screen.queryByText('No stations connected yet.')).toBeNull();
+    } finally { onlineManager.setOnline(true); }
+  });
+
+  it('stations read earlier stay on the map when a newer list fails, with their age', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['weather', 'stations'], [ONE, TWO], { updatedAt: Date.now() - 5 * 60_000 - 1000 });
+    backend('error');
+    renderMap(client);
+    expect(await screen.findByText('A newer station list can\'t be loaded right now. This one was loaded 5 minutes ago.')).toBeTruthy();
+    expect(screen.getAllByText('Station report')).toHaveLength(2);
+    expect(inHeader()).toContain('across 2 registered stations');
+    expect(screen.queryByText(cannotLoad)).toBeNull();
+
+    backend([ONE]);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByTestId('old-stations-note')).toBeNull());
+    expect(inHeader()).toContain('across 1 registered stations');
+  });
+
+  it('an empty network says so, with a 0', async () => {
     backend([]);
     renderMap();
     expect(await screen.findByText('No stations connected yet.')).toBeTruthy();
+    expect(inHeader()).toContain('across 0 registered stations');
+    expect(inHeader()).toContain('0Online');
+  });
+
+  it.each([['error' as const, cannotLoad], [[], 'No stations connected yet.']])('the message brings its own solid background, contrast at least 4.5', async (answer, text) => {
+    backend(answer as StationRow[] | 'error');
+    renderMap();
+    const message = await screen.findByText(text);
+    let box: HTMLElement | null = message;
+    while (box && !box.style.background) box = box.parentElement;
+    // Solid: the map tiles behind it are light in both themes.
+    expect(box?.style.background).toMatch(/^(#|rgb\()/);
+    expect(box?.className).not.toContain('enhanced-weather-map');
+    expect(contrast(box!.style.color, box!.style.background)).toBeGreaterThanOrEqual(4.5);
+    const button = screen.queryByRole('button', { name: 'Try again' });
+    expect(button !== null).toBe(answer === 'error');
+    if (button) expect(contrast(button.style.color, button.style.background)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([[59_000, 'less than a minute ago'], [60_000, '1 minute ago'], [59 * 60_000, '59 minutes ago'], [60 * 60_000, '1 hour ago'], [50 * 3_600_000, '50 hours ago']])('%i ms is %s', (age, text) => {
+    expect(readAgo(1_000, 1_000 + age)).toBe(text);
   });
 
   it('draws no wind or temperature field when no station reported one', async () => {
