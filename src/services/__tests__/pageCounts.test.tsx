@@ -9,7 +9,12 @@ const load = async (flag: string | undefined, network = 'testnet') => {
   jest.resetModules();
   Object.assign(globalThis, { __VITE_ENV__: { VITE_WRFCOIN_NETWORK_ID: network, VITE_WRFCOIN_CHAIN_ID: network === 'mainnet' ? '111' : '888', ...(flag === undefined ? {} : { VITE_PAGE_COUNTS: flag }) } });
   // Fresh copies of everything: the page and the renderer must share one React.
-  const [react, dom, router, counts, page] = await Promise.all([import('react'), import('@testing-library/react/pure'), import('react-router-dom'), import('../pageCounts'), import('../../pages/PublicPolicyPage')]);
+  // One after the other: they share modules, and jest's loader fails when two imports ask for one at the same time.
+  const react = await import('react');
+  const dom = await import('@testing-library/react/pure');
+  const router = await import('react-router-dom');
+  const counts = await import('../pageCounts');
+  const page = await import('../../pages/PublicPolicyPage');
   const privacy = () => dom.render(react.createElement(router.MemoryRouter, { initialEntries: ['/policies#privacy'] }, react.createElement(page.default))).container.textContent ?? '';
   return { counts, privacy };
 };
