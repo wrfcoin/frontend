@@ -338,9 +338,10 @@ it('offers the current Windows preview from the manifest: link, size, SHA-256 ne
   expect(screen.getByTestId('windows-node-use')).toHaveTextContent('WRFCoin Node starts the node in the background and opens its dashboard at http://127.0.0.1:8556/dashboard. Stop WRFCoin Node stops it.');
   expect(screen.getByTestId('windows-node-use')).toHaveTextContent('%LOCALAPPDATA%\\WRFCoin');
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('testnet preview and the installer is not code-signed yet');
-  expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('If Windows warns you, stop before running setup.');
+  expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('If the hash matched, choose More info, then Run anyway.');
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('Microsoft Defender may flag it');
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('If Defender quarantines it, leave it there: do not add an antivirus exclusion or turn Defender off.');
+  expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent('Update Defender, download again and check the hash. If it is still flagged, wait for a newer build and tell us on the public Testnet tracker.');
   expect(within(screen.getByTestId('windows-node-unsigned')).getByRole('link', { name: 'tell us' })).toHaveAttribute('href', LINKS.reportBug);
   expect(screen.getByTestId('windows-node-unsigned')).toHaveTextContent(/public Testnet tracker/);
   expect(within(win).getByRole('link', { name: /Windows node guide/ })).toHaveAttribute('href', LINKS.windowsGuide);
