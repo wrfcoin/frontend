@@ -658,7 +658,7 @@ async function runViewport(browser, vp, tall, theme) {
         await installRoutes(page, fx);
       } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
-    for (const [name, mode, press] of [['station-detail-archive-ask', 'ask'], ['station-detail-archive-sign', 'ask', 'Yes, archive my readings'], ['station-detail-archive-yes', 'yes'], ['station-detail-archive-stop', 'yes', 'Stop archiving new days'], ['station-detail-archive-changed', 'changed'], ['station-detail-archive-exact', 'exact'], ['station-detail-archive-unknown', 'lost', 'Yes, archive my readings'], ['station-detail-archive-older', 'older']]) {
+    for (const [name, mode, press] of [['station-detail-archive-ask', 'ask'], ['station-detail-archive-sign', 'ask', 'Yes, archive my readings'], ['station-detail-archive-yes', 'yes'], ['station-detail-archive-stop', 'yes', 'Stop archiving new days'], ['station-detail-archive-changed', 'changed'], ['station-detail-archive-exact', 'exact'], ['station-detail-archive-unknown', 'lost', 'Yes, archive my readings'], ['station-detail-archive-older', 'older'], ['station-detail-archive-elsewhere', 'elsewhere']]) {
       if (!want(name)) continue;
       const route = `/weather/station/${ARCHIVE_STATION.alias}`;
       try {
@@ -666,6 +666,8 @@ async function runViewport(browser, vp, tall, theme) {
         await installRoutes(page, fx, { archiveConsent: mode, stationOwner: 'me' });
         if (!ownerSignedIn) { await createWallet(page, errors); ownerSignedIn = true; } else { await goClientSide(page, '/'); }
         if (!fx.lastLoginAddress) throw new Error('wallet login did not happen');
+        // Still signed in, but the wallet is not saved in this browser. Put back below.
+        const vault = mode === 'elsewhere' ? await page.evaluate(() => { const v = window.localStorage.getItem('wrfcoin_wallet_vault_v1'); window.localStorage.removeItem('wrfcoin_wallet_vault_v1'); return v; }) : null;
         await goClientSide(page, route);
         const card = page.getByTestId('station-archive-consent');
         await card.waitFor({ timeout: 15_000 });
@@ -677,6 +679,7 @@ async function runViewport(browser, vp, tall, theme) {
         }
         await card.evaluate(e => e.scrollIntoView({ block: 'center' }));
         await capture(page, errors, name, `${route} (owner signed in, public archive ${mode}${press ? ', button pressed' : ''})`, suffix);
+        if (vault) await page.evaluate((v) => window.localStorage.setItem('wrfcoin_wallet_vault_v1', v), vault);
         await page.unroute(() => true);
         await installRoutes(page, fx);
       } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }

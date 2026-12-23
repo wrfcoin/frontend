@@ -44,7 +44,7 @@ export const PUBLIC_NAV_ENTRIES: readonly PublicNavEntry[] = [
   { name: 'Coverage', path: '/coverage', icon: 'bi-grid-3x3', group: 'main', description: 'Where a new weather station is paid more, from the chain data-scarcity map.' },
   { name: 'Wallet', path: '/wallet', icon: 'bi-wallet2', group: 'main', description: 'View your own testnet address and balance.' },
   { name: 'Connect a station', path: '/connect-station', icon: 'bi-broadcast-pin', group: 'main', description: 'Link your weather station to your wallet.' },
-  { name: 'Mainnet', path: '/mainnet', icon: 'bi-flag', group: 'main', description: 'Mainnet timing under review. status, how WRF is earned, and launch documents. No sale.' },
+  { name: 'Mainnet', path: '/mainnet', icon: 'bi-flag', group: 'main', description: 'Target date, how WRF is earned, and launch documents. No sale.' },
   { name: 'Downloads', path: '/downloads', icon: 'bi-download', group: 'main', description: 'What you can install, where it works, and how to verify it.' },
   { name: 'Policies', path: '/policies', icon: 'bi-shield-check', group: 'legal', description: 'Terms, privacy, API terms, and how to report a security problem.' },
 ];

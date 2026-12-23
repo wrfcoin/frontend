@@ -7,6 +7,7 @@ import {
 } from '../config/publicNavigation';
 import { isPublicReadonlyEnabled } from '../config/contractSurfacePolicy';
 import { useIsDarkTheme } from '../theme/ThemeProvider';
+import { MAINNET_TARGET_DATE } from '../config/mainnetFacts';
 import { WRFCOIN_CHAIN_ID } from '../config/network';
 import WeatherStory from '../components/weatherStory/WeatherStory';
 
@@ -135,7 +136,7 @@ const PublicTestnetLandingPage = () => {
         </details>
         {enabled('/mainnet') && (
           <p data-testid="landing-mainnet-link">
-            Mainnet target January 16, 2027. No sale: WRF will only be earned.{' '}
+            Mainnet target {MAINNET_TARGET_DATE}. No sale: WRF will only be earned.{' '}
             <Link to="/mainnet">Launch status and documents</Link>
           </p>
         )}

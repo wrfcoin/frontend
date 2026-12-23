@@ -50,7 +50,10 @@ describe('PublicPolicyPage', () => {
     const part = screen.getByRole('region', { name: title });
     const lines = [...part.querySelectorAll('h2,h3,p,li')].map(e => e.textContent);
     // The first line named the network; it now stands once above all four.
-    expect([document.querySelector('.public-policy__eyebrow')?.textContent, ...lines]).toEqual(BEFORE[id]);
+    const before = [...BEFORE[id]];
+    // One move: the email action used to end the security policy; it now follows the paragraph on how to report.
+    if (id === 'security') before.splice(before.indexOf('How to report') + 2, 0, before.pop()!);
+    expect([document.querySelector('.public-policy__eyebrow')?.textContent, ...lines]).toEqual(before);
     expect(lines[1]).toBe('Effective August 16, 2026');
   });
 
@@ -70,6 +73,16 @@ describe('PublicPolicyPage', () => {
     act(() => go(-1));
     expect(at.hash).toBe('#terms');
     expect(scrolled).toEqual(['terms', 'security', 'terms']);
+  });
+
+  it('"All policies" beside each heading goes back to the list, and Back to the policy', () => {
+    renderAt('/policies#security');
+    const back = screen.getAllByRole('link', { name: 'All policies' });
+    expect(back).toHaveLength(4);
+    fireEvent.click(back[3]);
+    expect(screen.getByRole('navigation', { name: 'Public policies' })).toHaveFocus();
+    act(() => go(-1));
+    expect(screen.getByRole('heading', { level: 2, name: 'Security & Vulnerability Disclosure' })).toHaveFocus();
   });
 
   it('warns users never to submit wallet secrets', () => {

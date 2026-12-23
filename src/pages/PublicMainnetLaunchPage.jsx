@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { WrfCard } from '../components/DesignSystem';
 import { useForecasterThemeVars } from './publicForecastersShared';
+import { MAINNET_TARGET_DATE } from '../config/mainnetFacts';
 import { IS_MAINNET, NETWORK_LABEL } from '../config/network';
 import './PublicForecastersPage.css';
 import './PublicMainnetLaunchPage.css';
@@ -17,7 +18,7 @@ import './PublicMainnetLaunchPage.css';
  */
 
 export const LAUNCH = {
-  target: 'January 16, 2027',
+  target: MAINNET_TARGET_DATE,
   targetTime: '18:00 UTC (10:00 Pacific)',
   status: 'Under review',
   statusNote: 'Mainnet has not started. There is no confirmed launch date.',
@@ -84,7 +85,7 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
     <div className="public-read-page fc-page ml-page" data-testid="public-mainnet-launch" style={themeVars}>
       <header className="fc-head">
         <div>
-          <p className="ml-kicker">Mainnet timing under review</p>
+          <p className="ml-kicker">Mainnet target {launch.target}</p>
           <h1>WRFCoin mainnet</h1>
           <p className="fc-lede">
             WRFCoin will announce a launch date after independent checks. There is no token sale, offering, or

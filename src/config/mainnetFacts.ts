@@ -15,3 +15,6 @@ export const MAINNET_FACTS = [
 
 /** Where launch status and the list of ways to earn are kept. */
 export const MAINNET_STATUS_PATH = '/mainnet';
+
+/** The planned mainnet date, unconfirmed: the front page and /mainnet both read it here. */
+export const MAINNET_TARGET_DATE = 'January 16, 2027';
