@@ -80,6 +80,11 @@ async function vaultKey(password: string, salt: Uint8Array<ArrayBuffer>, iterati
   );
 }
 
+/** True when this browser holds an encrypted wallet, readable or not. Storage that cannot be read counts as one. */
+export function hasVaultRecord(): boolean {
+  try { return localStorage.getItem(VAULT_KEY) !== null; } catch { return true; }
+}
+
 /** The stored record, or null when there is none or it is not a well-formed v1 record. */
 export function readVault(): WalletVaultRecord | null {
   try {

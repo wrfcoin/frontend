@@ -35,6 +35,7 @@ const secureStorage = await import('../../../services/secureWalletStorage');
 const { getSecureWallet } = secureStorage;
 const { default: EncryptionService } = await import('../../../services/encryptionService');
 let storageWrites;
+const realSetItem = Storage.prototype.setItem;
 const { default: WebWalletSetup } = await import('../WebWalletSetup');
 const { default: PublicWalletSetupProvider } = await import('../PublicWalletSetupProvider');
 const { default: FirstPartyWalletProvider } = await import('../FirstPartyWalletProvider');
@@ -536,6 +537,149 @@ describe('an old saved wallet record', () => {
     await walletPage();
     expect(login).not.toHaveBeenCalled();
     expect(walletProviderManager.getActiveProvider()).toBeNull();
+  });
+
+  // An encrypted wallet and an old record with words: the old one must never become the session or the signer.
+  const startUnlock = async () => {
+    localStorage.setItem(OLD_KEY, RECORDS['with words']);
+    await saveVault(vector.mnemonic, vector.address, password);
+    await setup('Unlock Wallet');
+    fireEvent.change(screen.getByLabelText('Browser password'), { target: { value: password } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Wallet' }));
+    await waitFor(() => expect(login).toHaveBeenCalledTimes(1));
+  };
+  const oldNeverSignedIn = () => {
+    expect(login.mock.calls.every(([address]) => address === vector.address)).toBe(true);
+    expect(walletProviderManager.getLoginIdentity()?.address === vector24.address).toBe(false);
+    isUntouched('with words');
+  };
+  // A reload: memory is gone, both storages stay, the "last used" marker too.
+  const reload = async () => {
+    const marker = sessionStorage.getItem('wrfcoin_active_provider');
+    cleanup(); await walletProviderManager.disconnect(); walletManager.lockWallet(); clearAuthToken();
+    if (marker) sessionStorage.setItem('wrfcoin_active_provider', marker);
+  };
+
+  it('the wallet page opened while the unlock still waits for its sign-in: not the old wallet', async () => {
+    let answer;
+    login.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    await startUnlock();
+    await walletPage();
+    oldNeverSignedIn();
+    answer({ token: 'synthetic-login-token' });
+    await waitFor(() => expect(done).toHaveBeenCalledWith(vector.address));
+    oldNeverSignedIn();
+  });
+
+  it('a reload while the unlock still waits: nobody is signed in, on the first and on the next reload', async () => {
+    login.mockImplementation(() => new Promise(() => {}));
+    await startUnlock();
+    for (let i = 0; i < 2; i += 1) {
+      await reload();
+      sessionStorage.setItem('wrfcoin_active_provider', 'custom');
+      await walletPage();
+      expect(login).toHaveBeenCalledTimes(1);
+      expect(walletProviderManager.getActiveProvider()).toBeNull();
+      oldNeverSignedIn();
+    }
+  });
+
+  it('a refused sign-in, then a reload: nobody is signed in', async () => {
+    login.mockRejectedValue(new Error('Synthetic login unavailable'));
+    await startUnlock();
+    await screen.findByRole('alert');
+    await reload();
+    sessionStorage.setItem('wrfcoin_active_provider', 'custom');
+    await walletPage();
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(walletProviderManager.getActiveProvider()).toBeNull();
+    oldNeverSignedIn();
+  });
+
+  it('a damaged encrypted wallet counts as one: the old record is not used in its place', async () => {
+    localStorage.setItem(OLD_KEY, RECORDS['with words']);
+    localStorage.setItem('wrfcoin_wallet_vault_v1', '{broken');
+    secureStorage.setActiveProvider('custom');
+    await walletPage();
+    expect(login).not.toHaveBeenCalled();
+    expect(walletProviderManager.getActiveProvider()).toBeNull();
+  });
+
+  it('another wallet is held without an encrypted copy: the old record does not take its place', async () => {
+    localStorage.setItem(OLD_KEY, RECORDS['with words']);
+    const custom = walletProviderManager.getProvider('custom');
+    await walletProviderManager.connect('custom', { walletData: { address: vector.address, mnemonic: vector.mnemonic } });
+    await expect(custom.connect()).rejects.toThrow('No wallet found');
+    expect(custom.getLoginIdentity().address).toBe(vector.address);
+  });
+
+  it('the old wallet itself, connected before, stays connected on the next page', async () => {
+    localStorage.setItem(OLD_KEY, RECORDS['with words']);
+    secureStorage.setActiveProvider('custom');
+    login.mockResolvedValue({ token: 'synthetic-login-token' });
+    for (let page = 0; page < 2; page += 1) {
+      await walletPage();
+      await waitFor(() => expect(walletProviderManager.getLoginIdentity()?.address === vector24.address).toBe(true));
+      cleanup();
+    }
+  });
+
+  it.each(kinds)('%s: opening setup copies nothing into the tab', async kind => {
+    localStorage.setItem(OLD_KEY, RECORDS[kind]);
+    await setup('Create New Wallet');
+    expect(Object.keys({ ...sessionStorage })).toEqual([]);
+  });
+
+  // Before this fix the site moved the record into the tab. A tab left open since then may hold the only copy.
+  describe('already moved into this tab by the site before', () => {
+    const moved = kind => JSON.parse(RECORDS[kind]);
+    it.each(kinds)('%s: opening setup writes it back before it clears the tab', async kind => {
+      secureStorage.setSecureWallet(moved(kind));
+      expect(localStorage.getItem(OLD_KEY)).toBeNull();
+      await setup('Create New Wallet');
+      expect(localStorage.getItem(OLD_KEY) === JSON.stringify(moved(kind))).toBe(true);
+      expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBeNull();
+    });
+
+    it.each(kinds)('%s: saving another wallet to the tab writes it back first', kind => {
+      secureStorage.setSecureWallet(moved(kind));
+      secureStorage.setSecureWallet({ address: vector.address, publicKey: 'ab'.repeat(32) });
+      expect(localStorage.getItem(OLD_KEY) === JSON.stringify(moved(kind))).toBe(true);
+      expect(getSecureWallet().address).toBe(vector.address);
+    });
+
+    it('next to an encrypted wallet it signs nobody in either', async () => {
+      await saveVault(vector.mnemonic, vector.address, password);
+      secureStorage.setSecureWallet(moved('with words'));
+      secureStorage.setActiveProvider('custom');
+      await walletPage();
+      expect(login).not.toHaveBeenCalled();
+      expect(walletProviderManager.getActiveProvider()).toBeNull();
+    });
+
+    it('a record that is still in its place is never replaced by the tab\'s copy', async () => {
+      localStorage.setItem(OLD_KEY, RECORDS['without words']);
+      secureStorage.setSecureWallet(moved('with words'));
+      await setup('Create New Wallet');
+      isUntouched('without words');
+    });
+
+    it('today\'s copy, address and public key only, is not written back', async () => {
+      secureStorage.setSecureWallet({ address: vector.address, publicKey: 'ab'.repeat(32) });
+      await setup('Create New Wallet');
+      expect(localStorage.getItem(OLD_KEY)).toBeNull();
+      expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBeNull();
+    });
+
+    it('it cannot be written back: the tab keeps it', async () => {
+      secureStorage.setSecureWallet(moved('with words'));
+      storageWrites.mockImplementation(function set(key, value) {
+        if (key === OLD_KEY) throw new Error('full');
+        return realSetItem.call(this, key, value);
+      });
+      await setup('Create New Wallet');
+      expect(getSecureWallet()?.address === vector24.address).toBe(true);
+    });
   });
 
   it('an old imported record is kept as well', () => {
