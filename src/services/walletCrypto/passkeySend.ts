@@ -29,7 +29,7 @@ export async function getPasskeyNonce(address: string): Promise<string> {
 export async function submitPasskeyTransfer(body: PasskeySendBody): Promise<{ txHash: string; status: 'submitted' }> {
   requireEnabled();
   try {
-    const txHash = await postSignedTransfer(() => client.post<{ hash?: string }>('/wallet/send-passkey', body));
+    const txHash = await postSignedTransfer(body, () => client.post<{ hash?: string }>('/wallet/send-passkey', body));
     return { txHash, status: 'submitted' };
   } catch (error: any) {
     const code = error?.details?.code;

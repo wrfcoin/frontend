@@ -7,13 +7,16 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckIcon from '@mui/icons-material/Check';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import { BALANCE_CHANGED_MESSAGE, QUOTE_CHANGED_MESSAGE, previewVaultTransfer, submitVaultTransfer, type TransferPreview } from '../../services/walletCrypto/vaultTransfer';
+import { BALANCE_CHANGED_MESSAGE, QUOTE_CHANGED_MESSAGE, previewVaultTransfer, readAccountNonce, submitVaultTransfer, type TransferPreview } from '../../services/walletCrypto/vaultTransfer';
 import {
   fetchTaggedKeyStatus,
   suiteFromTaggedKeyStatus,
   type TaggedKeyStatus,
 } from '../../services/walletCrypto/pqWalletClient';
-import { SendUnclearError, UNCLEAR_SEND_MESSAGE } from '../../services/walletCrypto/sendOutcome';
+import { SendUnclearError } from '../../services/walletCrypto/sendOutcome';
+import { SendWaitsError } from '../../services/walletCrypto/pendingSend';
+import { usePendingSend } from '../../hooks/usePendingSend';
+import PendingSendNotice from './PendingSendNotice';
 import { wrfToBaseUnits } from '../../services/walletCrypto/transferPayload';
 import { recipientStatus, LEGACY_RECIPIENT_MESSAGE, UNKNOWN_RECIPIENT_MESSAGE } from '../../services/walletCrypto/recipientStatus';
 import {
@@ -89,6 +92,8 @@ function chainRefusal(decision: AllowlistDecision, now: number): string | null {
 }
 /** The transfer was not posted, or the answer refused it. */
 export const NOT_SENT_MESSAGE = 'Nothing was sent. Check the details, review again and re-enter your password.';
+/** Unclear, or stopped because an earlier send comes first: PendingSendNotice says so. */
+const shownByNotice = (e: unknown) => e instanceof SendUnclearError || e instanceof SendWaitsError;
 export const ACTIVITY_NOTE = 'Recent activity shows a transfer only once it is in a block.';
 
 function CopyHash({ value }: { value: string }) {
@@ -128,8 +133,12 @@ export default function VaultSend({ address, availableUnits }: { address: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [hash, setHash] = useState('');
-  // The last send got no clear answer: no new review or send from this wallet.
-  const [unclear, setUnclear] = useState(false);
+  // This wallet's last send, also from another tab or before a reload: a new review waits for it.
+  const pending = usePendingSend(address.toLowerCase(), readAccountNonce);
+  const pendingPassed = pending.view === 'passed';
+  // The amount in the form is the one last sent, not typed since.
+  const amountAlreadySent = useRef(false);
+  useEffect(() => { if (pendingPassed && amountAlreadySent.current) setAmount(''); }, [pendingPassed]);
   // Whether this browser's device key (a session key with limits) can sign the reviewed send by itself.
   const [device, setDevice] = useState<DeviceSendDecision | null>(null);
   const [taggedKey, setTaggedKey] = useState<TaggedKeyStatus | null>(null);
@@ -163,7 +172,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
   const zeroBalance = availableBase === 0n;
   const exceedsAvailable = availableBase !== null && requested !== null && requested > availableBase;
   const review = async () => {
-    if (inFlight.current || unclear) return;
+    if (inFlight.current || pending.blocks) return;
     if (knownLegacy) { setError(LEGACY_RECIPIENT_MESSAGE); return; }
     const refusal = guard.refusal(recipient, Date.now()) ?? chainCheck(recipient);
     if (refusal) { setError(refusal); return; }
@@ -185,6 +194,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
       setPreview(next);
     }
     catch (e) {
+      if (e instanceof SendWaitsError) return; // the notice about the last send says why
       setError(e instanceof Error && e.message === BALANCE_CHANGED_MESSAGE ? BALANCE_UNKNOWN_MESSAGE : PREPARE_FAILED_MESSAGE);
     }
     finally { inFlight.current = false; setBusy(false); }
@@ -204,9 +214,9 @@ export default function VaultSend({ address, availableUnits }: { address: string
   const confirmWithDevice = async () => {
     if (!preview || inFlight.current || stale) return;
     inFlight.current = true; setBusy(true); setError('');
-    try { setHash((await submitDeviceTransfer(preview, to => guard.refusal(to, Date.now()))).txHash); setPreview(null); }
+    try { setHash((await submitDeviceTransfer(preview, to => guard.refusal(to, Date.now()))).txHash); amountAlreadySent.current = true; setPreview(null); }
     catch (e) {
-      if (e instanceof SendUnclearError) { setUnclear(true); setPreview(null); return; }
+      if (shownByNotice(e)) { amountAlreadySent.current = true; setPreview(null); return; }
       if (e instanceof DeviceSendRefusedError) { setPreview(null); setError(e.message); return; }
       if (e instanceof Error && REVIEW_AGAIN_MESSAGES.has(e.message)) { setPreview(null); setError(e.message); return; }
       const code = errorCode(e);
@@ -229,16 +239,16 @@ export default function VaultSend({ address, availableUnits }: { address: string
     if (device?.ok && guard.ready && !keyRequired && hybridPqSuite === null) { await confirmWithDevice(); return; }
     if (!password.current?.value) return;
     inFlight.current = true; setBusy(true); setError('');
-    const pending = hybridPqSuite !== null
+    const submission = hybridPqSuite !== null
       ? submitVaultTransfer(preview, password.current.value, undefined, { hybridPqSuite })
       : keyRequired
         ? submitVaultTransfer(preview, password.current.value, securityKeySpendCoSigner(keys))
         : submitVaultTransfer(preview, password.current.value);
     password.current.value = '';
-    try { setHash((await pending).txHash); setPreview(null); }
+    try { setHash((await submission).txHash); amountAlreadySent.current = true; setPreview(null); }
     catch (e) {
       const message = e instanceof Error ? e.message : '';
-      if (e instanceof SendUnclearError) setUnclear(true);
+      if (shownByNotice(e)) amountAlreadySent.current = true;
       else setError(message === KEY_CANCELLED_MESSAGE || message === KEY_WRONG_SITE_MESSAGE || REVIEW_AGAIN_MESSAGES.has(message) ? message : NOT_SENT_MESSAGE);
       setPreview(null);
     } finally { inFlight.current = false; setBusy(false); }
@@ -265,7 +275,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
   ) : (
     <>
       <WrfButton variant="ghost" disabled={busy} onClick={close}>Cancel</WrfButton>
-      <WrfButton variant="primary" onClick={review} disabled={busy || unclear || knownLegacy || zeroBalance || exceedsAvailable || Boolean(allowlistRefusal) || Boolean(chainAllowlistRefusal)} loading={busy}>Review transfer</WrfButton>
+      <WrfButton variant="primary" onClick={review} disabled={busy || pending.blocks || knownLegacy || zeroBalance || exceedsAvailable || Boolean(allowlistRefusal) || Boolean(chainAllowlistRefusal)} loading={busy}>Review transfer</WrfButton>
     </>
   );
 
@@ -379,11 +389,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
                 {error}
               </WrfAlert>
             )}
-            {unclear && (
-              <WrfAlert severity="warning" role="alert" title="No clear answer yet" data-testid="send-unclear">
-                {UNCLEAR_SEND_MESSAGE} {ACTIVITY_NOTE}
-              </WrfAlert>
-            )}
+            {!busy && <PendingSendNotice view={pending.view} lookAt="Recent activity and your balance" note={ACTIVITY_NOTE} onDismiss={pending.dismiss} />}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', p: 1.25, borderRadius: '8px', backgroundColor: palette.background.row, fontSize: '0.8125rem' }}>
               <Typography component="span" sx={{ fontSize: 'inherit', color: palette.text.secondary }}>{FEATURES.multiWallet ? 'From phrase wallet' : 'From'}</Typography>
               <Typography component="span" title={address} sx={{ fontSize: 'inherit', fontFamily: mono }}>{mask(address)}</Typography>
@@ -429,7 +435,7 @@ export default function VaultSend({ address, availableUnits }: { address: string
             <WrfInput
               label="Amount"
               value={amount}
-              onChange={e => setAmount(e.target.value)}
+              onChange={e => { amountAlreadySent.current = false; setAmount(e.target.value); }}
               disabled={busy}
               inputMode="decimal"
               autoComplete="off"

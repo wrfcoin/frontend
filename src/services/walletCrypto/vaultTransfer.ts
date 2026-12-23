@@ -12,6 +12,7 @@ import { ApiClient } from '../apiClient/client';
 import { requireExactBaseUnits } from '../apiClient/number';
 import { FEATURES } from '../../config/features';
 import { assertOrdinarySendRecipient } from './recipientStatus';
+import { assertCanSend } from './pendingSend';
 import { postSignedTransfer } from './sendOutcome';
 
 // Public transfers always use the same-origin admitted backend relay. The
@@ -52,6 +53,11 @@ async function getNonceAndFee(from: string): Promise<Quote> {
   const nonce = requireExactBaseUnits(response.nonce, 'wallet nonce');
   const feeBaseUnits = transferFeeFrom(response);
   return feeBaseUnits === undefined ? { nonce } : { nonce, feeBaseUnits };
+}
+
+/** The account's number on the chain now: how many transactions from it are in blocks. */
+export async function readAccountNonce(from: string): Promise<string> {
+  return (await getNonceAndFee(from)).nonce;
 }
 
 /** Confirmation needs a fresh review: the quote (nonce, fee) moved or can no longer be read. */
@@ -153,6 +159,7 @@ export async function previewVaultTransfer(fromInput: string, to: string, amount
   if (!WRFCOIN_CHAIN_ID) throw new Error('Signing chain is not configured');
   assertSigningNetwork(WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID);
   const { nonce, feeBaseUnits, spendable, next } = await getNonceAndFee(from);
+  assertCanSend(from, nonce);
   const p = Object.freeze({
     from, to, amountBaseUnits, nonce, chainId: WRFCOIN_CHAIN_ID, networkId: WRFCOIN_NETWORK_ID,
     ...(feeBaseUnits === undefined ? {} : {
@@ -259,7 +266,7 @@ export async function submitVaultTransfer(
       : undefined;
   // The key prompt can wait up to two minutes: check the quote and balance again after it, right before posting.
   if (securityKeyAuth !== undefined) await assertReviewedQuoteStillHolds(p);
-  const txHash = await postSignedTransfer(() => client.post<{ hash?: string }>(
+  const txHash = await postSignedTransfer(p, () => client.post<{ hash?: string }>(
     '/wallet/send',
     securityKeyAuth ? { ...body, security_key_auth: securityKeyAuth } : body,
   ));

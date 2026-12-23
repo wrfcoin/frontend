@@ -9,6 +9,7 @@ import { deriveAccount } from '../firstPartyKeys';
 (globalThis as any).__VITE_ENV__ = { VITE_WRFCOIN_CHAIN_ID: '777' };
 const features = { walletSend: true };
 await jest.unstable_mockModule('../../../config/features', () => ({ FEATURES: features }));
+const { beginSend, readPendingSend } = await import('../pendingSend');
 const { signVaultTransfer, submitVaultTransfer, validatePreview, previewVaultTransfer, QUOTE_CHANGED_MESSAGE, BALANCE_CHANGED_MESSAGE } = await import('../vaultTransfer');
 Object.defineProperty(globalThis.crypto, 'subtle', { value: webcrypto.subtle, configurable: true });
 let restore: () => void;
@@ -202,3 +203,14 @@ it('retains the large decimal balance stress case with a one-unit recheck',async
   await expect(submitVaultTransfer(reviewed,'public test password')).rejects.toThrow(BALANCE_CHANGED_MESSAGE);
   expect(fetch.mock.calls.map(([u])=>String(u))).not.toContain('/api/wallet/send');
 },30000);
+
+it('a review stops while the last send waits, and once more when the chain has moved past it', async () => {
+  let nonce = '7';
+  globalThis.fetch = jest.fn<typeof globalThis.fetch>(async url => new Response(String(url).endsWith('/nonce') ? `{"nonce":"${nonce}",${FEE0}}` : BALANCE, { status: 200 }));
+  beginSend(p.from, '7');
+  await expect(previewVaultTransfer(p.from, p.to, '1.5')).rejects.toMatchObject({ name: 'SendWaitsError' });
+  nonce = '8';
+  await expect(previewVaultTransfer(p.from, p.to, '1.5')).rejects.toMatchObject({ name: 'SendWaitsError' });
+  expect(readPendingSend(p.from)?.state).toBe('passed');
+  await expect(previewVaultTransfer(p.from, p.to, '1.5')).resolves.toMatchObject({ nonce: '8' });
+});

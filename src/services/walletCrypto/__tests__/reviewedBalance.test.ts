@@ -38,6 +38,7 @@ const { submitDeviceTransfer } = await import('../deviceSession');
 const original = globalThis.fetch;
 const request = jest.fn<typeof fetch>();
 beforeEach(() => {
+  localStorage.clear();
   available = balance;
   deviceSign.mockReset().mockResolvedValue(new Uint8Array(64));
   globalThis.fetch = request.mockReset().mockImplementation(async url => {

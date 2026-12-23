@@ -14,7 +14,7 @@ const MOM = '0x' + '2'.repeat(40);
 const STRANGER = '0x' + '3'.repeat(40);
 const prepare = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const submit = jest.fn<(...args: unknown[]) => Promise<{ txHash: string }>>();
-await jest.unstable_mockModule('../../../services/walletCrypto/vaultTransfer', () => ({ previewVaultTransfer: prepare, submitVaultTransfer: submit, QUOTE_CHANGED_MESSAGE: 'quote changed', BALANCE_CHANGED_MESSAGE: 'balance changed' }));
+await jest.unstable_mockModule('../../../services/walletCrypto/vaultTransfer', () => ({ previewVaultTransfer: prepare, submitVaultTransfer: submit, readAccountNonce: async () => '0', QUOTE_CHANGED_MESSAGE: 'quote changed', BALANCE_CHANGED_MESSAGE: 'balance changed' }));
 // This browser's device key (session key): the same allowlist must stop it too.
 class DeviceSendRefusedError extends Error {}
 const deviceCheck = jest.fn<(...args: unknown[]) => Promise<unknown>>();
