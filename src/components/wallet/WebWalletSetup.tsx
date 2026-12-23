@@ -4,6 +4,8 @@ import { Mnemonic } from 'ethers';
 import { walletManager } from '../../utils/walletUtils';
 import { readUnreadableVault, readVault, replaceUnreadableVault, saveVault, unlockVault, vaultSupported, VAULT_UNSUPPORTED_MESSAGE, isPasswordSaltedLegacyRecord, LEGACY_PASSWORD_WALLET_NOTICE } from '../../services/walletVault';
 import { getSecureWallet, setSecureWallet } from '../../services/secureWalletStorage';
+import { holdsReadableWords } from '../../services/oldWalletSave';
+import { walletLeftovers } from '../../services/walletLeftovers';
 import { clearWalletAuthSession } from '../../services/walletAuthService';
 import { FEATURES } from '../../config/features';
 import { PASSKEY_WALLET_PATH } from '../../config/setupPaths';
@@ -18,6 +20,8 @@ export const DAMAGED_AGREE = 'I understand: this wallet takes the place of the o
 export const MAYBE_DAMAGED = 'If you are sure the password is right, the saved copy may be damaged. Then recover this wallet from your words.';
 export const STORAGE_FULL = 'This browser\'s storage is full, so the wallet could not be opened in this tab. Open the site in a new tab and try again.';
 
+export const READABLE_OLD_NOTICE = 'An old wallet is saved in this browser without a password. You can protect it on the Wallet page, under "Also saved in this browser".';
+
 type Mode = 'damaged' | 'no-words' | 'select' | 'create' | 'import' | 'unlock';
 const firstMode = (): Mode => (readVault() ? 'unlock' : readUnreadableVault() ? 'damaged' : 'select');
 
@@ -25,6 +29,7 @@ const firstMode = (): Mode => (readVault() ? 'unlock' : readUnreadableVault() ? 
 export default function WebWalletSetup({ onComplete }: { onComplete: (address: string) => void }) {
   const { connectWallet, disconnectWallet } = useWallet();
   const [legacyNotice] = useState(() => vaultSupported() && isPasswordSaltedLegacyRecord(getSecureWallet()) ? LEGACY_PASSWORD_WALLET_NOTICE : null);
+  const [readableOld] = useState(() => vaultSupported() && walletLeftovers().some(holdsReadableWords));
   const [mode, setMode] = useState<Mode>(firstMode);
   // The damaged record the visitor was shown and decides about; a save is refused if it changed since.
   const [damaged, setDamaged] = useState(readUnreadableVault);
@@ -136,6 +141,7 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     <p>Your recovery words restore your wallet. Keep an offline backup; anyone with them can use your wallet.</p>
     <p>The password only encrypts this browser’s copy. It is not part of your recovery phrase.</p>
     {legacyNotice && <p role="note">{legacyNotice}</p>}
+    {readableOld && <p role="note">{READABLE_OLD_NOTICE} <a href="/wallet">Go to the Wallet page</a></p>}
     {error && <p role="alert">{error}</p>}
     {mode === 'damaged' && <>
       <h3>{DAMAGED_TITLE}</h3>

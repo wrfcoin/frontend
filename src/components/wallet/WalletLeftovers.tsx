@@ -12,7 +12,9 @@ import { palette } from '../DesignSystem/tokens';
 import { stationBound } from '../../services/stationBoundWallets';
 import { readVault } from '../../services/walletVault';
 import { findWalletLeftovers, leftoverConfirmText, removeWalletLeftover, walletLeftovers, type WalletLeftover } from '../../services/walletLeftovers';
+import { holdsReadableWords } from '../../services/oldWalletSave';
 import { WALLETS_CHANGED_EVENT } from './activeWallet';
+import SaveOldWallet from './SaveOldWallet';
 
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
@@ -28,7 +30,9 @@ export function leftoverTitle(item: WalletLeftover): string {
 }
 
 /** What it may hold, in plain words. Never the content itself. */
-export const leftoverNote = (item: WalletLeftover): string => (item.kind === 'old'
+export const leftoverNote = (item: WalletLeftover): string => (holdsReadableWords(item)
+  ? 'Its recovery words are saved here without a password. Anyone who uses this browser can take this wallet.'
+  : item.kind === 'old'
   ? 'It may hold recovery words that anyone who uses this browser can read.'
   : 'It may still hold the wallet\'s recovery words, encrypted with your password.');
 
@@ -122,6 +126,7 @@ export default function WalletLeftovers({ onChanged }: { onChanged?: () => void 
           <Box component="li" key={item.name} sx={{ py: 1.5, borderBottom: `1px solid ${palette.background.tertiary}`, '&:last-child': { borderBottom: 0, pb: 0 } }}>
             <LeftoverName item={item} />
             <Typography variant="body2" sx={{ mt: 0.5 }}>It stays in this browser until you delete it.</Typography>
+            <SaveOldWallet key={item.raw} item={item} onChanged={onChanged} />
             <WrfButton variant="ghost" size="sm" onClick={() => setOpen(item)} aria-label={`Delete: ${leftoverTitle(item)}`} data-testid={`leftover-open-${item.name}`}>Delete…</WrfButton>
           </Box>
         ))}

@@ -59,8 +59,9 @@ export const leftoverConfirmText = (item: WalletLeftover): string => (item.addre
 /**
  * Delete one of them, after the person chose exactly that. Nothing happens, and the answer is false, when the stored
  * text is no longer the one they were shown. An old record goes from this tab as well: the tab would put it back.
+ * `onlyIf` is one more condition, asked under the same lock right before the record goes.
  */
-export function removeWalletLeftover(item: WalletLeftover): Promise<boolean> {
+export function removeWalletLeftover(item: WalletLeftover, onlyIf: () => boolean = () => true): Promise<boolean> {
   const known = item.kind === 'unreadable' ? item.name === VAULT_KEY
     : item.kind === 'copy' ? UNREADABLE_COPY_NAME.test(item.name)
       : (OLD_RECORD_KEYS as readonly string[]).includes(item.name);
@@ -69,6 +70,7 @@ export function removeWalletLeftover(item: WalletLeftover): Promise<boolean> {
     if (localStorage.getItem(item.name) !== item.raw) return false;
     // Same text, so still the damaged record; a wallet that can be read is never deleted here.
     if (item.kind === 'unreadable' && readUnreadableVault()?.raw !== item.raw) return false;
+    if (!onlyIf()) return false;
     if (item.name === OLD_RECORD_KEY) forgetOldRecordInTab(item.raw);
     localStorage.removeItem(item.name);
     return true;
