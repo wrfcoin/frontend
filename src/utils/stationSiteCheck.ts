@@ -9,7 +9,8 @@
 
 export type SiteFlag =
   | { kind: 'pressure_offset_changed'; shiftPercent: number; approxHeightChangeM: number; heightDirection: 'higher' | 'lower' }
-  | { kind: 'temperature_pattern_changed'; shiftC: number };
+  | { kind: 'temperature_pattern_changed'; shiftC: number }
+  | { kind: 'entered_height_does_not_fit'; enteredHeightM: number; pressureHeightM: number };
 
 export type StationSiteCheckView =
   | { status: 'ok'; referenceStation: string; flags: SiteFlag[] }
@@ -34,6 +35,12 @@ function flagOf(v: unknown): SiteFlag | null {
     if (shiftC === null || shiftC === 0 || Math.abs(shiftC) > 60) return null;
     return { kind: 'temperature_pattern_changed', shiftC };
   }
+  if (v.kind === 'entered_height_does_not_fit') {
+    const entered = num(v.enteredHeightM);
+    const pressure = num(v.pressureHeightM);
+    if (entered === null || pressure === null || entered === pressure || Math.abs(entered) > 9000 || Math.abs(pressure) > 9000) return null;
+    return { kind: 'entered_height_does_not_fit', enteredHeightM: entered, pressureHeightM: pressure };
+  }
   return null;
 }
 
@@ -57,6 +64,10 @@ export function flagSentence(flag: SiteFlag, referenceStation: string): string {
   if (flag.kind === 'pressure_offset_changed') {
     return `Its pressure next to ${referenceStation} is now about ${Math.abs(flag.shiftPercent).toFixed(1)}% ${flag.shiftPercent < 0 ? 'lower' : 'higher'} than it used to be, and has stayed that way. `
       + `That is what moving the station about ${feet(flag.approxHeightChangeM)} ft (${flag.approxHeightChangeM} m) ${flag.heightDirection} would look like.`;
+  }
+  if (flag.kind === 'entered_height_does_not_fit') {
+    return `You entered a height of about ${feet(flag.enteredHeightM).toLocaleString('en-US')} ft (${flag.enteredHeightM.toLocaleString('en-US')} m) above sea level. `
+      + `Its pressure, next to ${referenceStation}, fits about ${feet(flag.pressureHeightM).toLocaleString('en-US')} ft (${flag.pressureHeightM.toLocaleString('en-US')} m).`;
   }
   const f = Math.abs((flag.shiftC * 9) / 5).toFixed(1);
   return `Next to ${referenceStation} it now reads about ${f}°F (${Math.abs(flag.shiftC).toFixed(1)}°C) ${flag.shiftC > 0 ? 'warmer' : 'cooler'} than it used to at the same time of day, and has stayed that way.`;
