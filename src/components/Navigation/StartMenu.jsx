@@ -524,7 +524,7 @@ const StartMenu = ({ darkMode, toggleDarkMode, isFeatureEnabled = () => false })
   const publicMenuItems = getPublicNavEntries(
     isPublicReadonlyEnabled(import.meta.env?.VITE_PUBLIC_READONLY_PATHS),
   ).map(({ name, path, icon }) => ({ name, path, icon }));
-  // Read from the env at render time, (tests replace features.ts wholesale).
+  // Read from the env at render time (tests replace features.ts wholesale).
   const multiWallet = isMultiWalletEnabled(
     import.meta.env?.VITE_ENABLE_PASSKEY_WALLET,
     import.meta.env?.VITE_ENABLE_MULTI_WALLET,

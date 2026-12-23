@@ -85,12 +85,29 @@ export function hasVaultRecord(): boolean {
   try { return localStorage.getItem(VAULT_KEY) !== null; } catch { return true; }
 }
 
-/** The stored record, or null when there is none or it is not a well-formed v1 record. */
-/** True only when this browser certainly holds no phrase wallet: a damaged record or unreadable storage is false. */
-export function isVaultSlotEmpty(): boolean {
-  try { return localStorage.getItem(VAULT_KEY) === null; } catch { return false; }
+/**
+ * Every place this site has ever kept a phrase wallet, in this browser or in this tab. The old names matter: from
+ * the phrase wallet's page a person reaches wallet setup, where the notice about an old record is.
+ */
+const PHRASE_RECORDS = {
+  localStorage: [VAULT_KEY, 'wrfcoin_wallet', 'wrfcoin_wallet_imported', 'wrfcoin_wallet_restored', 'wrfcoin_wallets', 'wrfcoin_accounts'],
+  sessionStorage: ['wrfcoin_wallet_secure', 'wrfcoin_wallet_imported_secure'],
+} as const;
+
+/**
+ * True only when this browser certainly holds no phrase wallet: any record counts, damaged ones too, and storage that
+ * cannot be read is false.
+ */
+export function holdsNoPhraseWallet(): boolean {
+  try {
+    return PHRASE_RECORDS.localStorage.every(key => localStorage.getItem(key) === null)
+      && PHRASE_RECORDS.sessionStorage.every(key => sessionStorage.getItem(key) === null);
+  } catch {
+    return false;
+  }
 }
 
+/** The stored record, or null when there is none or it is not a well-formed v1 record. */
 export function readVault(): WalletVaultRecord | null {
   try {
     const raw = localStorage.getItem(VAULT_KEY);

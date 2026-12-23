@@ -4,7 +4,7 @@ import lazy from '../routes/lazyImport';
 import FirstPartyWalletProvider from '../components/wallet/FirstPartyWalletProvider';
 import { readSavedWallets } from '../components/wallet/WalletSwitcher';
 import FEATURES from '../config/features';
-import { isVaultSlotEmpty } from '../services/walletVault';
+import { holdsNoPhraseWallet } from '../services/walletVault';
 
 const OwnWalletAddress = lazy(() => import('./OwnWalletAddress'));
 const PasskeyWalletPage = lazy(() => import('./PasskeyWalletPage'));
@@ -16,7 +16,7 @@ const PasskeyWalletPage = lazy(() => import('./PasskeyWalletPage'));
  */
 function opensPasskey(hash) {
   if (!FEATURES.passkeyWallet) return false;
-  return hash === '#passkey' || (isVaultSlotEmpty() && Boolean(readSavedWallets().passkey));
+  return hash === '#passkey' || (holdsNoPhraseWallet() && Boolean(readSavedWallets().passkey));
 }
 
 /**

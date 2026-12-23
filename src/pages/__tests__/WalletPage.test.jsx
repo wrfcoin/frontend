@@ -17,6 +17,8 @@ const Stand = ({ kind }) => <p>{kind} {useOptionalWallet()?.connectWallet ? 'ins
 await jest.unstable_mockModule('../OwnWalletAddress', () => ({ default: () => <Stand kind="phrase" /> }));
 await jest.unstable_mockModule('../PasskeyWalletPage', () => ({ default: () => <Stand kind="passkey" /> }));
 const { default: walletRoutes } = await import('../../routes/walletRoutes');
+const { setSecureWallet, setSecureImportedWallet } = await import('../../services/secureWalletStorage');
+const { holdsNoPhraseWallet } = await import('../../services/walletVault');
 const { setAuthToken, clearAuthToken } = await import('../../services/authTokenStore');
 
 const PHRASE = `0x${'a1'.repeat(20)}`;
@@ -39,7 +41,7 @@ const open = (...entries) => render(
 const shows = kind => waitFor(() => expect(screen.getByText(new RegExp(`^${kind} `))).toBeTruthy());
 const url = () => `${at.pathname}${at.search}${at.hash}`;
 
-beforeEach(() => { features.passkeyWallet = true; localStorage.clear(); });
+beforeEach(() => { features.passkeyWallet = true; localStorage.clear(); sessionStorage.clear(); });
 afterEach(() => { cleanup(); clearAuthToken(); jest.restoreAllMocks(); });
 
 describe('plain /wallet', () => {
@@ -65,6 +67,36 @@ describe('plain /wallet', () => {
     });
     open('/wallet');
     await shows('phrase');
+  });
+
+  const OLD = { type: 'created', address: `0x${'b2'.repeat(20)}` };
+  it.each([
+    ['an old record', () => localStorage.setItem('wrfcoin_wallet', JSON.stringify(OLD))],
+    ['a damaged old record', () => localStorage.setItem('wrfcoin_wallet', '{broken')],
+    ['an old record only in this tab', () => { setSecureWallet(OLD); expect(localStorage.getItem('wrfcoin_wallet')).toBeNull(); }],
+    ['a damaged old record only in this tab', () => sessionStorage.setItem('wrfcoin_wallet_secure', '{broken')],
+    ['an old imported wallet', () => localStorage.setItem('wrfcoin_wallet_imported', JSON.stringify(OLD))],
+    ['an old imported wallet only in this tab', () => setSecureImportedWallet(OLD)],
+    ['a wallet restored from a backup file in 2025', () => localStorage.setItem('wrfcoin_wallet_restored', '{}')],
+    ['the wallet list of 2025', () => localStorage.setItem('wrfcoin_wallets', '[{}]')],
+    ['the account list of 2025', () => localStorage.setItem('wrfcoin_accounts', '[{}]')],
+  ])('%s next to a passkey wallet: the phrase wallet, and the record stays as it is', async (_name, saveOld) => {
+    save({ passkey: PASSKEY });
+    saveOld();
+    const before = JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);
+    open('/wallet');
+    await shows('phrase');
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).toBe(before);
+  });
+
+  it('this tab\'s storage cannot be read: not certain, so never "no phrase wallet"', () => {
+    save({ passkey: PASSKEY });
+    const read = Storage.prototype.getItem;
+    jest.spyOn(Storage.prototype, 'getItem').mockImplementation(function get(key) {
+      if (this === window.sessionStorage) throw new Error('blocked');
+      return read.call(this, key);
+    });
+    expect(holdsNoPhraseWallet()).toBe(false);
   });
 
   it('never goes by who is signed in: a passkey session with both wallets saved still opens the phrase wallet', async () => {
