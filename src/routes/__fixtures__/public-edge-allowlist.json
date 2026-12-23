@@ -53,6 +53,7 @@
     { "name": "public_readonly_bond_admission_recent", "path": "^/api/bond-admission/recent$", "query": [""] },
     { "name": "public_readonly_calibration_certificate", "path": "^/api/calibration-certificates/station/st_[0-9a-f]{12}$", "query": [""] },
     { "name": "public_weather_forecast", "path": "^/api/weather/forecast/-?[0-9]{1,2}\\.[0-9],-?[0-9]{1,3}\\.[0-9]$", "query": ["type=hourly&days=1", "days=14"] },
+    { "name": "public_readonly_weather_world", "path": "^/api/weather/world/-?[0-9]{1,2}\\.[0-9],-?[0-9]{1,3}\\.[0-9]$", "query": [""] },
     { "name": "public_area_warnings", "path": "^/api/area-warnings/-?[0-9]{1,2}\\.[0-9],-?[0-9]{1,3}\\.[0-9]$", "query": [""] },
     { "name": "public_readonly_competitions", "path": "^/api/competitions(/(current|[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])))?$", "query": [""] },
     { "name": "public_notifications_config", "path": "^/api/notifications/config$", "query": [""] },

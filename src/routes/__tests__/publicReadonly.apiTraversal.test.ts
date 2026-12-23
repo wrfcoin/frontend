@@ -337,6 +337,13 @@ describe('Stage 1.5 API traversal', () => {
     expect(edge.get.some((r: { name: string }) => r.name === 'join_artifacts')).toBe(false);
   });
 
+  it('the world forecast is read for a 0.1 degree square and nothing else', () => {
+    for (const admitted of ['35.7,139.7', '-33.9,-0.1']) expect(edgeAdmits(`/api/weather/world/${admitted}`)).toBe(true);
+    for (const refused of ['', '35,139', '35.71,139.7', '35.7,139.71', '35.7,139.7/', '35.7,139.7/x', '35.7,139.7?days=5']) {
+      expect(edgeAdmits(`/api/weather/world/${refused}`)).toBe(false);
+    }
+  });
+
   it('the edge fixture refuses what the edge refuses', () => {
     expect(edgeAdmits('/api/weather/stations')).toBe(true);
     expect(edgeAdmits('/api/stations/station-1/observations?limit=1')).toBe(true);
