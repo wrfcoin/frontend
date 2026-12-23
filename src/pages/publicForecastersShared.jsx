@@ -172,5 +172,5 @@ export function GuideLink({ children = 'Learn how to forecast' }) {
 }
 
 export function BackLink() {
-  return <Link className="fc-back" to="/forecasters">← All forecasters</Link>;
+  return <Link className="fc-back" to="/forecasters#forecasters">← All forecasters</Link>;
 }

@@ -5,12 +5,12 @@ import { categoryColors, primary, success, warning } from '../components/DesignS
 import {
   FORECAST_CHECK_SUBMIT_PATH, FORECAST_CHECK_SUMMARY_PATH, PROOF_COMMIT_ID_RE, publicGet, publicPost,
 } from '../services/publicReadonlyApi';
-import { FORECASTING_GUIDE_HREF, When, useForecasterThemeVars } from './publicForecastersShared';
+import { FORECASTING_GUIDE_HREF, When } from './publicForecastersShared';
 import './PublicForecastersPage.css';
 import './PublicForecastCheckPage.css';
 
 /**
- * Forecast check (/forecast-check; owner demo queue 2026-11-01 item 7, backend PR#72 and #1494):
+ * Forecast check, the "How close were the forecasts?" part of /forecasters (PublicForecastResultsPage; owner demo queue 2026-11-01 item 7, backend PR#72 and #1494):
  * "the forecast page shows how close the platform's own forecasts came to what weather stations measured".
  *
  * Reads GET /api/forecast-verification/summary. Every number is the backend's: forecasts committed on chain
@@ -179,7 +179,6 @@ function HandIn({ onAdded }) {
 }
 
 export default function PublicForecastCheckPage() {
-  const themeVars = useForecasterThemeVars();
   const [state, setState] = useState({ loading: true, result: null });
   const load = useCallback(() => {
     const controller = new globalThis.AbortController();
@@ -197,10 +196,9 @@ export default function PublicForecastCheckPage() {
   const off = result?.kind === 'not_found';
 
   return (
-    <div className="public-read-page fc-page fv-page" data-testid="public-forecast-check" style={themeVars}>
+    <div className="fv-page" data-testid="public-forecast-check">
       <header className="fc-head">
         <div>
-          <h1>Forecast check</h1>
           <p className="fc-lede">
             How close did forecasts committed on chain come to what the station measured? Each one is scored against the
             station&apos;s own readings on chain for the target hour, next to NOAA&apos;s forecast for the same station and hour.
@@ -231,12 +229,12 @@ export default function PublicForecastCheckPage() {
           </div>
           {summary.status !== 'available' ? <p className="fc-note" role="note">{summary.reason ?? 'Nothing has been scored yet.'}</p> : null}
 
-          <WrfCard component="section" aria-label="Accuracy by variable" className="fc-section" header={<div className="fc-section-head"><h2>How far off, on average</h2><span className="fc-count">last {summary.windowDays} days</span></div>} noPadding>
+          <WrfCard component="section" aria-label="Accuracy by variable" className="fc-section" header={<div className="fc-section-head"><h3>How far off, on average</h3><span className="fc-count">last {summary.windowDays} days</span></div>} noPadding>
             <VariableTable variables={Array.isArray(summary.variables) ? summary.variables : []} />
             <div className="fc-foot"><span>&quot;Average miss&quot; is the mean absolute error. NOAA columns compare only the forecasts that have a NOAA forecast for the same station and hour.</span></div>
           </WrfCard>
 
-          <WrfCard component="section" aria-label="Recent forecasts" className="fc-section" header={<div className="fc-section-head"><h2>Recent forecasts</h2><span className="fc-count">{count(summary.recent?.length ?? 0)} shown</span></div>} noPadding>
+          <WrfCard component="section" aria-label="Recent forecasts" className="fc-section" header={<div className="fc-section-head"><h3>Recent forecasts</h3><span className="fc-count">{count(summary.recent?.length ?? 0)} shown</span></div>} noPadding>
             {summary.recent?.length ? (
               <table className="fc-table fv-stack" data-testid="forecast-check-recent">
                 <thead><tr><th>Station</th><th className="fc-hide-phone">Target hour</th><th>Status</th><th>Forecast</th><th className="fc-hide-phone">NOAA</th></tr></thead>
@@ -248,7 +246,7 @@ export default function PublicForecastCheckPage() {
       ) : null}
 
       {!off ? (
-        <WrfCard component="section" aria-label="Hand in a forecast" className="fc-section" header={<div className="fc-section-head"><h2>Hand in your forecast</h2></div>} noPadding>
+        <WrfCard component="section" aria-label="Hand in a forecast" className="fc-section" header={<div className="fc-section-head"><h3>Hand in your forecast</h3></div>} noPadding>
           <HandIn onAdded={load} />
         </WrfCard>
       ) : null}

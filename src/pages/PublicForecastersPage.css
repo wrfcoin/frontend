@@ -7,6 +7,8 @@
 .fc-head-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .fc-guide { color: var(--fc-primary-light); text-decoration: none; font-size: 0.875rem; }
 .fc-guide:hover { text-decoration: underline; }
+/* Inside a sentence, colour alone does not show a link. */
+p > .fc-guide { text-decoration: underline; }
 .fc-back { display: inline-flex; align-items: center; gap: 6px; font-size: 0.875rem; color: var(--fc-primary-light); text-decoration: none; margin-bottom: 16px; }
 
 .fc-tabbar { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--fc-r-md); background: var(--fc-bg-secondary); border: 1px solid var(--fc-border); }
@@ -23,7 +25,7 @@
 
 .fc-section { margin-bottom: 16px; }
 .fc-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.fc-section-head h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+.fc-section-head :is(h2, h3) { margin: 0; font-size: 1rem; font-weight: 600; }
 .fc-count { font-size: 0.8125rem; color: var(--fc-text-secondary); }
 
 .fc-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }

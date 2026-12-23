@@ -4,14 +4,14 @@ import { WrfCard, WrfEmptyState, WrfStatCard } from '../components/DesignSystem'
 import { categoryColors, infoLight, primary, success } from '../components/DesignSystem/tokens';
 import { FORECASTERS_PAGE_SIZE, forecastersPath, publicGet } from '../services/publicReadonlyApi';
 import {
-  CopyButton, FORECASTING_GUIDE_HREF, GuideLink, NOT_YET_LABEL, PERIODS, PeriodTabs, useForecasterThemeVars, Unavailable, When,
+  CopyButton, FORECASTING_GUIDE_HREF, GuideLink, NOT_YET_LABEL, PERIODS, PeriodTabs, Unavailable, When,
   count, splitBaseUnits,
 } from './publicForecastersShared';
 import { IS_MAINNET } from '../config/network';
 import './PublicForecastersPage.css';
 
 /**
- * Public forecaster leaderboard (/forecasters; Phase A item A4 of wrfcoin/core4#3604, [post-GO]).
+ * Public forecaster leaderboard, the "Who made them?" part of /forecasters (PublicForecastResultsPage; Phase A item A4 of wrfcoin/core4#3604, [post-GO]).
  *
  * Reads GET /api/forecasters?period&limit only. Rows are ranked by forecasts whose reward decision was first
  * recorded in the window; the previous-window delta is the backend's own figure. Anonymous callers get a
@@ -83,7 +83,6 @@ function NetworkStats({ network }) {
 }
 
 export default function PublicForecastersPage() {
-  const themeVars = useForecasterThemeVars();
   const [period, setPeriod] = useState('7d');
   const [state, setState] = useState({ loading: true, result: null });
   const load = useCallback(() => {
@@ -102,10 +101,9 @@ export default function PublicForecastersPage() {
   const periodLabel = PERIODS.find(p => p.key === period)?.label ?? period;
 
   return (
-    <div className="public-read-page fc-page" data-testid="public-forecasters" style={themeVars}>
+    <div data-testid="public-forecasters">
       <header className="fc-head">
         <div>
-          <h1>Forecasters</h1>
           <p className="fc-lede">
             Who is forecasting on {IS_MAINNET ? 'mainnet' : 'the testnet'} and how their track record is building. Forecasts are scored for skill
             against later observations; anyone with a wallet can take part.
@@ -128,7 +126,7 @@ export default function PublicForecastersPage() {
         className="fc-section"
         header={(
           <div className="fc-section-head">
-            <h2>Top forecasters · {periodLabel}</h2>
+            <h3>Top forecasters · {periodLabel}</h3>
             {ok ? <span className="fc-count">{rows.length} shown</span> : null}
           </div>
         )}

@@ -13,14 +13,12 @@ const NearbyStations = lazy(() => import('../components/Leaderboard/NearbyStatio
 const CooperativeHub = lazy(() => import('../components/Leaderboard/CooperativeHub'));
 const ContributorLeaderboardPage = lazy(() => import('../pages/ContributorLeaderboardPage'));
 const PublicContributorProfilePage = lazy(() => import('../pages/PublicContributorProfilePage'));
-const PublicForecastersPage = lazy(() => import('../pages/PublicForecastersPage'));
+const PublicForecastResultsPage = lazy(() => import('../pages/PublicForecastResultsPage'));
 const PublicForecasterPage = lazy(() => import('../pages/PublicForecasterPage'));
 const PublicProofCardPage = lazy(() => import('../pages/PublicProofCardPage'));
 const PublicNetworkNodesPage = lazy(() => import('../pages/PublicNetworkNodesPage'));
 const PublicNetworkStatusPage = lazy(() => import('../pages/PublicNetworkStatusPage'));
 const PublicForecastGamesPage = lazy(() => import('../pages/PublicForecastGamesPage'));
-const PublicForecastCheckPage = lazy(() => import('../pages/PublicForecastCheckPage'));
-const PublicForecastSkillPage = lazy(() => import('../pages/PublicForecastSkillPage'));
 const FriendChallengeBoardPage = lazy(() => import('../pages/FriendChallengeBoardPage'));
 const ForecastDuelPage = lazy(() => import('../pages/ForecastDuelPage'));
 const ForecastNewPage = lazy(() => import('../pages/ForecastNewPage'));
@@ -72,7 +70,7 @@ export default function communityRoutes({ isFeatureEnabled = () => false } = {})
     <Route path="/contributor/:key" element={<PageWrapper tabType="community"><PublicContributorProfilePage /></PageWrapper>} />
 
     {/* Forecaster track record (core4#3604 A4, [post-GO]); the public route policy decides reachability */}
-    <Route path="/forecasters" element={<PageWrapper tabType="community"><PublicForecastersPage /></PageWrapper>} />
+    <Route path="/forecasters" element={<PageWrapper tabType="community"><PublicForecastResultsPage /></PageWrapper>} />
     <Route path="/forecasters/:profileKey" element={<PageWrapper tabType="community"><PublicForecasterPage /></PageWrapper>} />
     <Route path="/competitions" element={<PageWrapper tabType="community"><PublicForecastGamesPage /></PageWrapper>} />
 
@@ -84,10 +82,10 @@ export default function communityRoutes({ isFeatureEnabled = () => false } = {})
     {FEATURES.statusPage && <Route path="/status" element={<PageWrapper tabType="community"><PublicNetworkStatusPage /></PageWrapper>} />}
 
     {/* Forecast check: on-chain forecasts vs station readings and NOAA (demo item 7); the public route policy decides reachability */}
-    <Route path="/forecast-check" element={<PageWrapper tabType="community"><PublicForecastCheckPage /></PageWrapper>} />
+    <Route path="/forecast-check" element={<DeprecatedRedirect to="/forecasters#accuracy" keepQuery />} />
 
     {/* Forecast skill: the published wrfcomp result for one candidate, from a vendored results file (no API read) */}
-    <Route path="/forecast-skill" element={<PageWrapper tabType="community"><PublicForecastSkillPage /></PageWrapper>} />
+    <Route path="/forecast-skill" element={<DeprecatedRedirect to="/forecasters#research" keepQuery />} />
 
     {/* Coverage gaps (epic 17) are the second view of /map */}
     <Route path="/coverage" element={<DeprecatedRedirect to="/map#coverage" keepQuery />} />
