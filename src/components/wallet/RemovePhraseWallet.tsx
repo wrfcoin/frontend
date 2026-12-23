@@ -8,7 +8,9 @@ import { WrfAlert } from '../DesignSystem/WrfAlert';
 import { WrfModal } from '../DesignSystem/WrfModal';
 import { readVault } from '../../services/walletVault';
 import { stationBound } from '../../services/stationBoundWallets';
+import { findWalletLeftovers, removeWalletLeftover, type WalletLeftover } from '../../services/walletLeftovers';
 import { WALLETS_CHANGED_EVENT } from './activeWallet';
+import { LeftoverDelete, LeftoverName, leftoverConfirmed, NOT_CHOSEN, type LeftoverChoice } from './WalletLeftovers';
 
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
@@ -33,6 +35,8 @@ export const REMOVE_CHECK_ALL =
   'Every station this wallet owns was checked, wherever it was connected, and none was found.';
 export const REMOVE_RECORD_UNREADABLE =
   'This browser\'s record of connected stations could not be read, so stations connected here could not be checked.';
+/** Said above each other record that is still here: removing the wallet alone would leave it behind. */
+export const REMOVE_STAYS = 'Removing this wallet does not remove what is listed here. If you leave a box unticked, that record stays in this browser.';
 export const REMOVE_CHANGED = 'The wallet saved in this browser changed. Nothing was removed.';
 export const REMOVE_FAILED = 'Could not remove the wallet. Nothing was removed.';
 /** Refused up front: without WebCrypto and Web Locks the saved wallet cannot be changed safely. */
@@ -81,12 +85,15 @@ export default function RemovePhraseWallet({ address, signedIn, hasPhoneStation,
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [leftovers, setLeftovers] = useState<WalletLeftover[]>([]);
+  const [choices, setChoices] = useState<Record<string, LeftoverChoice>>({});
 
-  const close = useCallback(() => { setOpen(false); setWritten(false); setTyped(''); setError(''); setBusy(false); }, []);
+  const close = useCallback(() => { setOpen(false); setChoices({}); setWritten(false); setTyped(''); setError(''); setBusy(false); }, []);
 
   useEffect(() => {
     if (!open) return undefined;
     let live = true;
+    setLeftovers(findWalletLeftovers().filter(item => item.kind !== 'unreadable'));
     const local = stationBound(address);
     if (local.bound) { setStationIds(local.stationIds); setCheck('bound'); return undefined; }
     setRecordUnreadable(Boolean(local.unreadable));
@@ -100,7 +107,9 @@ export default function RemovePhraseWallet({ address, signedIn, hasPhoneStation,
     return () => { live = false; };
   }, [open, address, signedIn, hasPhoneStation, hasServerStation]);
 
-  const confirmed = check === 'free' && written && typed.trim().toLowerCase() === addressTail(address);
+  const confirmed = check === 'free' && written && typed.trim().toLowerCase() === addressTail(address)
+    // A box that is ticked but not confirmed blocks: it must not look as if that record went too.
+    && leftovers.every(item => !choices[item.name]?.on || leftoverConfirmed(item, choices[item.name]));
 
   const remove = useCallback(async () => {
     if (!confirmed) return;
@@ -122,6 +131,8 @@ export default function RemovePhraseWallet({ address, signedIn, hasPhoneStation,
       await forgetDeviceKey(address.toLowerCase());
       deviceKeyForgotten = true;
       if (!(await removeVaultIfAddress(address))) { setError(REMOVE_DEVICE_KEY_GONE); return; }
+      // Only what was ticked and confirmed one by one. One that cannot be deleted stays listed on the wallet page.
+      for (const item of leftovers) if (leftoverConfirmed(item, choices[item.name])) await removeWalletLeftover(item).catch(() => false);
       try { window.dispatchEvent(new Event(WALLETS_CHANGED_EVENT)); } catch { /* no window events: nothing to refresh */ }
       // The words are gone from here on; a page that fails to refresh must not turn that into an error.
       try { await onRemoved(); } catch { /* the wallet is removed either way */ }
@@ -131,7 +142,7 @@ export default function RemovePhraseWallet({ address, signedIn, hasPhoneStation,
     } finally {
       setBusy(false);
     }
-  }, [address, close, confirmed, onRemoved]);
+  }, [address, choices, close, confirmed, leftovers, onRemoved]);
 
   return (
     <>
@@ -186,6 +197,17 @@ export default function RemovePhraseWallet({ address, signedIn, hasPhoneStation,
               autoComplete="off"
               inputProps={{ 'data-testid': 'remove-wallet-tail', maxLength: 8, style: { fontFamily: mono } }}
             />
+            {leftovers.length > 0 && (
+              <section aria-label="Also saved in this browser" data-testid="remove-wallet-leftovers">
+                <WrfAlert severity="warning" title="Also saved in this browser" sx={{ mt: 2 }}>{REMOVE_STAYS}</WrfAlert>
+                {leftovers.map(item => (
+                  <div key={item.name} style={{ marginTop: 16 }}>
+                    <LeftoverName item={item} />
+                    <LeftoverDelete item={item} choice={choices[item.name] ?? NOT_CHOSEN} disabled={busy} onChange={next => setChoices(all => ({ ...all, [item.name]: next }))} />
+                  </div>
+                ))}
+              </section>
+            )}
           </>
         )}
         {error && <WrfAlert severity="error" sx={{ mt: 1.5 }}>{error}</WrfAlert>}

@@ -718,3 +718,126 @@ describe('an old saved wallet record', () => {
     expect(localStorage.getItem('wrfcoin_wallet_imported')).toBe('{ "a": 1 }');
   });
 });
+
+// A saved wallet whose record is damaged: the words can bring it back, nothing is lost on the way, nothing is hidden.
+describe('a saved wallet that cannot be read', () => {
+  const KEY = 'wrfcoin_wallet_vault_v1';
+  const OTHER = `0x${'77'.repeat(20)}`;
+  const agree = () => fireEvent.click(screen.getByLabelText(/this wallet takes the place of the one that can't be read/));
+  const save = () => screen.getByRole('button', { name: 'Save and Connect Wallet' });
+  const copies = () => Object.keys({ ...localStorage }).filter(key => key.startsWith('wrfcoin_wallet_unreadable_'));
+  let good;
+  beforeAll(async () => { localStorage.clear(); await saveVault(vector.mnemonic, vector.address, password); good = localStorage.getItem(KEY); });
+  const cut = () => good.slice(0, good.length >> 1);
+  const noWords = () => { const record = JSON.parse(good); delete record.ct; return JSON.stringify(record); };
+  const named = address => cut().replace(vector.address, address);
+  const type = words => {
+    fillPassword(); fireEvent.change(screen.getByLabelText('Recovery phrase'), { target: { value: words } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review Backup' }));
+  };
+  const typeBack = words => {
+    fireEvent.click(screen.getByRole('button', { name: 'I have written down my words' }));
+    fireEvent.change(screen.getByLabelText('Verify your backup'), { target: { value: words } });
+    fireEvent.click(screen.getByLabelText(/I have stored my recovery words/));
+  };
+  const withWords = async (words = vector.mnemonic) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Bring it back with my recovery words' }));
+    type(words); await screen.findByRole('heading', { name: 'Back up your recovery words' }); typeBack(words);
+  };
+
+  it.each([['not JSON', () => '{broken'], ['cut in half', cut], ['a part missing', noWords], ['empty', () => '']])('%s: said at once, with no Create or Import before the person decides', (_name, record) => {
+    localStorage.setItem(KEY, record()); mount();
+    expect(screen.getByRole('heading', { name: "A saved wallet is here but can't be read" })).toBeTruthy();
+    for (const name of ['Create New Wallet', 'Import Recovery Phrase', 'Unlock Wallet']) expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(localStorage.getItem(KEY)).toBe(record());
+  });
+
+  it('a wallet that is fine never shows any of this', async () => {
+    localStorage.setItem(KEY, good); mount();
+    expect(screen.getByRole('button', { name: 'Unlock Wallet' })).toBeTruthy();
+    expect(screen.queryByText(/can't be read/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Recover this wallet from words' }));
+    type(vector.mnemonic); await screen.findByRole('heading', { name: 'Back up your recovery words' }); typeBack(vector.mnemonic);
+    expect(screen.queryByLabelText(/takes the place/)).toBeNull();
+    expect(copies()).toEqual([]);
+  });
+
+  it.each([['not JSON', () => '{broken'], ['cut in half', cut], ['a part missing', noWords], ['empty', () => '']])('%s: the words bring it back, after the plain sentence, with the record kept as a copy', async (_name, record) => {
+    localStorage.setItem(KEY, record()); mount(); await withWords();
+    expect(save().disabled).toBe(true);
+    expect(localStorage.getItem(KEY)).toBe(record());
+    agree(); fireEvent.click(save());
+    await waitFor(() => expect(done).toHaveBeenCalledWith(vector.address));
+    expect(readVault().address).toBe(vector.address);
+    await expect(unlockVault(password)).resolves.toMatchObject({ mnemonic: vector.mnemonic });
+    expect(copies().map(name => localStorage.getItem(name))).toEqual([record()]);
+  });
+
+  it('words of another wallet: both addresses are named and asked again; Cancel leaves everything as it was', async () => {
+    localStorage.setItem(KEY, named(OTHER)); mount(); await withWords(); agree(); fireEvent.click(save());
+    const question = await screen.findByText('These words belong to a different wallet.');
+    expect(question.parentElement.textContent).toContain(vector.address);
+    expect(question.parentElement.textContent).toContain(OTHER);
+    expect(login).not.toHaveBeenCalled(); expect(copies()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(localStorage.getItem(KEY)).toBe(named(OTHER));
+    expect(screen.getByRole('heading', { name: "A saved wallet is here but can't be read" })).toBeTruthy();
+    await withWords(); agree(); fireEvent.click(save());
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the wallet of my words anyway' }));
+    await waitFor(() => expect(done).toHaveBeenCalledWith(vector.address));
+    expect(copies().map(name => localStorage.getItem(name))).toEqual([named(OTHER)]);
+  });
+
+  it('without the words: a new wallet can be started, and the old record is kept', async () => {
+    localStorage.setItem(KEY, named(OTHER)); mount();
+    fireEvent.click(screen.getByRole('button', { name: 'I don’t have the words' }));
+    expect(screen.getByText(/The damaged record is not deleted/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new wallet' }));
+    fillPassword(); fireEvent.click(screen.getByRole('button', { name: 'Generate Recovery Words' }));
+    await screen.findByRole('heading', { name: 'Back up your recovery words' }); typeBack(vector.mnemonic);
+    expect(screen.getByLabelText(/This is a new wallet with a new address/)).toBeTruthy();
+    expect(save().disabled).toBe(true);
+    agree(); fireEvent.click(save());
+    await waitFor(() => expect(done).toHaveBeenCalledWith(vector.address));
+    expect(copies().map(name => localStorage.getItem(name))).toEqual([named(OTHER)]);
+  });
+
+  it('a full disk: nothing is replaced, nobody is signed in, and it says why', async () => {
+    localStorage.setItem(KEY, '{broken'); mount(); await withWords(); agree();
+    const real = Storage.prototype.setItem; storageWrites.mockRestore();
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function set(key, value) {
+      if (key.startsWith('wrfcoin_wallet_unreadable_')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+      real.call(this, key, value);
+    });
+    fireEvent.click(save());
+    expect((await screen.findByRole('alert')).textContent).toMatch(/could not be copied first.*Nothing was replaced/);
+    expect(localStorage.getItem(KEY)).toBe('{broken'); expect(login).not.toHaveBeenCalled(); expect(done).not.toHaveBeenCalled();
+  });
+
+  it('another tab brought the wallet back meanwhile: that one stays', async () => {
+    localStorage.setItem(KEY, '{broken'); mount(); await withWords(); agree();
+    localStorage.setItem(KEY, good); fireEvent.click(save());
+    expect((await screen.findByRole('alert')).textContent).toMatch(/can be read. Nothing was replaced/);
+    expect(localStorage.getItem(KEY)).toBe(good); expect(login).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Unlock Wallet' })).toBeTruthy();
+  });
+
+  it('a wrong password also says what to do when the copy itself is damaged', async () => {
+    localStorage.setItem(KEY, good); mount();
+    fireEvent.change(screen.getByLabelText('Browser password'), { target: { value: 'not the password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Wallet' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Check your password\. If you are sure the password is right, the saved copy may be damaged/);
+  });
+
+  it('a full storage while opening the wallet is said in plain words', async () => {
+    localStorage.setItem(KEY, good); mount();
+    const real = Storage.prototype.setItem; storageWrites.mockRestore();
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function set(key, value) {
+      if (key === 'wrfcoin_wallet_secure') throw Object.assign(new Error('Setting the value exceeded the quota.'), { name: 'QuotaExceededError' });
+      real.call(this, key, value);
+    });
+    fireEvent.change(screen.getByLabelText('Browser password'), { target: { value: password } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock Wallet' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/storage is full.*Open the site in a new tab/);
+  });
+});

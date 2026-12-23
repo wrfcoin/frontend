@@ -2,18 +2,35 @@ import RecoveryLength, { type PhraseStrength } from './RecoveryLength';
 import React, { useState } from 'react';
 import { Mnemonic } from 'ethers';
 import { walletManager } from '../../utils/walletUtils';
-import { readVault, saveVault, unlockVault, vaultSupported, VAULT_UNSUPPORTED_MESSAGE, isPasswordSaltedLegacyRecord, LEGACY_PASSWORD_WALLET_NOTICE } from '../../services/walletVault';
+import { readUnreadableVault, readVault, replaceUnreadableVault, saveVault, unlockVault, vaultSupported, VAULT_UNSUPPORTED_MESSAGE, isPasswordSaltedLegacyRecord, LEGACY_PASSWORD_WALLET_NOTICE } from '../../services/walletVault';
 import { getSecureWallet, setSecureWallet } from '../../services/secureWalletStorage';
 import { clearWalletAuthSession } from '../../services/walletAuthService';
+import { FEATURES } from '../../config/features';
+import { PASSKEY_WALLET_PATH } from '../../config/setupPaths';
+import { IS_MAINNET } from '../../config/network';
 import { useWallet } from '../../contexts/WalletContext.jsx';
 
 const normalize = (words: string) => words.trim().toLowerCase().replace(/\s+/g, ' ');
+
+export const DAMAGED_TITLE = 'A saved wallet is here but can\'t be read';
+/** The one plain sentence a person agrees to before anything takes the place of a damaged record. */
+export const DAMAGED_AGREE = 'I understand: this wallet takes the place of the one that can\'t be read. The damaged record is kept as a copy in this browser.';
+export const MAYBE_DAMAGED = 'If you are sure the password is right, the saved copy may be damaged. Then recover this wallet from your words.';
+export const STORAGE_FULL = 'This browser\'s storage is full, so the wallet could not be opened in this tab. Open the site in a new tab and try again.';
+
+type Mode = 'damaged' | 'no-words' | 'select' | 'create' | 'import' | 'unlock';
+const firstMode = (): Mode => (readVault() ? 'unlock' : readUnreadableVault() ? 'damaged' : 'select');
 
 /** The launch web flow: no persistence or connection before backup verification. */
 export default function WebWalletSetup({ onComplete }: { onComplete: (address: string) => void }) {
   const { connectWallet, disconnectWallet } = useWallet();
   const [legacyNotice] = useState(() => vaultSupported() && isPasswordSaltedLegacyRecord(getSecureWallet()) ? LEGACY_PASSWORD_WALLET_NOTICE : null);
-  const [mode, setMode] = useState<'select' | 'create' | 'import' | 'unlock'>(readVault() ? 'unlock' : 'select');
+  const [mode, setMode] = useState<Mode>(firstMode);
+  // The damaged record the visitor was shown and decides about; a save is refused if it changed since.
+  const [damaged, setDamaged] = useState(readUnreadableVault);
+  const [agreed, setAgreed] = useState(false);
+  // The words are right, but they belong to another wallet than the damaged record names: asked again with both.
+  const [otherAddress, setOtherAddress] = useState<string | null>(null);
   const [strength, setStrength] = useState<PhraseStrength>(256);
   const [phrase, setPhrase] = useState('');
   const [pending, setPending] = useState('');
@@ -27,10 +44,11 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
 
   const resetSecrets = () => {
     setStrength(256); setPhrase(''); setPending(''); setVerification(''); setVerifying(false); setAcknowledged(false);
-    setPassword(''); setConfirmation('');
+    setPassword(''); setConfirmation(''); setAgreed(false); setOtherAddress(null);
   };
+  const startOver = () => { resetSecrets(); setDamaged(readUnreadableVault()); setMode(firstMode()); };
   const cancel = () => {
-    resetSecrets(); setError(''); setMode(readVault() ? 'unlock' : 'select');
+    startOver(); setError('');
   };
   const requireVaultSupport = () => {
     if (vaultSupported()) return true;
@@ -53,7 +71,7 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     } finally { setBusy(false); }
   };
 
-  const activate = async (words: string, expectedAddress?: string) => {
+  const activate = async (words: string, expectedAddress?: string, otherConfirmed = false) => {
     if (!requireVaultSupport()) return;
     let connecting = false;
     setBusy(true); setError('');
@@ -63,7 +81,13 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
       if (expectedAddress && expectedAddress.toLowerCase() !== info.address.toLowerCase()) {
         throw new Error('The saved address does not match these recovery words.');
       }
-      if (!expectedAddress) await saveVault(words, info.address, password);
+      if (!expectedAddress && damaged) {
+        // A new wallet always has another address, and its sentence says so; restored words are asked about once more.
+        if (mode === 'import' && !otherConfirmed && damaged.address && damaged.address !== info.address.toLowerCase()) {
+          setOtherAddress(info.address.toLowerCase()); return;
+        }
+        await replaceUnreadableVault(words, info.address, password, { seen: damaged, otherAddressConfirmed: otherConfirmed || mode === 'create' });
+      } else if (!expectedAddress) await saveVault(words, info.address, password);
       clearWalletAuthSession();
       connecting = true;
       const result = await connectWallet('custom', { walletData: info });
@@ -78,14 +102,14 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     } catch (err) {
       if (connecting) await disconnectWallet().catch(() => {});
       walletManager.lockWallet();
-      resetSecrets(); setMode(readVault() ? 'unlock' : 'select');
-      setError(err instanceof Error ? err.message : 'Cannot connect this wallet.');
+      startOver();
+      setError((err as { name?: string })?.name === 'QuotaExceededError' ? STORAGE_FULL : err instanceof Error ? err.message : 'Cannot connect this wallet.');
     } finally { setBusy(false); }
   };
 
   const confirmBackup = async () => {
     // Keep the boundary in the handler as well as the disabled button.
-    if (!pending || !verifying || !acknowledged || normalize(verification) !== pending) {
+    if (!pending || !verifying || !acknowledged || normalize(verification) !== pending || (damaged && !agreed)) {
       setError('Write down your recovery words, then enter them again to verify your backup.'); return;
     }
     await activate(pending);
@@ -97,7 +121,7 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
       const saved = await unlockVault(password);
       await activate(normalize(saved.mnemonic), saved.address);
     } catch {
-      resetSecrets(); setError(vaultSupported() ? 'Unable to unlock this wallet. Check your password.' : VAULT_UNSUPPORTED_MESSAGE);
+      resetSecrets(); setError(vaultSupported() ? `Unable to unlock this wallet. Check your password. ${MAYBE_DAMAGED}` : VAULT_UNSUPPORTED_MESSAGE);
     } finally { setBusy(false); }
   };
 
@@ -113,6 +137,20 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     <p>The password only encrypts this browser’s copy. It is not part of your recovery phrase.</p>
     {legacyNotice && <p role="note">{legacyNotice}</p>}
     {error && <p role="alert">{error}</p>}
+    {mode === 'damaged' && <>
+      <h3>{DAMAGED_TITLE}</h3>
+      <p>The copy in this browser is damaged. Nothing has been deleted. Your recovery words bring the wallet back.</p>
+      {damaged?.address && <p>Its address seems to be <code>{damaged.address}</code></p>}
+      <button type="button" onClick={() => { setError(''); setMode('import'); }}>Bring it back with my recovery words</button>
+      <button type="button" onClick={() => { setError(''); setMode('no-words'); }}>I don’t have the words</button>
+    </>}
+    {mode === 'no-words' && <>
+      <h3>Without the words, this wallet can’t be opened again</h3>
+      <p>WRFCoin does not have your words and cannot recover them. You can start a new wallet. The damaged record is not deleted: it is kept as a copy in this browser.</p>
+      <button type="button" onClick={() => { setError(''); setMode('create'); }}>Start a new wallet</button>
+      {FEATURES.passkeyWallet && !IS_MAINNET && <p>Or <a href={PASSKEY_WALLET_PATH}>use a passkey wallet</a>. It has no words, and leaves the damaged record where it is.</p>}
+      <button type="button" onClick={cancel}>Back</button>
+    </>}
     {mode === 'select' && <>
       <button type="button" onClick={() => { setError(''); setMode('create'); }}>Create New Wallet</button>
       <button type="button" onClick={() => { setError(''); setMode('import'); }}>Import Recovery Phrase</button>
@@ -139,9 +177,15 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
         <button type="button" onClick={() => setVerifying(true)}>I have written down my words</button>
       </>}
       {verifying && <>
-      <label>Verify your backup<textarea autoComplete="off" spellCheck={false} value={verification} disabled={busy} onChange={e => setVerification(e.target.value)} /></label>
-      <label><input type="checkbox" checked={acknowledged} disabled={busy} onChange={e => setAcknowledged(e.target.checked)} />I have stored my recovery words safely outside this browser.</label>
-      <button type="button" disabled={busy || !acknowledged || normalize(verification) !== pending} onClick={confirmBackup}>Save and Connect Wallet</button>
+        <label>Verify your backup<textarea autoComplete="off" spellCheck={false} value={verification} disabled={busy} onChange={e => setVerification(e.target.value)} /></label>
+        <label><input type="checkbox" checked={acknowledged} disabled={busy} onChange={e => setAcknowledged(e.target.checked)} />I have stored my recovery words safely outside this browser.</label>
+        {damaged && <label><input type="checkbox" checked={agreed} disabled={busy} onChange={e => setAgreed(e.target.checked)} />{DAMAGED_AGREE}{mode === 'create' && ' This is a new wallet with a new address. The old one stays closed.'}</label>}
+        {otherAddress && damaged?.address ? <div role="alert">
+          <p>These words belong to a different wallet.</p>
+          <p>Your words: <code>{otherAddress}</code></p>
+          <p>The damaged record: <code>{damaged.address}</code></p>
+          <button type="button" disabled={busy} onClick={() => void activate(pending, undefined, true)}>Use the wallet of my words anyway</button>
+        </div> : <button type="button" disabled={busy || !acknowledged || normalize(verification) !== pending || Boolean(damaged && !agreed)} onClick={confirmBackup}>Save and Connect Wallet</button>}
       </>}
       <button type="button" disabled={busy} onClick={cancel}>Cancel</button>
     </>}

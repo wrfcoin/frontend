@@ -16,7 +16,7 @@ import { unlockReturnPath } from './unlockReturn';
 
 // @ts-ignore - WalletContext is a .jsx file
 import { useWallet } from '../contexts/WalletContext.jsx';
-import { readVault, vaultSupported, VAULT_UNSUPPORTED_MESSAGE } from '../services/walletVault.ts';
+import { readUnreadableVault, readVault, vaultSupported, VAULT_UNSUPPORTED_MESSAGE } from '../services/walletVault.ts';
 import { registerPasskey, passkeyRpId, type PasskeyAuthenticatorChoice } from '../services/walletCrypto/passkey';
 import { loadStoredPasskey, saveStoredPasskey } from '../services/walletCrypto/passkeySend';
 import { SECURITY_KEY_UNSUPPORTED_MESSAGE, UNSUPPORTED_MESSAGE } from './passkeyMessages';
@@ -1056,7 +1056,9 @@ export default function OnboardingPage() {
   // The phrase wallet is Advanced when the passkey wallet is served; open at once if this browser holds one.
   // Forecasts can only be signed by the phrase wallet, so a visitor sent here from /forecast/new sees it open.
   const forForecast = returnTo === '/forecast/new';
-  const [phraseOpen, setPhraseOpen] = useState(() => !FEATURES.passkeyWallet || forForecast || Boolean(readSavedVaultAddress()));
+  const [phraseOpen, setPhraseOpen] = useState(() => !FEATURES.passkeyWallet || forForecast || Boolean(readSavedVaultAddress() || readUnreadableVault()));
+  // A damaged saved wallet: the visitor decides about it first, so nothing here offers to create another one yet.
+  const [damagedWallet] = useState(() => readUnreadableVault() !== null);
   const walletStep = (isPublicBuild() && !webWalletReady) || currentStep === 0;
 
   // --- Auto-advance: if wallet already connected on mount, skip step 0 ---
@@ -1162,7 +1164,7 @@ export default function OnboardingPage() {
 
       {walletStep && (
         <>
-          {forForecast || IS_MAINNET ? null : <PasskeyWalletPrimary />}
+          {forForecast || IS_MAINNET || (damagedWallet && !loadStoredPasskey()) ? null : <PasskeyWalletPrimary />}
           {IS_MAINNET ? <MainnetFactsNotice /> : <FaucetTermsNotice />}
         </>
       )}

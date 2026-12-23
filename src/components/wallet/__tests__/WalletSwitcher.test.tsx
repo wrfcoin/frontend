@@ -145,3 +145,13 @@ describe('WalletSwitcher', () => {
     expect(screen.getByTestId('wallet-switcher-passkey')).toHaveTextContent(shortAddress(passkeyAddress));
   });
 });
+
+it('a phrase wallet whose record is damaged is named as saved, never "Add", and leads to the wallet page', () => {
+  localStorage.setItem('wrfcoin_wallet_vault_v1', '{broken');
+  mount('passkey');
+  const tab = screen.getByTestId('wallet-switcher-phrase');
+  expect(tab).toHaveTextContent('Can\'t be read');
+  expect(tab).not.toHaveTextContent('Add');
+  expect(tab).toHaveAttribute('href', '/wallet');
+  expect(tab).toHaveAccessibleName('Phrase wallet, saved here, can\'t be read');
+});

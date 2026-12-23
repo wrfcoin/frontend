@@ -17,6 +17,8 @@ import VaultSend from '../components/wallet/VaultSend';
 import RecoveryPhraseBackup from '../components/wallet/RecoveryPhraseBackup';
 import WalletSwitcher from '../components/wallet/WalletSwitcher';
 import RemovePhraseWallet from '../components/wallet/RemovePhraseWallet';
+import { WrfAlert } from '../components/DesignSystem/WrfAlert';
+import WalletLeftovers from '../components/wallet/WalletLeftovers';
 import MyStationsCard from '../components/wallet/MyStationsCard';
 import { stationRegistrationService } from '../services/apiClient';
 import { ownsServerStation } from '../services/myStationsCheck';
@@ -25,7 +27,7 @@ import { forgetWalletInTab } from '../services/secureWalletStorage';
 import { getAuthToken } from '../services/authTokenStore';
 import { tokenWallet } from '../services/walletApi';
 import { loadStoredPasskey } from '../services/walletCrypto/passkeySend';
-import { readVault } from '../services/walletVault';
+import { readUnreadableVault, readVault } from '../services/walletVault';
 import { FEATURES } from '../config/features';
 import { recipientStatus } from '../services/walletCrypto/recipientStatus';
 import { WrfBadge } from '../components/DesignSystem/WrfBadge';
@@ -59,6 +61,11 @@ export const LOCKED_DESCRIPTION =
 export const PASSKEY_LOCKED_TITLE = 'Open or create your wallet';
 export const PASSKEY_LOCKED_DESCRIPTION =
   'Create one with Face ID, fingerprint or a security key: no recovery phrase to write down, no email, no password. A phrase wallet saved in this browser opens with its browser password, never with the words.';
+
+/** A record is here but damaged. Said at once: "Create" would look as if nothing were saved. */
+export const UNREADABLE_TITLE = 'A saved wallet is here but can\'t be read';
+export const UNREADABLE_DESCRIPTION =
+  'The copy in this browser is damaged. Your recovery words bring the wallet back. Nothing has been deleted.';
 
 export const DEVICE_SIGNED_IN_LABEL = 'Signed in with this device';
 
@@ -106,6 +113,7 @@ export default function OwnWalletAddress() {
   // Read once per mount: public material only (the passkey pointer) and whether a 12-word vault exists.
   const [hasPasskey] = useState(() => Boolean(FEATURES.passkeyWallet && loadStoredPasskey()));
   const hasVault = Boolean(readVault());
+  const unreadable = readUnreadableVault() !== null;
   const ownsVault = Boolean(ownerAddress && readVault()?.address.toLowerCase() === ownerAddress.toLowerCase());
   // Exact base units the earnings panel last read for this owner; null = unknown (Send then does not gate).
   const [availableUnits, setAvailableUnits] = useState<string | null>(null);
@@ -190,7 +198,16 @@ export default function OwnWalletAddress() {
         )}
       </Box>
 
-      {!ownerAddress && (
+      {!ownerAddress && unreadable && (
+        <WrfAlert severity="warning" title={UNREADABLE_TITLE} data-testid="wallet-unreadable">
+          <Typography sx={{ mb: 1.5 }}>{UNREADABLE_DESCRIPTION}</Typography>
+          <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+            <WrfButton variant="primary" onClick={openSetup}>Bring it back or start again</WrfButton>
+            {hasPasskey && <WrfButton variant="outline" onClick={() => navigate(PASSKEY_WALLET_PATH)}>Open my passkey wallet</WrfButton>}
+          </Box>
+        </WrfAlert>
+      )}
+      {!ownerAddress && !unreadable && (
         <Box
           // One panel: the empty state's gradient covers the actions too, so the buttons sit inside it with even spacing.
           sx={{
@@ -262,6 +279,7 @@ export default function OwnWalletAddress() {
           </Box>
         }
       />
+      <WalletLeftovers onChanged={() => setVaultRemoved(n => n + 1)} />
     </Box>
   );
 }

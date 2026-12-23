@@ -18,7 +18,7 @@
  * Web Locks, like WebCrypto, exists in every current browser in a secure context (https or localhost).
  */
 
-const VAULT_KEY = 'wrfcoin_wallet_vault_v1';
+export const VAULT_KEY = 'wrfcoin_wallet_vault_v1';
 export const VAULT_ITERATIONS = 600_000;
 const SCHEME = 'ed25519-slip10-master-v1';
 
@@ -63,7 +63,7 @@ const boundAddress = (address: string): Uint8Array<ArrayBuffer> =>
   new TextEncoder().encode(`${SCHEME}|${address.toLowerCase()}`);
 
 /** Run `task` holding the vault's write lock, shared by every tab of this site. No lock, no save. */
-function withVaultLock<T>(task: () => Promise<T>): Promise<T> {
+export function withVaultLock<T>(task: () => Promise<T>): Promise<T> {
   const locks = webLocks();
   if (!locks) return Promise.reject(new Error(VAULT_UNSUPPORTED_MESSAGE));
   return locks.request(VAULT_KEY, { mode: 'exclusive' }, task) as Promise<T>;
@@ -101,6 +101,7 @@ const PHRASE_RECORDS = {
 export function holdsNoPhraseWallet(): boolean {
   try {
     return PHRASE_RECORDS.localStorage.every(key => localStorage.getItem(key) === null)
+      && unreadableCopies().length === 0
       && PHRASE_RECORDS.sessionStorage.every(key => sessionStorage.getItem(key) === null);
   } catch {
     return false;
@@ -186,7 +187,7 @@ async function writeRecord(mnemonic: string, address: string, password: string, 
 
 const UNREADABLE_COPY_PREFIX = 'wrfcoin_wallet_unreadable_';
 /** `wrfcoin_wallet_unreadable_2026-12-23T12-00-00Z`, with `_2`, `_3` when that second is taken. */
-const UNREADABLE_COPY_NAME = /^wrfcoin_wallet_unreadable_\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z(_\d+)?$/;
+export const UNREADABLE_COPY_NAME = /^wrfcoin_wallet_unreadable_\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z(_\d+)?$/;
 
 export interface UnreadableVault {
   /** The exact stored text; a replacement is refused when it has changed since. */
@@ -279,13 +280,6 @@ export function unreadableCopies(): string[] {
     }
   } catch { /* storage blocked: nothing to show */ }
   return names.sort();
-}
-
-/** The person's own later choice: remove one kept copy. Only ever a copy, never the saved wallet. */
-export function removeUnreadableCopy(name: string): Promise<void> {
-  return withVaultLock(async () => {
-    if (UNREADABLE_COPY_NAME.test(name)) localStorage.removeItem(name);
-  });
 }
 
 /**

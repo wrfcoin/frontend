@@ -127,17 +127,6 @@ it('an earlier, different copy of the same second is never overwritten', async (
   expect(localStorage.getItem(COPY)).toBe('an older record');
 }, 60_000);
 
-it('removing a copy is its own step and can only remove a copy', async () => {
-  localStorage.setItem(COPY, '{broken');
-  localStorage.setItem(KEY, good);
-  await vault.removeUnreadableCopy(KEY);
-  await vault.removeUnreadableCopy(PASSKEY);
-  expect(localStorage.getItem(KEY)).toBe(good);
-  await vault.removeUnreadableCopy(COPY);
-  expect(vault.unreadableCopies()).toEqual([]);
-  expect(localStorage.getItem(KEY)).toBe(good);
-});
-
 it('nothing about the record is logged, and no error message quotes it', async () => {
   const raw = '{"words":"SECRET-MARKER one two three"';
   localStorage.setItem(KEY, raw);

@@ -72,6 +72,19 @@ describe('HeaderWalletChip', () => {
     expect(screen.queryByTestId('wallet-chip-kind')).toBeNull();
   });
 
+  it('a phrase wallet whose record is damaged counts as saved, says so, and opens the wallet page', () => {
+    localStorage.setItem('wrfcoin_wallet_vault_v1', '{broken');
+    mount();
+    const chip = screen.getByTestId('wallet-chip');
+    expect(chip).toHaveAccessibleName('Your wallets. 1 wallet in this browser, none signed in');
+    fireEvent.click(chip);
+    const row = screen.getByTestId('wallet-chip-row-phrase');
+    expect(row).toHaveTextContent('Can\'t be read');
+    expect(row).not.toHaveTextContent('Add');
+    fireEvent.click(row);
+    expect(screen.queryByText('setup page')).toBeNull();
+  });
+
   it('12-word wallet signed in: kind badge and short address; the menu marks it Signed in and the passkey On this device', () => {
     savePasskey(); saveVaultRecord(); setAuthToken(tokenFor(VAULT_ADDRESS));
     mount();

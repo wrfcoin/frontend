@@ -100,6 +100,19 @@ export function forgetWalletInTab(address: string): void {
   }
 }
 
+/**
+ * The person deleted the old record `raw`: this tab's copy of it goes too, or the tab would put it back. A copy of
+ * another old record stays.
+ */
+export function forgetOldRecordInTab(raw: string): void {
+  if (!canUseStorage()) return;
+  const copy = decryptPayload<Record<string, unknown>>(sessionStorage.getItem(WALLET_KEY));
+  if (!isOldWalletRecord(copy)) return;
+  let same = false;
+  try { same = JSON.stringify(JSON.parse(raw)) === JSON.stringify(copy); } catch { /* a damaged record is no copy of it */ }
+  if (same) sessionStorage.removeItem(WALLET_KEY);
+}
+
 export function setActiveProvider(providerType: string): void {
   if (!canUseStorage()) return;
   sessionStorage.setItem(ACTIVE_PROVIDER_KEY, providerType);
