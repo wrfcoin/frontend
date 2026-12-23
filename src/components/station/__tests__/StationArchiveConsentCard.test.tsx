@@ -196,6 +196,7 @@ describe('answering', () => {
     show([body()]);
     expect(await card()).toHaveTextContent(NO_WALLET);
     expect(NO_WALLET).toContain('recovery-phrase wallet');
+    expect(NO_WALLET).toContain('A passkey wallet cannot answer.');
     expect(document.body).not.toHaveTextContent(/\b(12|24)[- ]word/); // both lengths are fine
     expect(screen.queryByRole('button')).toBeNull();
   });

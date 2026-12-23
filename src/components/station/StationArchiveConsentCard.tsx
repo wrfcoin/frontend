@@ -35,7 +35,7 @@ const button = {
 } as const;
 
 export const NEEDS_NEW_ID = 'This station needs a new ID before it can join the archive.';
-export const NO_WALLET = 'To answer, open this page in the browser where the station owner\'s recovery-phrase wallet is saved.';
+export const NO_WALLET = 'To answer, open this page in the browser where the station owner\'s recovery-phrase wallet is saved. A passkey wallet cannot answer.';
 const YES_AGAIN = 'Nothing new is being archived. Say yes again if you want to continue.';
 
 export function statusLine(view: ArchiveConsentView): string {
