@@ -737,7 +737,10 @@ async function runViewport(browser, vp, tall, theme) {
         await loadRoute(page, '/connect-station', errors);
         await page.evaluate((r) => { try { window.localStorage.setItem('wrfcoin.passkey.credential.v1', r); } catch { /* storage blocked */ } }, rec);
         await loadRoute(page, '/connect-station', errors);
-        await page.getByText(/Stations need a (?:12-word|phrase) wallet/).waitFor({ timeout: 15_000 });
+        // With VITE_ENABLE_PASSKEY_STATION_OWNER (on in the released site) the passkey wallet is offered as owner.
+        await (process.env.VITE_ENABLE_PASSKEY_STATION_OWNER === 'true'
+          ? page.getByTestId('connect-station-passkey-owner')
+          : page.getByText(/Stations need a (?:12-word|phrase) wallet/)).waitFor({ timeout: 15_000 });
         await capture(page, errors, 'connect-station-passkey', '/onboarding#station (passkey wallet only)', suffix);
         await page.evaluate(() => { try { window.localStorage.removeItem('wrfcoin.passkey.credential.v1'); } catch { /* storage blocked */ } });
       } catch (e) { console.log('FAIL connect-station-passkey', suffix, String(e).slice(0, 160)); report.push({ name: 'connect-station-passkey', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
