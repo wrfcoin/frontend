@@ -12,7 +12,9 @@ import { palette } from '../DesignSystem/tokens';
 import { stationBound } from '../../services/stationBoundWallets';
 import { readVault } from '../../services/walletVault';
 import { findWalletLeftovers, leftoverConfirmText, removeWalletLeftover, walletLeftovers, type WalletLeftover } from '../../services/walletLeftovers';
+import { holdsReadableWords } from '../../services/oldWalletSave';
 import { WALLETS_CHANGED_EVENT } from './activeWallet';
+import SaveOldWallet from './SaveOldWallet';
 
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
@@ -28,9 +30,11 @@ export function leftoverTitle(item: WalletLeftover): string {
 }
 
 /** What it may hold, in plain words. Never the content itself. */
-export const leftoverNote = (item: WalletLeftover): string => (item.kind === 'old'
-  ? 'It may hold recovery words that anyone who uses this browser can read.'
-  : 'It may still hold the wallet\'s recovery words, encrypted with your password.');
+export const leftoverNote = (item: WalletLeftover): string => (holdsReadableWords(item)
+  ? 'Its recovery words are saved here without a password. Anyone who uses this browser can take this wallet.'
+  : item.kind === 'old'
+    ? 'It may hold recovery words that anyone who uses this browser can read.'
+    : 'It may still hold the wallet\'s recovery words, encrypted with your password.');
 
 export interface LeftoverChoice { on: boolean; typed: string }
 export const NOT_CHOSEN: LeftoverChoice = { on: false, typed: '' };
@@ -86,16 +90,24 @@ export function LeftoverDelete({ item, choice = NOT_CHOSEN, onChange, disabled =
   );
 }
 
+/** `version` goes up when a record's text changes: it starts its part of the page afresh without using the secret text as a key. */
+interface Listed { item: WalletLeftover; version: number }
+const list = (before: Listed[], items: WalletLeftover[]): Listed[] => items.map(item => {
+  const old = before.find(entry => entry.item.name === item.name);
+  return { item, version: old ? old.version + (old.item.raw === item.raw ? 0 : 1) : 0 };
+});
+
 /** The wallet page's list of what else is here, each with its own way to delete it. Nothing when there is nothing. */
 export default function WalletLeftovers({ onChanged }: { onChanged?: () => void }) {
-  const [items, setItems] = useState(walletLeftovers);
+  const [items, setItems] = useState(() => list([], walletLeftovers()));
   const [open, setOpen] = useState<WalletLeftover | null>(null);
   const [choice, setChoice] = useState(NOT_CHOSEN);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
-    const look = () => setItems(walletLeftovers());
-    setItems(findWalletLeftovers());
+    const look = () => setItems(before => list(before, walletLeftovers()));
+    const found = findWalletLeftovers();
+    setItems(before => list(before, found));
     window.addEventListener(WALLETS_CHANGED_EVENT, look);
     window.addEventListener('storage', look);
     return () => { window.removeEventListener(WALLETS_CHANGED_EVENT, look); window.removeEventListener('storage', look); };
@@ -118,10 +130,11 @@ export default function WalletLeftovers({ onChanged }: { onChanged?: () => void 
     <WrfCard component="section" aria-labelledby="wallet-leftovers" sx={{ mt: 2 }} data-testid="wallet-leftovers">
       <Typography id="wallet-leftovers" component="h2" sx={{ fontWeight: 600, fontSize: '1rem', m: 0 }}>{LEFTOVERS_TITLE}</Typography>
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-        {items.map(item => (
+        {items.map(({ item, version }) => (
           <Box component="li" key={item.name} sx={{ py: 1.5, borderBottom: `1px solid ${palette.background.tertiary}`, '&:last-child': { borderBottom: 0, pb: 0 } }}>
             <LeftoverName item={item} />
             <Typography variant="body2" sx={{ mt: 0.5 }}>It stays in this browser until you delete it.</Typography>
+            <SaveOldWallet key={version} item={item} onChanged={onChanged} />
             <WrfButton variant="ghost" size="sm" onClick={() => setOpen(item)} aria-label={`Delete: ${leftoverTitle(item)}`} data-testid={`leftover-open-${item.name}`}>Delete…</WrfButton>
           </Box>
         ))}

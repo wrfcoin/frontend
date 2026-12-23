@@ -475,7 +475,11 @@ describe('an old saved wallet record', () => {
     localStorage.setItem(OLD_KEY, RECORDS[kind]);
     for (let visit = 0; visit < 3; visit += 1) {
       await setup('Create New Wallet');
-      expect(screen.queryAllByRole('note')).toHaveLength(kind === 'without words' ? 1 : 0);
+      const note = screen.getByRole('note');
+      expect(note.textContent.includes('without a password')).toBe(kind === 'with words');
+      // The Wallet page cannot protect every such record, so the note only says where it is.
+      expect(note.textContent.includes('You can protect it')).toBe(false);
+      expect(note.textContent.includes(vector24.mnemonic.split(' ').slice(0, 2).join(' '))).toBe(false);
       isUntouched(kind);
       cleanup();
       await setup('Create New Wallet');
