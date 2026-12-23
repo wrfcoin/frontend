@@ -10,6 +10,7 @@ import StationPopup from './StationPopup';
 import LayerControls from './LayerControls';
 import MapLegend from './MapLegend';
 import ScarcityCellsLayer from './ScarcityCellsLayer';
+import { MapNotice, OldStationsNote } from './MapNotice';
 import type { ScarcityRuleState, ScarcityZone } from '../../hooks/useScarcityRule';
 import { useCompactMapLayout } from './useCompactMapLayout';
 import type { LayerState, LayerOpacity } from './LayerControls';
@@ -424,6 +425,11 @@ const EnhancedWeatherMap: React.FC<EnhancedWeatherMapProps> = ({ view, scarcity 
   );
 
   const stationsQuery = useWeatherStationsWithCoords();
+  // `data` is an empty list until one was read, so it can't tell "none" from "not known". A read that waits for the
+  // connection to come back is neither loading nor an error for the query, but nothing arrives: also not known.
+  const stationsRead = stationsQuery.dataUpdatedAt > 0;
+  const readFailed = stationsQuery.isError || stationsQuery.fetchStatus === 'paused';
+  const retryStations = useCallback(() => { void stationsQuery.refetch(); }, [stationsQuery.refetch]);
   const snapshotsQuery = useWeatherStationSnapshots(
     stationsQuery.data,
     !coarsenPublicPositions,
@@ -553,6 +559,10 @@ const EnhancedWeatherMap: React.FC<EnhancedWeatherMapProps> = ({ view, scarcity 
     cursor: 'pointer',
   };
 
+  const oldStationsNote = !coverageView && stationsRead && readFailed && (
+    <OldStationsNote readAt={stationsQuery.dataUpdatedAt} onRetry={retryStations} busy={stationsQuery.fetchStatus === 'fetching'} />
+  );
+
   return (
     <div
       className="enhanced-weather-map"
@@ -625,8 +635,10 @@ const EnhancedWeatherMap: React.FC<EnhancedWeatherMapProps> = ({ view, scarcity 
             <div style={{ display: 'inline-block', fontSize: 12, color: '#E2E8F0', marginTop: 4, padding: '2px 8px', borderRadius: 6, background: 'rgba(15,23,42,0.8)' }}>
               {coverageView
                 ? scarcity.state === 'ready' ? `Shaded areas have an active station (${scarcity.zones.length} so far). The rest have none.` : 'Where stations are missing'
-                : `Station coverage across ${stations.length} registered stations`}
+                : stationsRead ? `Station coverage across ${stations.length} registered stations`
+                  : readFailed ? 'The number of stations is not known right now' : 'Loading the stations…'}
             </div>
+            {compactLayout && oldStationsNote}
           </div>
           <div
             style={{
@@ -638,7 +650,7 @@ const EnhancedWeatherMap: React.FC<EnhancedWeatherMapProps> = ({ view, scarcity 
               pointerEvents: 'auto',
             }}
           >
-            {!coverageView && statusBadges.map((badge) => (
+            {!coverageView && stationsRead && statusBadges.map((badge) => (
               <div
                 key={badge.label}
                 style={{
@@ -695,70 +707,24 @@ const EnhancedWeatherMap: React.FC<EnhancedWeatherMapProps> = ({ view, scarcity 
           </div>
         )}
 
-        {!coverageView && (stationsQuery.isLoading || snapshotsQuery.isLoading) && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              zIndex: 1001,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#E2E8F0',
-              background: 'rgba(15,23,42,0.6)',
-            }}
-          >
-          Loading live station map...
-          </div>
+        {!coverageView && ((!stationsRead && !readFailed) || snapshotsQuery.isLoading) && (
+          <MapNotice>Loading live station map...</MapNotice>
         )}
 
-        {!coverageView && stationsQuery.isError && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              zIndex: 1001,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#E2E8F0',
-            }}
-          >
-          Station data is unavailable right now.
-          </div>
+        {!coverageView && !stationsRead && readFailed && (
+          <MapNotice failed onRetry={retryStations}>The stations can&apos;t be loaded right now.</MapNotice>
         )}
 
         {coverageView && scarcity.state !== 'ready' && (
-          <div
-            role="status"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              zIndex: 1001,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#E2E8F0',
-              background: 'rgba(15,23,42,0.6)',
-            }}
-          >
-            {scarcity.state === 'loading' ? 'Loading coverage...' : 'Coverage is unavailable right now.'}
-          </div>
+          <MapNotice>{scarcity.state === 'loading' ? 'Loading coverage...' : 'Coverage is unavailable right now.'}</MapNotice>
         )}
 
-        {!coverageView && !stationsQuery.isLoading && !stationsQuery.isError && stations.length === 0 && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              zIndex: 1001,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#E2E8F0',
-            }}
-          >
-          No stations connected yet.
+        {!coverageView && stationsRead && stations.length === 0 && <MapNotice>No stations connected yet.</MapNotice>}
+
+        {/* Desktop: at the bottom, between the legend and the zoom buttons. The legend starts right below the title. */}
+        {!compactLayout && oldStationsNote && (
+          <div style={{ position: 'absolute', bottom: 28, left: 212, right: 60, zIndex: 1001, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+            <div style={{ pointerEvents: 'auto' }}>{oldStationsNote}</div>
           </div>
         )}
 
