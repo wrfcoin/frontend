@@ -25,34 +25,6 @@ describe('wallet provider compatibility', () => {
     );
   });
 
-  it('uses ethers v6-compatible tx params in MetaMask sendTransaction', async () => {
-    const provider = new MetaMaskProvider();
-    provider.account = '0x1111111111111111111111111111111111111111';
-
-    let capturedTx = null;
-    provider.ethersProvider = {
-      getSigner: async () => ({
-        sendTransaction: async tx => {
-          capturedTx = tx;
-          return { hash: '0xhash' };
-        },
-      }),
-    };
-
-    const hash = await provider.sendTransaction({
-      to: '0x2222222222222222222222222222222222222222',
-      value: '1.5',
-      gasLimit: 21000,
-      gasPrice: 2,
-      data: '0x',
-    });
-
-    expect(hash).toBe('0xhash');
-    expect(capturedTx.value).toBe(1500000000000000000n);
-    expect(capturedTx.gasLimit).toBe('0x5208');
-    expect(capturedTx.gasPrice).toBe(2000000000n);
-  });
-
   it('sends hex chain id when switching chain in MetaMask', async () => {
     const provider = new MetaMaskProvider();
     const request = jest.fn(async () => true);

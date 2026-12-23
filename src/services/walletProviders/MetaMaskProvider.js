@@ -111,45 +111,6 @@ export class MetaMaskProvider extends BaseWalletProvider {
     }
   }
 
-  async sendTransaction(transaction) {
-    try {
-      if (!this.ethersProvider || !this.account) {
-        throw new Error('MetaMask not connected');
-      }
-
-      const signer = await this.ethersProvider.getSigner();
-
-      // Prepare transaction object
-      const txParams = {
-        from: this.account,
-        to: transaction.to,
-        value: transaction.value
-          ? ethers.parseEther(transaction.value.toString())
-          : 0n,
-        data: transaction.data || '0x',
-      };
-
-      // Add gas limit if provided
-      if (transaction.gasLimit) {
-        txParams.gasLimit = ethers.toQuantity(transaction.gasLimit);
-      }
-
-      // Add gas price if provided
-      if (transaction.gasPrice) {
-        txParams.gasPrice = ethers.parseUnits(
-          transaction.gasPrice.toString(),
-          'gwei',
-        );
-      }
-
-      const txResponse = await signer.sendTransaction(txParams);
-      return txResponse.hash;
-    } catch (error) {
-      console.error('MetaMask transaction failed:', error);
-      throw error;
-    }
-  }
-
   async signMessage(message) {
     try {
       if (!this.ethersProvider || !this.account) {
@@ -294,7 +255,6 @@ export class MetaMaskProvider extends BaseWalletProvider {
       'connect',
       'disconnect',
       'getBalance',
-      'sendTransaction',
       'signMessage',
       'switchChain',
       'addChain',

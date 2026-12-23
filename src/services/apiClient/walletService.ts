@@ -3,15 +3,11 @@ import type {
   WalletHistoryDirection,
   WalletHistoryItem,
   WalletHistoryPage,
-  WalletSendRequest,
-  WalletSendResult,
   WalletTransaction,
 } from './types';
 import type { ServiceBaseUrls } from './runtime';
 import { ApiClient } from './client';
 import { requireExactBaseUnits } from './number';
-import { FEATURES } from '../../config/features';
-import { assertOrdinarySendRecipient } from '../walletCrypto/recipientStatus';
 
 /** The edge admits `limit=<1..50>&offset=<0..999999>` in exactly this order (infra public_onboarding.caddy). */
 export const WALLET_HISTORY_MAX_LIMIT = 50;
@@ -187,44 +183,6 @@ export class WalletService {
             : item.direction === 'unknown' ? undefined : address),
         }],
     );
-  }
-
-  async getNonce(address: string): Promise<string> {
-    const response = await this.client.get<any>(`/${encodeURIComponent(address)}/nonce`);
-    return requireExactBaseUnits(response.nonce, 'wallet nonce');
-  }
-
-  async sendSignedTransaction(request: WalletSendRequest): Promise<WalletSendResult> {
-    assertOrdinarySendRecipient(request.to);
-    if (!FEATURES.walletSend) {
-      throw new Error('WALLET_SEND_UNAVAILABLE');
-    }
-
-    const response = await this.client.post<any>('/send', {
-      from: request.from,
-      to: request.to,
-      amount: request.amount,
-      nonce: request.nonce,
-      auth_pubkey: request.auth_pubkey,
-      auth_signature: request.auth_signature,
-    });
-
-    const txHash = String(
-      response?.txHash ??
-        response?.transaction?.hash ??
-        response?.hash ??
-        '',
-    ).trim();
-
-    if (!txHash) {
-      throw new Error('Wallet send response did not include a transaction hash.');
-    }
-
-    return {
-      txHash,
-      status: response?.transaction?.status ?? response?.status,
-      message: response?.message,
-    };
   }
 }
 

@@ -19,11 +19,9 @@ export const useWalletConnection = () => {
     availableProviders,
     error,
     isLoadingBalance,
-    isLoadingTransaction,
     connectWallet,
     disconnectWallet,
     refreshBalance,
-    sendTransaction,
     switchChain,
     openWalletSelector,
     closeWalletSelector,
@@ -75,18 +73,6 @@ export const useWalletConnection = () => {
       return await connect('custom', { walletData });
     },
     [connect],
-  );
-
-  // Send ETH or tokens
-  const send = useCallback(
-    async (to, amount, data = null) => {
-      return await sendTransaction({
-        to,
-        value: amount,
-        data,
-      });
-    },
-    [sendTransaction],
   );
 
   // Switch to a different chain
@@ -151,7 +137,7 @@ export const useWalletConnection = () => {
       shortAccount,
       activeProvider,
       error,
-      isLoading: isConnecting || isLoadingBalance || isLoadingTransaction,
+      isLoading: isConnecting || isLoadingBalance,
     };
   }, [
     isConnected,
@@ -166,7 +152,6 @@ export const useWalletConnection = () => {
     activeProvider,
     error,
     isLoadingBalance,
-    isLoadingTransaction,
   ]);
 
   // Get available providers with their status
@@ -204,18 +189,12 @@ export const useWalletConnection = () => {
     return parseFloat(balanceValue).toFixed(decimals);
   }, []);
 
-  // Check if wallet is ready for transactions
-  const isReadyForTransaction = useCallback(() => {
-    return isConnected && !isConnecting && !isLoadingTransaction && !error;
-  }, [isConnected, isConnecting, isLoadingTransaction, error]);
-
   return {
     // Connection state
     isConnected,
     isConnecting,
-    isLoading: isConnecting || isLoadingBalance || isLoadingTransaction,
+    isLoading: isConnecting || isLoadingBalance,
     isLoadingBalance,
-    isLoadingTransaction,
 
     // Account information
     account,
@@ -241,10 +220,6 @@ export const useWalletConnection = () => {
     connectWalletConnect,
     connectCustomWallet,
 
-    // Transaction methods
-    send,
-    sendTransaction,
-
     // Chain methods
     changeChain,
     switchChain,
@@ -267,7 +242,6 @@ export const useWalletConnection = () => {
     isProviderConnected,
     formatAddress,
     formatBalance,
-    isReadyForTransaction,
   };
 };
 

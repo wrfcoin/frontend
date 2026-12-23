@@ -682,11 +682,12 @@ describe('public onboarding loop through the real App shell', () => {
       });
       expect(api.isPassive).toBe(true);
       expect(spies.autoConnect).not.toHaveBeenCalled();
-      for (const action of ['connectWallet', 'authenticateWallet', 'createCustomWallet', 'importCustomWallet', 'sendTransaction', 'switchChain']) {
+      for (const action of ['connectWallet', 'authenticateWallet', 'createCustomWallet', 'importCustomWallet', 'switchChain']) {
         await expect(api[action]('x')).rejects.toThrow(PASSIVE_WALLET_MESSAGE);
       }
       // frontend#374: there is no generic signing action at all.
       expect(api.signMessage).toBeUndefined();
+      expect(api.sendTransaction).toBeUndefined();
       expect(spies.connect).not.toHaveBeenCalled();
       cleanup();
 

@@ -362,7 +362,7 @@ it('same-tab wallet navigation preserves the explicitly unlocked signing identit
   expect(provider.signingAccount).toBeNull();
   expect(provider.getWalletInfo()).toEqual({ address: vector.address });
   await expect(provider.signMessage('arbitrary')).rejects.toThrow('do not sign arbitrary');
-  await expect(provider.sendTransaction({ to: vector.address, amount: '1' })).rejects.toThrow('password-confirmed');
+  expect(provider.sendTransaction).toBeUndefined();
   assertPublicStorageOnly();
   // Route remount without a process reload: no disconnect or memory lock.
   cleanup();

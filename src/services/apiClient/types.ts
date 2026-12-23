@@ -297,22 +297,6 @@ export interface WalletTransaction {
   to?: string;
 }
 
-export interface WalletSendRequest {
-  from: string;
-  to: string;
-  amount: string;
-  memo?: string;
-  nonce: string;
-  auth_pubkey: string;
-  auth_signature: string;
-}
-
-export interface WalletSendResult {
-  txHash: string;
-  status?: string;
-  message?: string;
-}
-
 export interface ComputeRecipeInput {
   model: string;
   datasets: string[];
