@@ -17,7 +17,8 @@ const features = new Proxy(actualFeatures.FEATURES, {
   get: (target, key) => (key === 'multiWallet' || key === 'passkeyWallet' ? multiWalletOn : target[key]),
 });
 await jest.unstable_mockModule('../../config/features', () => ({ ...actualFeatures, FEATURES: features, default: features }));
-await jest.unstable_mockModule('../../services/walletVault', () => ({ readVault: () => vault }));
+const actualVault = await import('../../services/walletVault');
+await jest.unstable_mockModule('../../services/walletVault', () => ({ ...actualVault, readVault: () => vault }));
 await jest.unstable_mockModule('../../services/walletCrypto/deviceSession', () => ({ withOwnerKey: jest.fn() }));
 const { setAuthToken, clearAuthToken } = await import('../../services/authTokenStore');
 const { passkeyRecordAddress, hexToBytes } = await import('../../services/walletCrypto/passkey');

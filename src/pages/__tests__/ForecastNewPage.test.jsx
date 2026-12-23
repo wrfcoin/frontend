@@ -18,7 +18,8 @@ let account = defaultAccount;
 let A = account.address;
 let vault = { address: A };
 const unlock = jest.fn();
-await jest.unstable_mockModule('../../services/walletVault', () => ({ readVault: () => vault }));
+const actualVault = await import('../../services/walletVault');
+await jest.unstable_mockModule('../../services/walletVault', () => ({ ...actualVault, readVault: () => vault }));
 await jest.unstable_mockModule('../../services/walletCrypto/deviceSession', () => ({
   withOwnerKey: async (owner, password, run) => { unlock(owner, password); return run(account); },
 }));

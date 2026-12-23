@@ -32,7 +32,7 @@ const mount = () => render(
 // As WalletPage: the part after # says which wallet.
 function Wallet() { return useLocation().hash === '#passkey' ? <p>passkey page</p> : <OwnWalletAddress />; }
 
-beforeEach(() => { passkeyOn = false; });
+beforeEach(() => { passkeyOn = false; localStorage.clear(); });
 afterEach(cleanup);
 
 describe('wallet page and the passkey wallet', () => {
@@ -61,5 +61,17 @@ describe('wallet page and the passkey wallet', () => {
     expect(screen.getByText('Create, import or unlock your wallet')).toBeTruthy();
     expect(PASSKEY_PROMPT).toBe('Prefer no recovery words?');
     expect(PASSKEY_WALLET_PATH).toBe('/wallet#passkey');
+  });
+
+  it.each([false, true])('a damaged saved wallet (passkeys %s): said at once, nothing offers to create or add one, and it is listed', (on) => {
+    passkeyOn = on;
+    localStorage.setItem('wrfcoin_wallet_vault_v1', '{broken');
+    mount();
+    expect(screen.getByTestId('wallet-unreadable').textContent).toContain('Your recovery words bring the wallet back. Nothing has been deleted.');
+    expect(screen.queryByTestId('wallet-locked')).toBeNull();
+    expect(screen.queryByRole('button', { name: /create|advanced|import|unlock/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Bring it back or start again' })).toBeTruthy();
+    expect(screen.getByTestId('wallet-leftovers').textContent).toContain('A saved wallet that can\'t be read');
+    expect(localStorage.getItem('wrfcoin_wallet_vault_v1')).toBe('{broken');
   });
 });

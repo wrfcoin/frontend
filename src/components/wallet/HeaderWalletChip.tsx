@@ -12,7 +12,7 @@ import { clearWalletAuthSession } from '../../services/walletAuthService';
 import { getAuthToken, subscribeAuthToken } from '../../services/authTokenStore';
 import { lockUnlockedWallet } from '../../services/walletSessionSwitch';
 import {
-  PHRASE_SETUP_PATH, PHRASE_WALLET_PATH, readSavedWallets, shortAddress, type WalletKind,
+  CANNOT_BE_READ, PHRASE_SETUP_PATH, PHRASE_WALLET_PATH, readSavedWallets, shortAddress, type WalletKind,
 } from './WalletSwitcher';
 import { activeWalletOf, WALLET_KIND_LABEL, WALLET_KIND_NAME, WALLETS_CHANGED_EVENT } from './activeWallet';
 import { PASSKEY_WALLET_PATH } from '../../config/setupPaths';
@@ -71,7 +71,7 @@ export default function HeaderWalletChip({ below = false }: { below?: boolean })
   if (!FEATURES.multiWallet) return null;
 
   const activeKind = active && active.kind !== 'other' ? active.kind : null;
-  const count = Number(Boolean(saved.passkey)) + Number(Boolean(saved.phrase));
+  const count = Number(Boolean(saved.passkey)) + Number(Boolean(saved.phrase || saved.phraseUnreadable));
   const Icon = activeKind ? KIND_ICON[activeKind] : active ? KeyOutlinedIcon : AccountBalanceWalletOutlinedIcon;
   const summary = active
     ? `Signed in: ${activeKind ? WALLET_KIND_NAME[activeKind] : 'wallet'} ${active.address}`
@@ -79,16 +79,18 @@ export default function HeaderWalletChip({ below = false }: { below?: boolean })
 
   const row = (kind: WalletKind) => {
     const address = saved[kind];
+    const unreadable = kind === 'phrase' && Boolean(saved.phraseUnreadable);
     const RowIcon = KIND_ICON[kind];
     const signedIn = Boolean(address && active?.address === address.toLowerCase());
-    const path = kind === 'passkey' ? PASSKEY_WALLET_PATH : address ? PHRASE_WALLET_PATH : PHRASE_SETUP_PATH;
+    const path = kind === 'passkey' ? PASSKEY_WALLET_PATH : address || unreadable ? PHRASE_WALLET_PATH : PHRASE_SETUP_PATH;
     return (
       <MenuItem key={kind} onClick={() => go(path)} data-testid={`wallet-chip-row-${kind}`} className="wallet-chip-row">
         <RowIcon fontSize="small" aria-hidden />
         <span className="wallet-chip-row-text">
           <span className="wallet-chip-row-title">
-            {address ? `${WALLET_KIND_LABEL[kind]} wallet` : IS_MAINNET && kind === 'passkey' ? 'Use an existing passkey' : `Add a ${WALLET_KIND_NAME[kind]}`}
+            {address || unreadable ? `${WALLET_KIND_LABEL[kind]} wallet` : IS_MAINNET && kind === 'passkey' ? 'Use an existing passkey' : `Add a ${WALLET_KIND_NAME[kind]}`}
           </span>
+          {unreadable && <span className="wallet-chip-row-sub">{CANNOT_BE_READ}</span>}
           {address && (
             <span className="wallet-chip-row-sub">
               <span className="wallet-chip-mono" title={address}>{shortAddress(address)}</span>

@@ -336,6 +336,20 @@ describe('OnboardingPage', () => {
     }
   });
 
+  it('passkey flag on, a damaged saved wallet here: no offer to create a passkey wallet first, and the phrase part is open', () => {
+    const previous = FEATURES.passkeyWallet;
+    try {
+      (FEATURES as { passkeyWallet: boolean }).passkeyWallet = true;
+      localStorage.setItem('wrfcoin_wallet_vault_v1', '{broken');
+      renderPage();
+      expect(screen.queryByTestId('onboarding-passkey-primary')).toBeNull();
+      expect(screen.getByText('Create New Wallet')).toBeInTheDocument(); // the phrase part is open (its content is stubbed here)
+    } finally {
+      localStorage.removeItem('wrfcoin_wallet_vault_v1');
+      (FEATURES as { passkeyWallet: boolean }).passkeyWallet = previous;
+    }
+  });
+
   it('passkey flag on: the passkey wallet comes first and the 12-word wallet is Advanced and closed', () => {
     const previous = FEATURES.passkeyWallet;
     try {

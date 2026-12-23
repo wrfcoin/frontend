@@ -7,7 +7,7 @@ import Typography from '@mui/material/Typography';
 import FingerprintIcon from '@mui/icons-material/Fingerprint';
 import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
 import { FEATURES } from '../../config/features';
-import { readVault } from '../../services/walletVault';
+import { readUnreadableVault, readVault } from '../../services/walletVault';
 import { loadStoredPasskey } from '../../services/walletCrypto/passkeySend';
 import { passkeyRecordAddress } from '../../services/walletCrypto/passkey';
 import { palette } from '../DesignSystem/tokens';
@@ -20,6 +20,9 @@ export const PHRASE_WALLET_PATH = '/wallet';
 /** Where "Add" goes for a 12-word wallet: wallet setup creates, imports or unlocks it. */
 export const PHRASE_SETUP_PATH = WALLET_SETUP_PATH;
 
+/** What the switcher and the header say about a phrase wallet whose saved record is damaged. */
+export const CANNOT_BE_READ = 'Can\'t be read';
+
 /** `0x1234…abcd`: short enough for two tabs side by side at phone width. */
 export const shortAddress = (address: string): string =>
   address.length <= 12 ? address : `${address.slice(0, 6)}…${address.slice(-4)}`;
@@ -27,6 +30,8 @@ export const shortAddress = (address: string): string =>
 export interface SavedWallets {
   passkey: string | null;
   phrase: string | null;
+  /** A phrase wallet is saved here, but its record cannot be read. `phrase` is null then. */
+  phraseUnreadable?: boolean;
 }
 
 /**
@@ -34,7 +39,8 @@ export interface SavedWallets {
  * address in clear, and a passkey address derives from the saved public key. Nothing is decrypted or signed.
  */
 export function readSavedWallets(): SavedWallets {
-  return { passkey: savedPasskeyAddress(), phrase: readVault()?.address.toLowerCase() ?? null };
+  const phrase = readVault()?.address.toLowerCase() ?? null;
+  return { passkey: savedPasskeyAddress(), phrase, ...(phrase === null && readUnreadableVault() ? { phraseUnreadable: true } : {}) };
 }
 
 // Deriving the address hashes the public key; the same saved record always gives the same address.
@@ -56,22 +62,24 @@ interface TabProps {
   kind: WalletKind;
   selected: boolean;
   address: string | null;
+  /** Saved, but the record cannot be read: never "Add", which would look as if there were none. */
+  unreadable?: boolean;
   status?: string;
   href: string;
   onSelect: (event: React.MouseEvent) => void;
 }
 
-function WalletTab({ kind, selected, address, status, href, onSelect }: TabProps) {
+function WalletTab({ kind, selected, address, unreadable = false, status, href, onSelect }: TabProps) {
   const label = kind === 'passkey' ? 'Passkey wallet' : 'Phrase wallet';
   const Icon = kind === 'passkey' ? FingerprintIcon : KeyOutlinedIcon;
-  const detail = address ? shortAddress(address) : IS_MAINNET && kind === 'passkey' ? 'Open existing' : 'Add';
+  const detail = address ? shortAddress(address) : unreadable ? CANNOT_BE_READ : IS_MAINNET && kind === 'passkey' ? 'Open existing' : 'Add';
   return (
     <ButtonBase
       component="a"
       href={href}
       onClick={onSelect}
       aria-current={selected ? 'page' : undefined}
-      aria-label={`${label}${address ? `, ${address}` : ', not added yet'}${status ? `, ${status}` : ''}`}
+      aria-label={`${label}${address ? `, ${address}` : unreadable ? `, saved here, ${CANNOT_BE_READ.toLowerCase()}` : ', not added yet'}${status ? `, ${status}` : ''}`}
       data-testid={`wallet-switcher-${kind}`}
       sx={{
         flex: '1 1 0', minWidth: 0, justifyContent: 'flex-start', gap: 1, px: 1.5, py: 1, borderRadius: '10px',
@@ -146,7 +154,7 @@ function WalletSwitcherView({ current, unlockedAddress, navigate }: SwitcherProp
   if (!FEATURES.passkeyWallet) return null;
   const phraseUnlocked = Boolean(saved.phrase && unlockedAddress?.toLowerCase() === saved.phrase);
   const hrefOf = (kind: WalletKind) =>
-    kind === 'passkey' ? PASSKEY_WALLET_PATH : saved.phrase ? PHRASE_WALLET_PATH : PHRASE_SETUP_PATH;
+    kind === 'passkey' ? PASSKEY_WALLET_PATH : saved.phrase || saved.phraseUnreadable ? PHRASE_WALLET_PATH : PHRASE_SETUP_PATH;
   // A plain click stays in the app (an unlocked 12-word wallet stays unlocked); a modified click opens a new tab.
   const go = (kind: WalletKind) => (event: React.MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
@@ -168,6 +176,7 @@ function WalletSwitcherView({ current, unlockedAddress, navigate }: SwitcherProp
           kind="phrase"
           selected={current === 'phrase'}
           address={saved.phrase}
+          unreadable={saved.phraseUnreadable}
           status={saved.phrase && unlockedAddress !== undefined ? (phraseUnlocked ? 'Unlocked' : 'Locked') : undefined}
           href={hrefOf('phrase')}
           onSelect={go('phrase')}
