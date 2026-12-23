@@ -149,6 +149,24 @@ it.each([
   await waitFor(() => expect(card('duels').getByText(words)).toBeInTheDocument());
 });
 
+const failure = (code: string) => JSON.stringify({ status: 'unavailable', error: { code } });
+it.each([
+  ['competition', 503, 'COMPETITIONS_DISABLED', /not switched on on this site/],
+  ['competition', 503, 'COMPETITIONS_UNAVAILABLE', /error 503\). Try again later/],
+  ['competition', 404, 'COMPETITION_NOT_FOUND', /no competition for this week yet/],
+  ['forecasters', 503, 'FORECASTERS_DISABLED', /not switched on on this site/],
+  ['forecasters', 503, 'FORECASTERS_UNAVAILABLE', /error 503\). Try again later/],
+  // Another read's code, a code that only looks alike, and an answer without one are ordinary failures.
+  ['forecasters', 503, 'COMPETITIONS_DISABLED', /error 503\). Try again later/],
+  ['duels', 503, 'SOMETHING_DISABLED', /error 503\). Try again later/],
+  ['duels', 404, 'COMPETITION_NOT_FOUND', /not switched on on this site/],
+])('%s answers %s %s', async (id, status, code, words) => {
+  send.mockResolvedValue(answer(status, failure(code)));
+  open();
+  await tryIt(id);
+  await waitFor(() => expect(card(id).getByText(words)).toBeInTheDocument());
+});
+
 it('no connection is said as such', async () => {
   send.mockRejectedValue(new TypeError('failed'));
   open();

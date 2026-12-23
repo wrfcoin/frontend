@@ -36,8 +36,18 @@ test('plan entries are unique, rooted and named', () => {
 
 test('a page behind a switch is left out when it is off, and must be itself when it is on', () => {
   const switched = ROUTES.filter(r => r.needs);
-  assert.deepEqual(switched.map(r => r.name), ['try-the-api']);
+  assert.deepEqual(switched.map(r => r.name), ['status', 'daily-high', 'wallet-passkey', 'wallet-passkey-old-link', 'wallet-passkey-bond-payout', 'try-the-api']);
   const features = fs.readFileSync(path.resolve('src/config/features.ts'), 'utf8');
+  // Every route that exists only behind a switch is marked, so none can be photographed as "Page Not Found".
+  const flagOf = Object.fromEntries([...features.matchAll(/^\s+(\w+): ([A-Z_]+),$/gm)].map(m => [m[1], m[2]]));
+  const routeFiles = ['communityRoutes.jsx', 'platformRoutes.jsx', 'walletRoutes.jsx'].map(f => fs.readFileSync(path.resolve('src/routes', f), 'utf8')).join('\n');
+  const behind = [...routeFiles.matchAll(/\{FEATURES\.(\w+) && <Route path="([^"]+)"/g)].filter(m => ROUTES.some(r => r.route.split('#')[0] === m[2]));
+  assert.ok(behind.length >= 5, `expected the switched routes, found ${behind.length}`);
+  for (const [, flag, route] of behind) {
+    const constant = flagOf[flag];
+    const variable = new RegExp(`const ${constant} = import\\.meta\\.env\\?\\.(VITE_\\w+) === 'true'`).exec(features)?.[1];
+    for (const r of ROUTES.filter(x => x.route === route)) assert.equal(r.needs, variable, `${route} exists only with ${variable}`);
+  }
   for (const r of switched) {
     assert.ok(features.includes(`import.meta.env?.${r.needs} === 'true'`), `${r.needs} is not a switch in features.ts`);
     for (const off of [{}, { [r.needs]: '' }, { [r.needs]: '1' }]) {
@@ -50,6 +60,7 @@ test('a page behind a switch is left out when it is off, and must be itself when
     assert.match(headingProblem(r, []), /no heading/);
   }
   assert.equal(routesFor({}).capture.length, ROUTES.length - switched.length);
+  assert.deepEqual(routesFor({ VITE_ENABLE_PASSKEY_WALLET: 'true' }).skipped.map(r => r.name), ['status', 'daily-high', 'try-the-api']);
 });
 
 test('the populated downloads manifest fixture is well-formed and clearly a fixture', () => {
