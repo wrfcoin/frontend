@@ -33,6 +33,7 @@ const { walletManager } = await import('../../../utils/walletUtils.ts');
 const { readVault, saveVault, unlockVault, VAULT_UNSUPPORTED_MESSAGE } = await import('../../../services/walletVault');
 const secureStorage = await import('../../../services/secureWalletStorage');
 const { getSecureWallet } = secureStorage;
+const { isOldWalletRecord } = await import('../../../services/oldWalletRecord');
 const { default: EncryptionService } = await import('../../../services/encryptionService');
 let storageWrites;
 const realSetItem = Storage.prototype.setItem;
@@ -655,6 +656,35 @@ describe('an old saved wallet record', () => {
       await walletPage();
       expect(login).not.toHaveBeenCalled();
       expect(walletProviderManager.getActiveProvider()).toBeNull();
+    });
+
+    it.each(['imported', 'imported-mnemonic', 'imported-private'])('type "%s" without words: written back, and nobody is signed in with it', async type => {
+      const old = { type, address: `0x${'55'.repeat(20)}` };
+      await saveVault(vector.mnemonic, vector.address, password);
+      secureStorage.setSecureWallet(old);
+      secureStorage.setActiveProvider('custom');
+      await walletPage();
+      expect(login).not.toHaveBeenCalled();
+      expect(walletProviderManager.getActiveProvider()).toBeNull();
+      cleanup();
+      await setup('Unlock Wallet');
+      expect(localStorage.getItem(OLD_KEY)).toBe(JSON.stringify(old));
+      expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBeNull();
+    });
+
+    // A new field here could make today's wallet count as an old one (oldWalletRecord.ts).
+    it('what an unlock writes to the tab is an address and a public key, and that wallet stays connected', async () => {
+      await saveVault(vector.mnemonic, vector.address, password);
+      await setup('Unlock Wallet');
+      fireEvent.change(screen.getByLabelText('Browser password'), { target: { value: password } });
+      fireEvent.click(screen.getByRole('button', { name: 'Unlock Wallet' }));
+      await waitFor(() => expect(done).toHaveBeenCalledWith(vector.address));
+      const copy = getSecureWallet({ tabOnly: true });
+      expect(Object.keys(copy).sort()).toEqual(['address', 'publicKey']);
+      expect(isOldWalletRecord(copy)).toBe(false);
+      cleanup();
+      await walletPage();
+      expect(walletProviderManager.getLoginIdentity().address).toBe(vector.address);
     });
 
     it('a record that is still in its place is never replaced by the tab\'s copy', async () => {
