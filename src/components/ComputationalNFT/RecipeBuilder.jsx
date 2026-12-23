@@ -42,6 +42,7 @@ import {
   Info as InfoIcon,
   Check as CheckIcon,
 } from '@mui/icons-material';
+import NftCreateUnavailable from '../nft/NftCreateUnavailable';
 
 const RecipeBuilder = () => {
   const [activeStep, setActiveStep] = useState(0);
@@ -770,14 +771,7 @@ const RecipeBuilder = () => {
                 )}
 
                 <Box sx={{ mt: 3 }}>
-                  <Button
-                    variant="contained"
-                    size="large"
-                    color="success"
-                    sx={{ mr: 2 }}
-                  >
-                    Create Computational NFT
-                  </Button>
+                  <Box sx={{ mb: 2 }}><NftCreateUnavailable /></Box>
                   <Button onClick={() => setActiveStep(2)}>Back</Button>
                 </Box>
               </StepContent>
