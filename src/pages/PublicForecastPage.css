@@ -112,3 +112,31 @@ body.light-mode .pf-hero--empty { background: var(--pf-bg-secondary); }
 .pf-warn ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .pf-warn li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.875rem; }
 .pf-warn li span { overflow-wrap: anywhere; }
+
+/* World forecast (outside the United States) */
+.pf-world-old { margin-bottom: 16px; }
+.pf-world-point { display: flex; gap: 10px; margin: 0; font-size: 0.875rem; line-height: 1.5; color: var(--pf-text-secondary); }
+.pf-world-point strong { color: var(--pf-text); font-weight: 600; }
+.pf-world-point svg { flex: none; margin-top: 3px; color: var(--pf-sky-text); }
+.pf-world-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.pf-world-table th, .pf-world-table td { padding: 10px 20px; text-align: right; font-weight: 500; border-top: 1px solid var(--pf-border); white-space: nowrap; }
+.pf-world-table thead th { border-top: 0; font-size: 0.75rem; color: var(--pf-text-secondary); }
+.pf-world-table th:first-child { text-align: left; }
+.pf-world-table tbody th span { color: var(--pf-text-secondary); font-weight: 400; }
+.pf-world-table td:nth-child(2) { font-weight: 700; }
+.pf-world-table tbody tr:last-child > * { border-bottom: 0; }
+.pf-world-days { list-style: none; margin: 0; padding: 0; }
+.pf-world-days li { display: grid; grid-template-columns: 1fr 110px 110px 110px; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--pf-border); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.pf-world-days li:first-child { border-top: 0; }
+.pf-world-dim { color: var(--pf-text-secondary); font-size: 0.75rem; }
+.pf-world-temps { font-size: 1.0625rem; font-weight: 700; text-align: right; }
+.pf-world-temps span { color: var(--pf-text-secondary); font-weight: 500; }
+.pf-world-fact { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.pf-world-fact svg { color: var(--pf-sky-text); flex: none; }
+@media (max-width: 600px) {
+  .pf-world-table th, .pf-world-table td { padding: 10px 8px; }
+  .pf-world-table th:first-child { padding-left: 16px; }
+  .pf-world-table td:last-child, .pf-world-table th:last-child { padding-right: 16px; }
+  .pf-world-days li { grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 16px; }
+  .pf-world-days li > :nth-child(3) { justify-content: flex-start; }
+}

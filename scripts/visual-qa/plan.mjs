@@ -70,6 +70,8 @@ export const ROUTES = [
 
 export const SCENARIOS = [
   { name: 'forecast-filled', route: '/weather/forecast', note: 'coordinates entered, stubbed NOAA proxy' },
+  { name: 'forecast-world', route: '/weather/forecast', note: 'a place outside the United States, invented numbers; runs only with VITE_ENABLE_WORLD_FORECAST=true' },
+  { name: 'forecast-world-old', route: '/weather/forecast', note: 'the same with a late model run and a model point over water; runs only with VITE_ENABLE_WORLD_FORECAST=true' },
   { name: 'forecast-warnings', route: '/weather/forecast', note: 'official warnings card: one in force, sign-up, one area switched on' },
   { name: 'forecast-warnings-clear', route: '/weather/forecast', note: 'official warnings card: none in force at the time of the check' },
   { name: 'forecast-warnings-failed', route: '/weather/forecast', note: 'official warnings card: the check failed' },

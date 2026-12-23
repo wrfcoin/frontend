@@ -296,6 +296,22 @@ async function runViewport(browser, vp, tall, theme) {
         await capture(page, errors, 'forecast-filled', '/weather/forecast (44.9, -93.2)', suffix);
       } catch (e) { console.log('FAIL forecast-filled', suffix, String(e).slice(0, 160)); report.push({ name: 'forecast-filled', viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
     }
+    for (const [name, mode] of process.env.VITE_ENABLE_WORLD_FORECAST === 'true' ? [['forecast-world', 'new'], ['forecast-world-old', 'old']] : []) {
+      if (!want(name)) continue;
+      try {
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+        await installRoutes(page, fx, { world: mode });
+        await loadRoute(page, '/weather/forecast', errors);
+        await page.getByLabel(/latitude/i).first().fill('35.7');
+        await page.getByLabel(/longitude/i).first().fill('139.7');
+        await page.getByRole('button', { name: /get forecast/i }).click();
+        await page.getByTestId('world-forecast').waitFor({ timeout: 10_000 });
+        await page.getByTestId('forecast-cell').evaluate(e => e.scrollIntoView({ block: 'start' }));
+        await capture(page, errors, name, `/weather/forecast (outside the United States: ${mode})`, suffix);
+      } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await installRoutes(page, fx);
+    }
     for (const [name, mode] of [['forecast-warnings', 'active'], ['forecast-warnings-clear', 'clear'], ['forecast-warnings-failed', 'failed']]) {
       if (!want(name)) continue;
       try {

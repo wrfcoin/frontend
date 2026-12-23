@@ -97,6 +97,11 @@ export function weatherForecastPath(segment: string, kind: 'hourly' | 'daily'): 
   return `/weather/forecast/${segment}?${kind === 'hourly' ? FORECAST_HOURLY_QUERY : FORECAST_DAILY_QUERY}`;
 }
 
+/** The world forecast (NOAA GFS), asked only when the National Weather Service has none for the place. No query. */
+export function weatherWorldPath(segment: string): string {
+  return `/weather/world/${segment}`;
+}
+
 // ---- Forecaster track record (wrfcoin/core4#3604 A4, [post-GO]) -------------------------------------------
 // backend forecasters-routes.ts: GET /api/forecasters?period=7d|30d|all&limit=1..100 and
 // GET /api/forecasters/:profileKey (opaque c_ key only: the backend answers a raw-address lookup with the

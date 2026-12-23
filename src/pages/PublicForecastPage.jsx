@@ -11,9 +11,12 @@ import ForecastDayCard from '../components/Forecast/ForecastDayCard';
 import ForecastHero from '../components/Forecast/ForecastHero';
 import HourlyTemperatureChart from '../components/Forecast/HourlyTemperatureChart';
 import WeatherIcon from '../components/Forecast/WeatherIcon';
+import WorldForecast from '../components/Forecast/WorldForecast';
+import { readWorldForecast } from '../components/Forecast/worldForecastModel';
+import { FEATURES } from '../config/features';
 import { hourlyRows, normalizeCurrent, pairDailyPeriods } from '../components/Forecast/forecastModel';
 import { coarsePathSegment, isValidCoordinate } from '../utils/coarseLocation';
-import { publicGet, weatherCurrentPath, weatherForecastPath } from '../services/publicReadonlyApi';
+import { publicGet, weatherCurrentPath, weatherForecastPath, weatherWorldPath } from '../services/publicReadonlyApi';
 import './PublicForecastPage.css';
 import '../components/weatherStory/invitation.css';
 
@@ -23,6 +26,8 @@ import '../components/weatherStory/invitation.css';
  * so the backend and edge never see a finer location. One search makes four GETs at most (current, hourly,
  * daily outlook, official warnings), always on an explicit user action: no polling and no automatic refresh, because the edge
  * allows 10 requests/min/IP. Only reported NOAA fields are rendered; nothing is estimated client-side.
+ * Outside the United States (both forecasts "not found") one more GET asks for the world forecast, in place of
+ * the warnings request, so it stays four. Only in builds with VITE_ENABLE_WORLD_FORECAST=true.
  */
 
 // Design-system tokens as CSS custom properties for PublicForecastPage.css.
@@ -102,7 +107,9 @@ export default function PublicForecastPage() {
         publicGet(weatherForecastPath(segment, 'hourly')),
         publicGet(weatherForecastPath(segment, 'daily')),
       ]);
-      setResults({ current, hourly, daily });
+      const outsideUs = hourly.kind === 'not_found' && daily.kind === 'not_found';
+      const world = FEATURES.worldForecast && outsideUs ? await publicGet(weatherWorldPath(segment)) : null;
+      setResults({ current, hourly, daily, world, at: Date.now() });
     } finally {
       inFlight.current = false;
       setLoading(false);
@@ -151,13 +158,20 @@ export default function PublicForecastPage() {
     [results],
   );
   const nextHour = hourly[0] ?? null;
-  const showResults = Boolean(results) && !loading;
+  // "Not found" is also the answer of a server without world data: then the page says what it says without it.
+  const world = results?.world && results.world.kind !== 'not_found' ? results.world : null;
+  const worldForecast = world?.kind === 'ok' ? readWorldForecast(world.data) : null;
+  const showWorld = Boolean(world) && !loading;
+  const showResults = Boolean(results) && !loading && !world;
 
   return (
     <div className="public-read-page pf-page" data-testid="public-forecast" style={themeVars}>
       <header className="pf-head">
         <h1>Weather forecast</h1>
-        <p className="pf-lede">Current conditions, the next 24 hours and a 7-day outlook for any place in the United States.</p>
+        <p className="pf-lede">
+          Current conditions, the next 24 hours and a 7-day outlook for any place in the United States
+          {FEATURES.worldForecast ? ', and a 5-day model forecast for the rest of the world.' : '.'}
+        </p>
         <p className="pf-lede pf-check-link">
           How close do forecasts get? <a href="/forecasters#accuracy" data-testid="forecast-check-link">See the forecast results</a>: forecasts
           committed on chain, scored against what stations measured, next to NOAA.
@@ -203,7 +217,7 @@ export default function PublicForecastPage() {
         <div className="pf-cell-line">
           <div>
             <span className="pf-cell" data-testid="forecast-cell">Forecast for {cell}</span>
-            <span className="pf-small">0.1° cell · NOAA / National Weather Service</span>
+            <span className="pf-small">0.1° cell · {showWorld ? 'NOAA GFS world model' : 'NOAA / National Weather Service'}</span>
           </div>
         </div>
       )}
@@ -212,9 +226,21 @@ export default function PublicForecastPage() {
         <WrfEmptyState
           icon={() => <WeatherIcon name="cloud-sun" size={36} />}
           title="Pick a place to see its forecast"
-          description="Enter coordinates or use your location. Results come from NOAA / National Weather Service and cover the United States."
+          description={FEATURES.worldForecast
+            ? 'Enter coordinates or use your location. In the United States, results come from NOAA / National Weather Service; elsewhere from the NOAA GFS world model.'
+            : 'Enter coordinates or use your location. Results come from NOAA / National Weather Service and cover the United States.'}
         />
       )}
+
+      {showWorld && (worldForecast
+        ? <WorldForecast forecast={worldForecast} cell={cell} nowMs={results.at} />
+        : (
+          <WrfAlert severity={world.kind === 'rate_limited' ? 'warning' : 'info'} role="alert">
+            {world.status === 503
+              ? 'The world forecast is not available right now. Please try again later.'
+              : outcomeMessage('World forecast', world) ?? 'World forecast unavailable right now.'}
+          </WrfAlert>
+        ))}
 
       {showResults && (
         <>

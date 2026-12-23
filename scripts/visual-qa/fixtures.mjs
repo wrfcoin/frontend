@@ -455,6 +455,21 @@ export const ARCHIVE_STATION = {
   ],
 };
 
+/** Invented numbers in the shape of backend world-forecast-routes.ts: 41 steps of 3 hours. */
+function worldForecast(old) {
+  const ageHours = old ? 21 : 8;
+  const start = Math.floor(Date.now() / 10_800_000) * 10_800_000 - (old ? 21 : 9) * 3600_000;
+  return {
+    source: 'NOAA GFS', timeZone: old ? null : 'Asia/Tokyo', runTime: new Date(start).toISOString(), ageHours, old, point: { distanceKm: old ? 13.4 : 6.2, overWater: old },
+    steps: Array.from({ length: 41 }, (_, i) => ({
+      validTime: new Date(start + i * 10_800_000).toISOString(),
+      temperatureC: Math.round((9 + 5 * Math.sin(((i % 8) - 1) / 8 * 2 * Math.PI) - i / 10) * 10) / 10,
+      windKmh: 8 + (i * 7) % 23, windFromDegrees: (200 + i * 9) % 360,
+      rainMm: i === 0 ? null : [0, 0, 0.4, 2.6, 5.1, 1.2, 0, 0, 0, 0, 0][i % 11],
+    })),
+  };
+}
+
 /**` would also catch
  * the app's own /src/hooks/api/* modules. `options.manifest`: 'populated'
  * (default) serves the fixture manifest; 'shipped' lets the app's own
@@ -560,6 +575,8 @@ export async function installRoutes(page, fx, options = {}) {
     if (p === '/api/governance/proposals') return json(route, { success: true, proposals: fx.PROPOSALS, total: fx.PROPOSALS.length, hasMore: false });
     if ((m = /^\/api\/governance\/proposals\/([^/]+)$/.exec(p))) { const pr = fx.PROPOSALS.find(x => x.id === decodeURIComponent(m[1])); return pr ? json(route, { success: true, proposal: pr }) : json(route, { success: false }, 404); }
     if (p === '/api/governance/treasury') return json(route, fx.TREASURY);
+    if (options.world && /^\/api\/weather\/(current|forecast)\//.test(p)) return json(route, { error: true }, 404);
+    if (options.world && /^\/api\/weather\/world\//.test(p)) return json(route, worldForecast(options.world === 'old'));
     if (/^\/api\/weather\/current\//.test(p)) return json(route, fx.CURRENT);
     if (/^\/api\/weather\/forecast\//.test(p)) return json(route, { forecast: { periods: url.search.includes('hourly') ? fx.hourly : fx.daily } });
     if ((m = /^\/api\/wallet\/(0x[0-9a-fA-F]{40})\/session-keys$/.exec(p))) {
