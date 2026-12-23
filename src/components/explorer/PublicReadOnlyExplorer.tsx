@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link as RouterLink, Navigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
@@ -13,10 +13,11 @@ import { WrfBadge } from '../DesignSystem/WrfBadge';
 import { WrfButton } from '../DesignSystem/WrfButton';
 import { WrfEmptyState } from '../DesignSystem/WrfEmptyState';
 import { WrfSkeleton } from '../DesignSystem/WrfSkeleton';
-import { palette, spacingScale, borderRadiusScale } from '../DesignSystem/tokens';
+import { palette, borderRadiusScale } from '../DesignSystem/tokens';
 import { publicReadonlyApi } from '../../config/publicReadonlyApi';
 import { NETWORK_NAME, WRFCOIN_CHAIN_ID } from '../../config/network';
 import { resolvePublicSearch } from '../../services/publicSearch';
+import BlockTrain from '../weatherStory/BlockTrain';
 import ExploreSearch from './ExploreSearch';
 
 /**
@@ -37,6 +38,7 @@ export interface ExplorerBlock {
   previousHash: string | null;
   timestamp: string | number | null;
   transactions: number | null;
+  producer?: string;
 }
 
 export function extractRows(payload: unknown): BlockRow[] {
@@ -62,7 +64,9 @@ function asString(value: unknown): string | null {
 /** Normalises one backend block row; unknown fields become null, never a guess. */
 export function toExplorerBlock(row: BlockRow): ExplorerBlock {
   const timestamp = row.timestamp;
+  const producer = asString(row.producer)?.trim();
   return {
+    ...(producer ? { producer } : {}),
     height: asNumber(row.height ?? row.number ?? row.blockNumber),
     hash: asString(row.hash ?? row.blockHash),
     previousHash: asString(row.previousHash ?? row.prev_block_hash ?? row.parentHash),
@@ -145,7 +149,13 @@ const CopyButton: React.FC<{ text: string; label: string; icon?: React.ReactNode
 const mono = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 /** One recent block: a link to its page, then what the list knows about it. */
-export const RecentBlock: React.FC<{ block: ExplorerBlock; now?: number }> = ({ block, now }) => {
+interface RecentBlockProps {
+  block: ExplorerBlock;
+  now?: number;
+  inspection?: { selected: boolean; inspect: () => void; warning: string | null } | null;
+}
+
+export const RecentBlock: React.FC<RecentBlockProps> = ({ block, now, inspection }) => {
   const date = parseBlockDate(block.timestamp);
   const relative = relativeTime(date, now);
   const path = block.height === null ? null : `/explore/block/${block.height}`;
@@ -157,6 +167,8 @@ export const RecentBlock: React.FC<{ block: ExplorerBlock; now?: number }> = ({ 
       id={block.height === null ? undefined : `block-${block.height}`}
       data-testid="explorer-block-row"
       sx={{
+        scrollMarginTop: '5rem',
+        backgroundColor: inspection?.selected ? 'var(--bt-highlight)' : undefined,
         display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr) auto', md: '150px 110px minmax(0, 1fr) auto' },
         alignItems: 'center', columnGap: 2, rowGap: 0.25, px: 2, py: 1.25, minWidth: 0,
         borderTop: `1px solid ${palette.background.row}`, '&:first-of-type': { borderTop: 0 },
@@ -178,9 +190,14 @@ export const RecentBlock: React.FC<{ block: ExplorerBlock; now?: number }> = ({ 
         <Typography component="code" title={block.hash ?? undefined} sx={{ fontFamily: mono, fontSize: '0.75rem', color: palette.text.secondary, display: { xs: 'none', sm: 'inline' } }}>
           {block.hash ? shortHash(block.hash) : 'hash unavailable'}
         </Typography>
+        {inspection && (
+          <button type="button" className="bt-inspect" aria-label={`Inspect block ${block.height}`}
+            aria-pressed={inspection.selected} onClick={inspection.inspect}>Inspect</button>
+        )}
         {block.hash ? <CopyButton text={block.hash} label="Copy block hash" /> : null}
         {path ? <CopyButton text={`${window.location.origin}${path}`} label="Copy link to this block" icon={<LinkIcon fontSize="small" />} /> : null}
       </Box>
+      {inspection?.warning && <span className="bt-warning" style={{ gridColumn: '1 / -1' }}>{inspection.warning}</span>}
     </Box>
   );
 };
@@ -200,6 +217,7 @@ export default function PublicReadOnlyExplorer() {
 }
 
 function Explorer({ initialQuery }: { initialQuery: string | null }) {
+  const { hash } = useLocation();
   const [blocks, setBlocks] = useState<ExplorerBlock[]>([]);
   const [state, setState] = useState<LoadState>('loading');
   const [reloadToken, setReloadToken] = useState(0);
@@ -223,6 +241,18 @@ function Explorer({ initialQuery }: { initialQuery: string | null }) {
       });
     return () => controller.abort();
   }, [reloadToken]);
+
+  // The rows arrive after the browser has already attempted fragment navigation.
+  const landed = React.useRef('');
+  useEffect(() => {
+    if (landed.current !== hash) landed.current = '';
+    if (!/^#block-\d+$/.test(hash) || landed.current || state !== 'ready') return;
+    const row = document.getElementById(hash.slice(1));
+    if (!row) return;
+    row.scrollIntoView?.({ block: 'start' });
+    row.querySelector('a')?.focus({ preventScroll: true });
+    landed.current = hash;
+  }, [hash, state, blocks]);
 
   const refresh = useCallback(() => setReloadToken(token => token + 1), []);
 
@@ -251,7 +281,7 @@ function Explorer({ initialQuery }: { initialQuery: string | null }) {
           <Typography component="h2" sx={{ m: 0, fontSize: '1.125rem', fontWeight: 700 }}>Recent blocks</Typography>
           {state === 'ready' && latest?.height != null && (
             <Typography data-testid="explorer-latest" sx={{ fontSize: '0.8125rem', color: palette.text.secondary }}>
-              Latest block {latest.height.toLocaleString()} · {relativeTime(latestDate, now) ?? 'time unavailable'}. Times are in your time zone.
+              Latest block {latest.height.toLocaleString()} · {relativeTime(latestDate, now) ?? 'time unavailable'}. Rows use local time. The train uses UTC.
             </Typography>
           )}
         </Box>
@@ -260,7 +290,7 @@ function Explorer({ initialQuery }: { initialQuery: string | null }) {
         </WrfButton>
       </Box>
 
-      {state === 'loading' && (
+      {state === 'loading' && blocks.length === 0 && (
         <Box aria-busy="true" aria-label="Loading blocks" role="status" data-testid="explorer-loading">
           <WrfSkeleton variant="rect" height={320} sx={{ borderRadius: `${borderRadiusScale.md}px` }} />
         </Box>
@@ -286,12 +316,22 @@ function Explorer({ initialQuery }: { initialQuery: string | null }) {
         />
       )}
 
-      {state === 'ready' && blocks.length > 0 && (
-        <WrfCard variant="outlined" noPadding sx={{ backgroundColor: palette.background.secondary, borderRadius: `${borderRadiusScale.md}px` }}>
-          <Box component="ul" aria-label="Recent blocks" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {blocks.map((block, index) => <RecentBlock key={`${block.height ?? index}-${block.hash ?? index}`} block={block} now={now} />)}
-          </Box>
-        </WrfCard>
+      {blocks.length > 0 && (
+        <BlockTrain
+          blocks={blocks}
+          loading={state === 'loading'}
+          error={state === 'error'}
+          renderList={inspectionFor => (
+            <WrfCard variant="outlined" noPadding sx={{ backgroundColor: palette.background.secondary, borderRadius: `${borderRadiusScale.md}px` }}>
+              <Box component="ul" aria-label="Recent blocks" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                {blocks.map((block, index) => (
+                  <RecentBlock key={`${block.height ?? index}-${block.hash ?? index}`} block={block}
+                    now={now} inspection={inspectionFor(block)} />
+                ))}
+              </Box>
+            </WrfCard>
+          )}
+        />
       )}
     </Box>
   );

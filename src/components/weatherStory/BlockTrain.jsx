@@ -28,7 +28,7 @@ function describe(rows, loading, error, stale, omitted, arrivals) {
   if (rows.some((b) => b.link === 'gap')) notes.push('A gap in this block list.');
   if (rows.some((b) => b.link === 'mismatch')) notes.push('Parent hash mismatch.');
   if (rows.some((b) => b.lateSeconds)) notes.push('Long interval between blocks.');
-  return notes.join(' ') || 'Latest block ' + rows.at(-1).height;
+  return notes.join(' ');
 }
 
 function transactionCount(block) {
@@ -51,9 +51,19 @@ function BlockTime({ block }) {
  * The parent owns the authoritative snapshot. Only the illustration assets are
  * loaded here. onSelect receives the original row, including any extra fields.
  * @typedef {{height:number|null, hash:string|null, previousHash?:string|null, timestamp:string|number|null, transactions:number|null, producer?:string|null}} TrainBlock
- * @param {{blocks:readonly TrainBlock[], loading?:boolean, error?:boolean, stale?:boolean, onSelect?:(block:TrainBlock)=>void, load?:Function}} props
+ * @typedef {{selected:boolean, inspect:()=>void, warning:string|null}} Inspection
+ * @typedef {(inspectionFor:(block:TrainBlock)=>Inspection|null)=>import('react').ReactNode} RowList
+ * @param {{renderList?:RowList, blocks:readonly TrainBlock[], loading?:boolean, error?:boolean, stale?:boolean, onSelect?:(block:TrainBlock)=>void, load?:Function}} props
  */
-export default function BlockTrain({ blocks, loading = false, error = false, stale = false, onSelect, load }) {
+export default function BlockTrain({
+  blocks,
+  loading = false,
+  error = false,
+  stale = false,
+  onSelect,
+  load,
+  renderList,
+}) {
   const theme = useIsDarkTheme() ? 'dark' : 'light';
   const rows = useMemo(() => normalizeBlocks(blocks), [blocks]);
   const [selectedKey, setSelectedKey] = useState(null);
@@ -81,6 +91,16 @@ export default function BlockTrain({ blocks, loading = false, error = false, sta
     setSelectedKey(row.key);
     onSelect?.(row.source);
   }
+  function inspectionFor(block) {
+    const row = rows.find((b) => b.source === block);
+    if (!row) return null;
+    const warning = row.lateSeconds
+      ? 'Late · ' + row.lateSeconds + ' s since previous'
+      : row.link === 'gap' || row.link === 'mismatch'
+        ? linkText[row.link]
+        : null;
+    return { selected: row.key === selectedKey, inspect: () => select(row.key), warning };
+  }
   const enabled = rows.length > 0 && !frozen;
   const { canvas, status, playing, setPlaying } = useScene({
     name: 'train',
@@ -95,7 +115,9 @@ export default function BlockTrain({ blocks, loading = false, error = false, sta
       <div className="bt-stage" data-ready={status === 'ready' && rows.length > 0}>
         <div className="bt-sun" />
         <SceneSurface canvas={canvas} poster="/scenes/train/neutral-" theme={theme} />
-        <p role="status">{message}</p>
+        <p role="status">
+          {message || (renderList && status === 'ready' ? 'Select a wagon to inspect' : 'Latest block ' + rows.at(-1).height)}
+        </p>
         {enabled && status !== 'still' && (
           <button
             type="button"
@@ -141,10 +163,12 @@ export default function BlockTrain({ blocks, loading = false, error = false, sta
               Latest
             </button>
           </div>
-          <p className="bt-legend">
-            Select a block to inspect it. Gold links show matching parent hashes. “Late” marks more than 154
-            seconds between linked blocks.
-          </p>
+          {!renderList && (
+            <p className="bt-legend">
+              Select a block to inspect it. Gold links show matching parent hashes. “Late” marks more than 154
+              seconds between linked blocks.
+            </p>
+          )}
           {selected && (
             <div className="bt-info">
               <button type="button" onClick={() => setSelectedKey(null)}>
@@ -168,7 +192,12 @@ export default function BlockTrain({ blocks, loading = false, error = false, sta
               <strong>{linkText[selected.link]}</strong>
             </div>
           )}
-          <ol aria-label="Recent blocks">
+        </>
+      )}
+      {renderList
+        ? renderList(inspectionFor)
+        : rows.length > 0 && (
+          <ol className="bt-rows" aria-label="Recent blocks">
             {rows
               .slice()
               .reverse()
@@ -188,7 +217,12 @@ export default function BlockTrain({ blocks, loading = false, error = false, sta
                 </li>
               ))}
           </ol>
-        </>
+        )}
+      {renderList && rows.length > 0 && (
+        <p className="bt-legend">
+          Gold links show matching parent hashes. Late means more than 154 seconds between linked blocks. Wagon
+          times are UTC.
+        </p>
       )}
     </section>
   );
