@@ -21,6 +21,7 @@ import MyStationsCard from '../components/wallet/MyStationsCard';
 import { stationRegistrationService } from '../services/apiClient';
 import { ownsServerStation } from '../services/myStationsCheck';
 import { clearWalletAuthSession } from '../services/walletAuthService';
+import { forgetWalletInTab } from '../services/secureWalletStorage';
 import { getAuthToken } from '../services/authTokenStore';
 import { tokenWallet } from '../services/walletApi';
 import { loadStoredPasskey } from '../services/walletCrypto/passkeySend';
@@ -122,6 +123,7 @@ export default function OwnWalletAddress() {
     // Only the removed wallet's own session ends: another wallet signed in here stays signed in.
     if (ownsAddress) await disconnectWallet().catch(() => {});
     if (vaultAddress && tokenWallet(getAuthToken()) === vaultAddress) clearWalletAuthSession();
+    if (vaultAddress) forgetWalletInTab(vaultAddress);
     setVaultRemoved(n => n + 1);
   }, [ownsAddress, disconnectWallet, vaultAddress]);
   const removeWallet = FEATURES.multiWallet && vaultAddress ? (

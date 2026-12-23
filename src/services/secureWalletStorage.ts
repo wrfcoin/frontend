@@ -86,6 +86,15 @@ export function getSecureImportedWallet<T = Record<string, unknown>>(): T | null
   return decryptPayload<T>(sessionStorage.getItem(IMPORTED_KEY));
 }
 
+/** A wallet was removed from this browser: its address and public key leave this tab too. Any other wallet stays. */
+export function forgetWalletInTab(address: string): void {
+  if (!canUseStorage()) return;
+  for (const key of [WALLET_KEY, IMPORTED_KEY]) {
+    const copy = decryptPayload<{ address?: unknown }>(sessionStorage.getItem(key));
+    if (String(copy?.address ?? '').toLowerCase() === address.toLowerCase()) sessionStorage.removeItem(key);
+  }
+}
+
 export function setActiveProvider(providerType: string): void {
   if (!canUseStorage()) return;
   sessionStorage.setItem(ACTIVE_PROVIDER_KEY, providerType);
