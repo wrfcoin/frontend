@@ -68,7 +68,7 @@ export const LINKS = {
   androidReleases: 'https://github.com/wrfcoin/mobile/releases',
   cliGuide: 'https://github.com/wrfcoin/core4/blob/main/docs/WRFCOIN_CLI_GUIDE.md',
   connectStation: '/connect-station',
-  apiReference: 'https://github.com/wrfcoin/core4/tree/main/docs/api-reference',
+  apiReference: 'https://github.com/wrfcoin/core4/blob/main/docs/api/launch-api.openapi.yaml',
   rustSdk: 'https://github.com/wrfcoin/core4/tree/main/sdks/generated/rust',
   allRepos: 'https://github.com/wrfcoin',
   contributing: 'https://github.com/wrfcoin/core4/blob/main/CONTRIBUTING.md',
@@ -474,10 +474,10 @@ export default function PublicDownloadsPage() {
       badge: <Badge status="neutral" label="Source" dot className="dl-badge-purple" />,
       body: (
         <>
-          <p className="dl-secondary">{IS_MAINNET ? 'Build from the public repositories:' : 'Build on the testnet from the public repositories:'} the Rust node and SDK, the backend API, the website and the app.</p>
+          <p className="dl-secondary">{IS_MAINNET ? 'Build from the public repositories:' : 'Build on the testnet from the public repositories:'} the Rust node, the backend API, the website and the app.</p>
           <ul className="dl-links">
-            <li><ExternalLink href={LINKS.apiReference}>API reference</ExternalLink> <span className="dl-muted">node and backend routes</span></li>
-            <li><ExternalLink href={LINKS.rustSdk}>Rust SDK</ExternalLink> <span className="dl-muted">generated from the node's types</span></li>
+            <li><ExternalLink href={LINKS.apiReference}>Node API description</ExternalLink> <span className="dl-muted">OpenAPI file for the node's main routes</span></li>
+            <li><ExternalLink href={LINKS.rustSdk}>Rust SDK</ExternalLink> <span className="dl-muted">generated from the backend portal's API description; it does not describe the testnet node's API</span></li>
             <li><span className="dl-strong">Prometheus metrics</span> <span className="dl-muted"><span className="dl-mono">GET /metrics</span> on your node</span></li>
             <li><ExternalLink href={LINKS.allRepos}>All repositories</ExternalLink> <span className="dl-muted">github.com/wrfcoin</span></li>
           </ul>

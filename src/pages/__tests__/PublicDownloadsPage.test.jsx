@@ -423,3 +423,14 @@ it.each([
   expect(document.querySelector('a[href$=".exe"]')).toBeNull();
   expect(screen.getByRole('link', { name: 'Download APK' })).toHaveAttribute('href', APK_SHIPPED_URL);
 });
+
+it('describes the developer links as core4 does: the node API file, and an SDK that is not for the testnet node', async () => {
+  mockManifest(SHIPPED);
+  mount();
+  const card = await screen.findByTestId('download-developers');
+  expect(within(card).getByRole('link', { name: /Node API description/ })).toHaveAttribute('href',
+    'https://github.com/wrfcoin/core4/blob/main/docs/api/launch-api.openapi.yaml');
+  expect(within(card).getByRole('link', { name: /Rust SDK/ }).closest('li')).toHaveTextContent(
+    'generated from the backend portal\'s API description; it does not describe the testnet node\'s API');
+  expect(card).not.toHaveTextContent(/generated from the node's types|Rust node and SDK|node and backend routes/);
+});
