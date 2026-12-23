@@ -69,6 +69,7 @@ it('reads only the same-origin manifest and shows every artifact as not yet publ
   expect(screen.queryByRole('link', { name: 'Download APK' })).toBeNull();
   expect(screen.getByText(/Until then/)).toBeInTheDocument();
   expect(screen.queryByTestId('android-activation-note')).toBeNull();
+  expect(screen.queryByTestId('android-barometer-note')).toBeNull();
   expect(screen.queryByText('With the Android app')).toBeNull();
   // The verify section prints the manifest the page actually read.
   expect(screen.getByTestId('manifest-json').textContent).toContain('"published": false');
@@ -98,7 +99,11 @@ it('renders release, commit, file, size, SHA-256 and signer for a published arti
   const card = screen.getByTestId('download-android-app');
   expect(within(card).queryByText(/Until then/)).toBeNull();
   expect(screen.getByTestId('android-install-note')).toHaveTextContent('recovery words');
-  expect(screen.getByTestId('android-activation-note')).toHaveTextContent('Readings taken before activation are removed');
+  expect(screen.getByTestId('android-activation-note')).toHaveTextContent('Readings taken before activation are removed. Only readings taken after it can qualify for rewards.');
+  const barometer = screen.getByTestId('android-barometer-note');
+  expect(barometer).toHaveTextContent('Collecting needs a barometer and your permission. You can use the wallet on a phone without a barometer.');
+  expect(barometer.compareDocumentPosition(screen.getByRole('link', { name: 'Download APK' })) & 4 /* FOLLOWING */).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/becomes a weather station|rewards start with/);
   expect(screen.getByText('With the Android app')).toBeInTheDocument();
 });
 

@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { jest } from '@jest/globals';
 import '@testing-library/jest-dom';
 import PublicTestnetLandingPage from '../PublicTestnetLandingPage';
+import { HELP_GUIDE_URL } from '../../config/community';
 
 const STATUS = { blockHeight: 12345, network: 'testnet' };
 const BLOCKS = {
@@ -109,7 +110,7 @@ describe('PublicTestnetLandingPage', () => {
     expect(screen.getByText(/Reading live numbers from the testnet/i)).toBeInTheDocument();
   });
 
-  it('links every main public destination and the four policy routes, nothing off-site', async () => {
+  it('links every main public destination and the four policy routes, and only the support guide off-site', async () => {
     globalThis.__VITE_ENV__ = { VITE_PUBLIC_READONLY_PATHS: 'true' };
     mockEdge(() => Promise.reject(new Error('offline')));
     renderPage();
@@ -128,6 +129,7 @@ describe('PublicTestnetLandingPage', () => {
       '/mainnet',
       '/forecast/new',
       '/map',
+      HELP_GUIDE_URL,
       '/onboarding',
       '/onboarding',
       '/map',
@@ -153,9 +155,20 @@ describe('PublicTestnetLandingPage', () => {
       '/api-terms',
       '/security',
     ]);
-    hrefs.forEach(href => expect(href.startsWith('/')).toBe(true));
+    // The one link off the site: the support guide, readable without an account.
+    expect(hrefs.filter(href => !href.startsWith('/'))).toEqual([HELP_GUIDE_URL]);
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    delete globalThis.__VITE_ENV__;
+  });
+
+  it.each([['on', 'true', 1], ['off', undefined, 0]])('passkey wallet %s: its own way to test coins', (_name, flag, count) => {
+    globalThis.__VITE_ENV__ = { VITE_PUBLIC_READONLY_PATHS: 'true', VITE_ENABLE_PASSKEY_WALLET: flag };
+    mockEdge(() => Promise.reject(new Error('offline')));
+    renderPage();
+    const links = screen.queryAllByRole('link', { name: 'Get them in your passkey wallet' });
+    expect(links.map(link => link.getAttribute('href'))).toEqual(Array(count).fill('/wallet/passkey'));
+    expect(screen.getByRole('link', { name: 'Read the support guide' })).toHaveAttribute('href', 'https://github.com/wrfcoin/testnet-support/blob/main/SUPPORT.md');
     delete globalThis.__VITE_ENV__;
   });
 
@@ -167,7 +180,7 @@ describe('PublicTestnetLandingPage', () => {
     const hrefs = screen
       .getAllByRole('link')
       .map(link => link.getAttribute('href'));
-    expect(hrefs).toEqual(['/mainnet', '/mainnet', '/downloads', '/terms', '/privacy', '/api-terms', '/security']);
+    expect(hrefs).toEqual(['/mainnet', HELP_GUIDE_URL, '/mainnet', '/downloads', '/terms', '/privacy', '/api-terms', '/security']);
     // No /onboarding route on this build, so no faucet link either, and no forecast call to action.
     expect(screen.queryByTestId('landing-faucet')).toBeNull();
     expect(screen.queryByTestId('landing-forecast-cta')).toBeNull();

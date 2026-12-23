@@ -12,6 +12,7 @@ import ReleaseFacts, { CommandLine, CopyButton } from '../components/downloads/R
 import HardwareExpectations from '../components/downloads/HardwareExpectations';
 import { DOWNLOADS_MANIFEST_PATH, fileNameOf, formatBytes, loadDownloadsManifest } from '../services/downloadsManifest';
 import { IS_MAINNET, WRFCOIN_CHAIN_ID } from '../config/network';
+import { SUPPORT_URL } from '../config/community';
 import './PublicDownloadsPage.css';
 
 /**
@@ -71,7 +72,7 @@ export const LINKS = {
   rustSdk: 'https://github.com/wrfcoin/core4/tree/main/sdks/generated/rust',
   allRepos: 'https://github.com/wrfcoin',
   contributing: 'https://github.com/wrfcoin/core4/blob/main/CONTRIBUTING.md',
-  reportBug: 'https://github.com/wrfcoin/testnet-support/issues',
+  reportBug: SUPPORT_URL,
   signPath: 'https://signpath.org',
   securityPolicy: '/security',
 };
@@ -379,12 +380,13 @@ export default function PublicDownloadsPage() {
       badge: <Badge status={byId.get('android-apk')?.published ? 'active' : 'warning'} label={byId.get('android-apk')?.published ? 'Published' : 'Not yet published'} dot />,
       body: (
         <>
-          <p className="dl-secondary">{apkPublished ? 'Install it, make a wallet, then turn on Collect: your phone becomes a weather station. Download details are below.' : 'Signed Android downloads are not yet published. Signing is scheduled after launch without a promised release date.'}</p>
+          <p className="dl-secondary">{apkPublished ? 'Install it, make a wallet, then turn on Collect. Download details are below.' : 'Signed Android downloads are not yet published. Signing is scheduled after launch without a promised release date.'}</p>
+          {apkPublished && <p className="dl-req" data-testid="android-barometer-note"><strong>Collecting needs a barometer</strong> and your permission. You can use the wallet on a phone without a barometer.</p>}
           <PlatformRows rows={ANDROID_PLATFORMS.map((row, i) => i === 0 && apkPublished ? { ...row, status: 'active', label: 'Published' } : row)} />
           {apkPublished ? (
             <>
               <p className="dl-req" data-testid="android-install-note"><strong>Installing</strong> Android asks once to allow installs from your browser. Write down your wallet's recovery words: they are the only way back into it.</p>
-              <p className="dl-req" data-testid="android-activation-note"><strong>After Collect</strong> your station waits for the network to activate it. There's no set time, and you don't need to do anything. Readings taken before activation are removed; rewards start with readings taken after it.</p>
+              <p className="dl-req" data-testid="android-activation-note"><strong>After Collect</strong> your station waits for the network to activate it. There's no set time, and you don't need to do anything. Readings taken before activation are removed. Only readings taken after it can qualify for rewards.</p>
             </>
           ) : (
             <p className="dl-req"><strong>Until then</strong> use the web wallet and the public quickstart.</p>

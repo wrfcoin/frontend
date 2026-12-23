@@ -8,7 +8,7 @@ Public launch: **2026-10-22**. This is a test network. It may be reset without n
 
 - [WRFCoin website](https://wrfcoin.com)
 - [Start with the quickstart](https://github.com/wrfcoin/docs/blob/main/testnet/quickstart.md)
-- [Public Testnet help and bug reports](https://github.com/wrfcoin/testnet-support)
+- [Public Testnet help](https://github.com/wrfcoin/testnet-support/blob/main/SUPPORT.md) and [bug reports](https://github.com/wrfcoin/testnet-support/issues/new/choose)
 - [Security reporting](SECURITY.md)
 
 [Read the facts page](https://github.com/wrfcoin/docs/blob/main/testnet/facts.md).

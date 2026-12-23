@@ -130,7 +130,8 @@ describe('ConnectStationPage with a passkey owner (Phase 1)', () => {
     const text = container.textContent ?? '';
     expect(screen.getByText('Use your phrase wallet')).toBeInTheDocument();
     expect(screen.queryByText('Use your signed-in wallet')).toBeNull();
-    expect(screen.getByText(/earns rewards once it is registered on chain/)).toBeInTheDocument();
+    expect(screen.getByText(/is eligible for rewards\. Rewards depend on verified readings\./)).toBeInTheDocument();
+    expect(text).not.toMatch(/earns rewards once/);
     expect(text.indexOf(OWNED)).toBeGreaterThan(-1);
     expect(text.indexOf(OWNED)).toBeLessThan(text.indexOf('Use your passkey wallet'));
   });
@@ -153,7 +154,7 @@ describe('ConnectStationPage with a passkey owner (Phase 1)', () => {
     render(<ConnectStationPage />);
     expect(screen.getByText('Use your passkey wallet')).toBeInTheDocument();
     expect(screen.queryByText('Use your phrase wallet')).toBeNull();
-    expect(screen.queryByText(/earns rewards once it is registered on chain/)).toBeNull();
+    expect(screen.queryByText(/is eligible for rewards/)).toBeNull();
   });
 
   it('flag off: the passkey wallet is not offered and the old notice stays', () => {
