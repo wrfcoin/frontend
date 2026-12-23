@@ -256,7 +256,7 @@ export default function AddressBookButton({ size = 'md' }: { size?: 'sm' | 'md' 
 export function AddressBookDialog({ onClose }: { onClose: () => void }) {
   const { book, ready, persistent } = useAddressBook();
   return (
-    <WrfModal open onClose={onClose} maxWidth="sm" fullWidth title="Address book" aria-label="Address book"
+    <WrfModal open onClose={onClose} maxWidth="sm" fullWidth title="Address book"
       actions={<WrfButton variant="primary" onClick={onClose}>Done</WrfButton>}
       sx={{ '& .MuiDialog-paper': { width: '100%', maxWidth: 560, m: { xs: 1, sm: 4 }, backgroundImage: 'none' } }}>
       <Box sx={{ display: 'grid', gap: 2 }} data-testid="address-book">

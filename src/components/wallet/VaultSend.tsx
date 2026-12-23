@@ -286,7 +286,6 @@ export default function VaultSend({ address, availableUnits }: { address: string
         onClose={close}
         maxWidth="sm"
         fullWidth
-        aria-label="Send WRF"
         title={
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             {stage === 'review' && (

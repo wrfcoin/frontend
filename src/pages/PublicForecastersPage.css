@@ -13,8 +13,9 @@ p > .fc-guide { text-decoration: underline; }
 
 .fc-tabbar { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--fc-r-md); background: var(--fc-bg-secondary); border: 1px solid var(--fc-border); }
 .fc-tab { border: 0; background: transparent; color: var(--fc-text-secondary); font: inherit; font-size: 0.8125rem; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
-.fc-tab:hover { color: var(--fc-text); }
-.fc-tab--active { background: var(--fc-bg-primary); color: var(--fc-text); box-shadow: var(--fc-shadow-md); }
+/* Their own background too: the site-wide button hover would put blue behind these words. */
+.fc-tab:hover { background: transparent; color: var(--fc-text); }
+.fc-tab--active, .fc-tab--active:hover { background: var(--fc-bg-primary); color: var(--fc-text); box-shadow: var(--fc-shadow-md); }
 .fc-tab:focus-visible { outline: 2px solid var(--fc-primary-light); outline-offset: 1px; }
 
 .fc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 8px; }

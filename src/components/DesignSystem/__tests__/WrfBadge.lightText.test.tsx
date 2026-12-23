@@ -6,7 +6,7 @@ import { describe, it, expect } from '@jest/globals';
 import { statusColorMap } from '../WrfBadge';
 import { contrastRatio, hexToRgb, compositeOver, parseRgba } from '../../../theme/contrast';
 
-const DARK_TEXT: Record<string, string> = { active: '#34D399', warning: '#F59E0B', error: '#F87171', info: '#38BDF8', neutral: '#A3B1C4' };
+const DARK_TEXT: Record<string, string> = { active: '#34D399', warning: '#F59E0B', error: '#FCA5A5', info: '#38BDF8', neutral: '#A3B1C4' };
 const WHITE: [number, number, number] = [255, 255, 255];
 const SLATE_100: [number, number, number] = [241, 245, 249];
 const SLATE_800: [number, number, number] = [30, 41, 59];
@@ -26,8 +26,8 @@ describe('WrfBadge text colour per theme', () => {
       expect(contrastRatio(hexToRgb(colors.text), compositeOver(rgb, alpha, SLATE_800))).toBeGreaterThanOrEqual(4.5);
     });
   }
-  it('neutral: dark text holds 4.5:1 on the lighter wallet card too', () => {
-    const { rgb, alpha } = parseRgba(statusColorMap.neutral.bg);
-    expect(contrastRatio(hexToRgb(statusColorMap.neutral.text), compositeOver(rgb, alpha, WALLET_CARD))).toBeGreaterThanOrEqual(4.5);
+  it.each(['neutral', 'error'] as const)('%s: dark text holds 4.5:1 on the lighter wallet card too', status => {
+    const { rgb, alpha } = parseRgba(statusColorMap[status].bg);
+    expect(contrastRatio(hexToRgb(statusColorMap[status].text), compositeOver(rgb, alpha, WALLET_CARD))).toBeGreaterThanOrEqual(4.5);
   });
 });

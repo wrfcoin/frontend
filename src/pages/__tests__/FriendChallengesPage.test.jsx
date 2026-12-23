@@ -127,3 +127,15 @@ describe('FriendChallengeBoardPage', () => {
     expect(await screen.findByText('No challenge for this code')).toBeInTheDocument();
   });
 });
+
+it('the challenge is a second-level heading on its own page, and one below its group in the list', async () => {
+  const level = async () => within(await screen.findByTestId('challenge-card')).getByRole('heading').tagName;
+  globalThis.fetch = jest.fn(() => reply(200, { challenge: challenge() }));
+  renderAt('/challenges/ABCD-2345');
+  expect(await level()).toBe('H2');
+  cleanup();
+  setAuthToken(tokenFor(A));
+  globalThis.fetch = jest.fn(() => reply(200, { challenges: [challenge()] }));
+  renderAt('/challenges');
+  expect(await level()).toBe('H3');
+});

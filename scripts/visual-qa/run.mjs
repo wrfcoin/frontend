@@ -23,6 +23,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { headingProblem, ROUTES, routesFor, SCENARIOS, VIEWPORTS } from './plan.mjs';
+import { axeLine, axeProblems, axeSummary, axeTotals } from './axe-summary.mjs';
 import { ARCHIVE_STATION, buildFixtures, installRoutes } from './fixtures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -206,7 +207,12 @@ async function capture(page, errors, name, route, suffix, extra = {}) {
   if (auditA11y) {
     await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
     accessibility = await page.evaluate(async (rules) => {
+      // Leaflet draws map tiles with a blend mode axe does not know, and its contrast rule then stops for the whole page.
+      const tiles = document.createElement('style');
+      tiles.textContent = '.leaflet-tile { mix-blend-mode: normal !important; }';
+      document.head.append(tiles);
       const result = await window.axe.run(document, rules.length ? { runOnly: { type: 'rule', values: rules } } : {});
+      tiles.remove();
       return { version: result.testEngine.version, violations: result.violations, incomplete: result.incomplete,
         headings: [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(e => ({ level: e.tagName, text: e.textContent })),
         activeElement: document.activeElement?.outerHTML,
@@ -246,13 +252,12 @@ async function capture(page, errors, name, route, suffix, extra = {}) {
   const entry = { accessibility, name, route, viewport: suffix, wantTheme, file, ...meta, wrongPage, ...extra, pageErrors: errors.slice(0, 3) };
   entry.problems = verdict(entry);
   if (auditA11y) {
-    for (const violation of accessibility.violations) {
-      if (['serious', 'critical'].includes(violation.impact)) entry.problems.push(`axe ${violation.id}: ${violation.nodes.length}`);
-    }
+    entry.axe = axeSummary(accessibility);
+    entry.problems.push(...axeProblems(entry.axe));
   }
   report.push(entry);
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify({ base, captures: report }, null, 1));
-  if (auditA11y) console.log(' axe ', name, suffix, (accessibility?.violations || []).filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id}:${v.nodes.length}`).join(', ') || 'no serious/critical');
+  if (auditA11y) console.log(' axe ', name.padEnd(26), suffix.padEnd(18), axeLine(entry.axe));
   console.log(`${entry.problems.length ? 'FAIL' : ' ok '} ${name.padEnd(26)} ${suffix.padEnd(18)} ${entry.problems.join(', ')}`);
   errors.length = 0;
   return entry;
@@ -1029,7 +1034,7 @@ function writeIndex() {
   const groups = new Map();
   for (const e of report) { if (!groups.has(e.viewport)) groups.set(e.viewport, []); groups.get(e.viewport).push(e); }
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const tiles = [...groups].map(([vp, entries]) => `<h2>${esc(vp)}</h2><div class="grid">${entries.map(e => `<figure class="${e.problems?.length ? 'bad' : ''}">${e.file ? `<a href="${esc(e.file)}"><img loading="lazy" src="${esc(e.file)}" alt="${esc(e.name)}"></a>` : ''}<figcaption><b>${esc(e.name)}</b> <code>${esc(e.route || '')}</code><br>${esc((e.h1 || []).join(' | '))}${e.problems?.length ? `<br><strong>${esc(e.problems.join(', '))}</strong>` : ''}</figcaption></figure>`).join('')}</div>`).join('');
+  const tiles = [...groups].map(([vp, entries]) => `<h2>${esc(vp)}</h2><div class="grid">${entries.map(e => `<figure class="${e.problems?.length ? 'bad' : ''}">${e.file ? `<a href="${esc(e.file)}"><img loading="lazy" src="${esc(e.file)}" alt="${esc(e.name)}"></a>` : ''}<figcaption><b>${esc(e.name)}</b> <code>${esc(e.route || '')}</code><br>${esc((e.h1 || []).join(' | '))}${e.problems?.length ? `<br><strong>${esc(e.problems.join(', '))}</strong>` : ''}${e.axe ? `<br>axe: ${esc(axeLine(e.axe))}` : ''}</figcaption></figure>`).join('')}</div>`).join('');
   const html = `<!doctype html><meta charset="utf-8"><title>Visual QA ${esc(stamp)}</title><style>body{font:14px system-ui;margin:16px;background:#0f172a;color:#e2e8f0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}figure{margin:0;background:#1e293b;border-radius:8px;padding:8px;border:1px solid #334155}figure.bad{border-color:#ef4444}img{width:100%;height:auto;border-radius:4px;background:#000}code{color:#93c5fd}strong{color:#f87171}</style><h1>Visual QA · ${esc(base)} · ${esc(stamp)}</h1><p>${report.length} captures, ${report.filter(e => e.problems?.length).length} with problems. Details in <a href="report.json">report.json</a>.</p>${tiles}`;
   fs.writeFileSync(path.join(outDir, 'index.html'), html);
 }
@@ -1062,5 +1067,6 @@ function writeIndex() {
   }
   const bad = report.filter(e => e.problems?.length);
   console.log(`\n${report.length} captures → ${outDir}${skipped.length ? `, ${skipped.length} page(s) left out: ${skipped.map(r => r.name).join(', ')}` : ''}\n${bad.length ? `${bad.length} with problems:\n` + bad.map(e => `  ${e.name} ${e.viewport}: ${e.problems.join(', ')}`).join('\n') : 'no error boundary, page error, overflow or splash'}`);
+  if (auditA11y) console.log(axeTotals(report).join('\n'));
   process.exit(bad.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

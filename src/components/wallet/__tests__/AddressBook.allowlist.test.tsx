@@ -185,3 +185,16 @@ describe('Send with the allowlist', () => {
     expect(refusal(STRANGER)).toMatch(/not in your address book/);
   });
 });
+
+describe('the name of a window is on the window', () => {
+  // On the wrapper around it, a second name makes content outside every landmark.
+  it.each([
+    ['Send WRF', 'Send', () => <VaultSend address={from} />],
+    ['Address book', 'Address book', () => <AddressBookButton />],
+  ])('%s', async (name, button, Part) => {
+    render(<Part />);
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    const dialog = await screen.findByRole('dialog', { name: new RegExp(`^${name}`) });
+    expect(dialog.closest('.MuiDialog-root')?.hasAttribute('aria-label')).toBe(false);
+  });
+});

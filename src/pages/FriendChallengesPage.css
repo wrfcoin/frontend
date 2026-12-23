@@ -22,7 +22,7 @@
 
 .ch-board { border: 1px solid var(--fc-border); border-radius: var(--fc-r-lg, 12px); background: var(--fc-bg-secondary); overflow: hidden; }
 .ch-board-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 20px 8px; }
-.ch-board-head h3 { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+.ch-board-head :is(h2, h3) { margin: 0; font-size: 1.0625rem; font-weight: 600; }
 .ch-desc { margin: 4px 0 0; font-size: 0.875rem; color: var(--fc-text-secondary); }
 .ch-status { flex: none; font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--fc-border); white-space: nowrap; }
 .ch-status--live { color: var(--fc-success-light); }

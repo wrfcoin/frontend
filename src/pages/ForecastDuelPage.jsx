@@ -177,7 +177,7 @@ export default function ForecastDuelPage() {
         </div>
         <div className="fc-head-side"><CopyButton text={`${globalThis.location?.origin ?? ''}/duels/${duel.id}`} label="Copy link to this duel" /></div>
       </header>
-      <DuelCard duel={duel} you={you} link={false} />
+      <DuelCard duel={duel} you={you} link={false} heading="h2" />
       {pictured?.commitId ? (
         <div className="du-sealed" data-testid="duel-sealed">
           <p className="fc-note">{mine ? 'Your forecast' : 'The challenger’s forecast'}</p>
