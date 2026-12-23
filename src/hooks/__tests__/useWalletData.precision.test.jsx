@@ -1,8 +1,7 @@
 /**
  * Regression test for issue #236 — through the ACTUAL production hook.
  *
- * `WalletHero` (the primary on-screen balance) consumes `useWalletData`. This
- * test proves that a u64/u128 balance above 2^53 base units surfaces from the
+ * This test proves that a u64/u128 balance above 2^53 base units surfaces from the
  * hook as an EXACT base-units string — not a truncated JS number — by exercising
  * the real `walletService.getBalance()` lossless path the hook now uses.
  *

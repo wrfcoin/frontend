@@ -1,9 +1,7 @@
 /**
  * ComingSoonPanel styles
  *
- * Mirrors the visual language of the existing wallet "Coming Soon" content
- * (QuickActionsPanel.css) but is self-contained so it can be dropped into any
- * collapsible section body.
+ * Self-contained, so it can be dropped into any collapsible section body.
  */
 
 .wallet-coming-soon {

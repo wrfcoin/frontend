@@ -318,10 +318,6 @@ describe('public-testnet policy', () => {
         'filterPublicNavigation',
         'VITE_ENABLE_OPERATOR_PREVIEW',
       ],
-      'src/components/wallet/v2/QuickActionsPanel.jsx': [
-        'filterPublicSurfaces',
-        'isFullStudioEnabled',
-      ],
       'src/components/AccessibilityHub/KeyboardShortcutsOverlay.tsx': [
         'filterPublicSurfaces',
         'isFullStudioEnabled',
