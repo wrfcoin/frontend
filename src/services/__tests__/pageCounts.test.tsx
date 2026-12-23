@@ -13,11 +13,24 @@ const load = async (flag: string | undefined, network = 'testnet') => {
   const privacy = () => dom.render(react.createElement(router.MemoryRouter, { initialEntries: ['/policies#privacy'] }, react.createElement(page.default))).container.textContent ?? '';
   return { counts, privacy };
 };
-const { countPage, pageWord, usePageCount } = await import('../pageCounts');
+const { countPage, pageWord, SETTLE_MS, usePageCount } = await import('../pageCounts');
 const calls = () => (globalThis.fetch as jest.Mock).mock.calls as Array<[string, RequestInit]>;
 const ask = (name: string, value: unknown) => Object.defineProperty(navigator, name, { configurable: true, value });
-beforeEach(() => { globalThis.fetch = jest.fn(async () => ({ ok: true })) as never; document.cookie = 'id=secret'; localStorage.setItem('x', 'secret'); });
-afterEach(() => { cleanup(); ask('doNotTrack', null); ask('globalPrivacyControl', undefined); });
+beforeEach(() => { jest.useFakeTimers(); globalThis.fetch = jest.fn(async () => ({ ok: true })) as never; document.cookie = 'id=secret'; localStorage.setItem('x', 'secret'); });
+afterEach(() => { cleanup(); jest.useRealTimers(); ask('doNotTrack', null); ask('globalPrivacyControl', undefined); });
+
+it('counts a page that leads on to another only once, under the page it ends on', () => {
+  const Shell = ({ path }: { path: string }) => { usePageCount(path, true); return null; };
+  const { rerender, unmount } = render(<Shell path="/duels" />);
+  jest.advanceTimersByTime(SETTLE_MS - 1);
+  rerender(<Shell path="/competitions" />);
+  jest.advanceTimersByTime(SETTLE_MS * 5);
+  expect(calls().map(c => c[1].body)).toEqual(['competitions']);
+  rerender(<Shell path="/map" />);
+  unmount();
+  jest.advanceTimersByTime(SETTLE_MS * 5);
+  expect(calls()).toHaveLength(1);
+});
 
 describe('which word', () => {
   it.each([['/', 'home'], ['/map', 'map'], ['/map/', 'map'], ['/weather/station/st_0123456789ab', 'station'], ['/explore/address/0xabc', 'explore-item'], ['/policies', 'legal'], ['/useful-work', 'useful-work']])('%s is %s', (path, word) => expect(pageWord(path)).toBe(word));
@@ -28,6 +41,8 @@ it('sends the word in the body, and nothing that says who or which', () => {
   const Shell = ({ path }: { path: string }) => { usePageCount(path, true); return null; };
   const { rerender } = render(<Shell path="/weather/station/st_0123456789ab" />);
   rerender(<Shell path="/weather/station/st_0123456789ab" />);
+  expect(calls()).toHaveLength(0);
+  jest.advanceTimersByTime(SETTLE_MS);
   expect(calls()).toHaveLength(1);
   const [url, init] = calls()[0];
   expect(init).toEqual({ method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'station', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', keepalive: true });
@@ -35,6 +50,7 @@ it('sends the word in the body, and nothing that says who or which', () => {
   const rule = edge.post.find(r => new RegExp(r.path).test(new URL(url, 'https://test.invalid').pathname));
   expect(rule).toMatchObject({ name: 'public_page_counts', contentType: 'text/plain' });
   rerender(<Shell path="/map" />);
+  jest.advanceTimersByTime(SETTLE_MS);
   expect(calls().map(c => c[1].body)).toEqual(['station', 'map']);
 });
 

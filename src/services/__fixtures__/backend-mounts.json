@@ -1,6 +1,6 @@
 {
-  "backendCommit": "cfaad89d6e975e3abae0308f60d155d10f5e334f",
-  "backendShortSha": "cfaad89d6e97",
+  "backendCommit": "731e46345703943543f756be50c9ceccc2acb1cd",
+  "backendShortSha": "731e46345703",
   "sourcePath": "server/enhanced_unified_api_optimized.ts",
   "families": [
     "achievement",
@@ -87,5 +87,5 @@
     "wallet-auth",
     "weather"
   ],
-  "checksum": "a8b3dbfe7f61835504466dce42ef85196140e3bd9dffbd0718b1cfaf254b3bd4"
+  "checksum": "c822018d1a1ad1ecfc0f07251f20b3d85e243cd8d1309562fdd8b528936b3a97"
 }

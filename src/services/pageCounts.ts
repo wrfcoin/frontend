@@ -48,10 +48,15 @@ export function countPage(word: string, on: boolean = PAGE_COUNTS_ON): void {
   } catch { /* counting must never disturb a page */ }
 }
 
+/** A page counts once it has stayed open this long, so an old address that only leads on to another page never does. */
+export const SETTLE_MS = 1000;
+
 /** One line in the app shell: counts the page each time the path changes. */
 export function usePageCount(pathname: string, on: boolean = PAGE_COUNTS_ON): void {
   useEffect(() => {
     const word = pageWord(pathname);
-    if (word) countPage(word, on);
+    if (!word || !on) return undefined;
+    const timer = setTimeout(() => countPage(word, on), SETTLE_MS);
+    return () => clearTimeout(timer);
   }, [pathname, on]);
 }
