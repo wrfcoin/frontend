@@ -32,9 +32,7 @@ export const PUBLIC_NAV_ENTRIES: readonly PublicNavEntry[] = [
   { name: 'Explore', path: '/explore', icon: 'bi-boxes', group: 'main', description: 'Look through the latest blocks on the testnet, or find a transaction, an address or a block.' },
   { name: 'Nodes', path: '/nodes', icon: 'bi-hdd-network', group: 'main', description: 'Who produces blocks, who is bonded, and who checks readings.' },
   { name: 'Forecasters', path: '/forecasters', icon: 'bi-graph-up-arrow', group: 'main', description: 'Who is forecasting on the testnet, and how their track record is building.' },
-  { name: 'Competition', path: '/competitions', icon: 'bi-award', group: 'main', description: "This week's forecast competition: points for every forecast the chain scores." },
-  { name: 'Challenges', path: '/challenges', icon: 'bi-people', group: 'main', description: 'Start a forecast challenge with friends, or join one with a code.' },
-  { name: 'Duels', path: '/duels', icon: 'bi-lightning-charge', group: 'main', description: 'Free-play forecast duels: two forecasters, one station, no stakes.' },
+  { name: 'Forecast games', path: '/competitions', icon: 'bi-award', group: 'main', description: "This week's forecast competition, one-on-one duels, and challenges with friends. Points only." },
   { name: 'Leaderboard', path: '/leaderboard/contributors', icon: 'bi-trophy', group: 'main', description: 'Who has been paid the most WRF, role by role.' },
   { name: 'Governance', path: '/governance/public', icon: 'bi-bank', group: 'main', description: 'Read testnet proposals (read-only).' },
   { name: 'Forecast', path: '/weather/forecast', icon: 'bi-cloud-sun', group: 'main', description: 'Current conditions and a 7-day forecast for a place.' },
@@ -101,7 +99,7 @@ export const MAINNET_NAV_DESCRIPTIONS: Readonly<Record<string, string>> = {
   '/onboarding': 'Create or open a wallet. A new mainnet wallet starts at zero.',
   '/explore': 'Look through the latest blocks, or find a transaction, an address or a block.',
   '/forecasters': 'Who is forecasting, and how their track record is building.',
-  '/competitions': 'This week\'s forecast competition: points only, no prizes.',
+  '/competitions': 'This week\'s forecast competition, one-on-one duels, and challenges with friends: points only, no prizes.',
   '/governance/public': 'Read proposals (read-only).',
   '/forecast/new': 'Practice: forecast the weather at a station from your phrase wallet. Forecasts are not paid.',
   '/coverage': 'Where weather stations are scarce, from the chain data-scarcity map.',
@@ -128,7 +126,7 @@ export type PublicMenuGroup = { name: string; entries: PublicNavEntry[] };
 const MENU_GROUPS: ReadonlyArray<{ name: string; paths: readonly string[] }> = [
   { name: 'Wallet & setup', paths: ['/wallet', '/wallet/passkey', '/onboarding', '/connect-station', '/downloads'] },
   { name: 'Weather', paths: ['/map', '/coverage', '/weather/forecast', '/forecast/new'] },
-  { name: 'Games & results', paths: ['/competitions', '/challenges', '/duels', '/forecasters', '/forecast-check', '/forecast-skill', '/leaderboard/contributors'] },
+  { name: 'Games & results', paths: ['/competitions', '/forecasters', '/forecast-check', '/forecast-skill', '/leaderboard/contributors'] },
   { name: 'Network & site', paths: ['/', '/explore', '/nodes', '/governance/public', '/mainnet', '/policies'] },
 ];
 /** Beside "Make a forecast", "Forecast" alone does not say which of the two it is. */
@@ -172,6 +170,8 @@ export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/explore/block/:height': 'one block, opened from a transaction page, search or a block link, not a destination',
   '/faucet/bond-grants': 'bond-grant audit list linked from the node operator guide, not a destination',
   '/proof/:commitId': 'proof card for one station reading, opened from a station page or a shared link, not a destination',
+  '/challenges': 'redirects to its part of /competitions (old link; same content)',
+  '/duels': 'redirects to its part of /competitions (old link; same content)',
   '/challenges/:code': 'one friend challenge board, opened from a shared invite link, not a destination',
   '/duels/:id': 'one duel, opened from the duel board or a shared link, not a destination',
   '/forecast/daily-high': 'daily high bucket forecasts (VITE_ENABLE_BUCKET_FORECASTS, default off): reached from a link until it is switched on, not a menu destination yet',

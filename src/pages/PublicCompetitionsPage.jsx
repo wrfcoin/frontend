@@ -5,7 +5,7 @@ import { categoryColors, infoLight, primary, success } from '../components/Desig
 import {
   COMPETITIONS_PATH, COMPETITION_CURRENT_PATH, competitionWeekPath, publicGet,
 } from '../services/publicReadonlyApi';
-import { CopyButton, FORECASTING_GUIDE_HREF, GuideLink, Unavailable, When, count, useForecasterThemeVars } from './publicForecastersShared';
+import { CopyButton, FORECASTING_GUIDE_HREF, GuideLink, Unavailable, When, count } from './publicForecastersShared';
 import { IS_MAINNET } from '../config/network';
 import './PublicForecastersPage.css';
 import './PublicCompetitionsPage.css';
@@ -14,7 +14,7 @@ import ForecastCatalog from './ForecastCatalog';
 import ForecastAccuracyReport from './ForecastAccuracyReport';
 
 /**
- * Weekly forecast competition (/competitions; backend#251, points only).
+ * Weekly forecast competition, the "This week" part of /competitions (PublicForecastGamesPage; backend#251, points only).
  *
  * Reads GET /api/competitions (this week and the recent weeks with their top three) and the standings of the
  * chosen week: /api/competitions/current, or /api/competitions/<ISO week>. Points come from the chain: one per
@@ -164,11 +164,10 @@ function Rules({ rule }) {
 }
 
 export default function PublicCompetitionsPage() {
-  const themeVars = useForecasterThemeVars();
   const [view, setView] = useState('Weekly activity');
 
   return (
-    <div className="public-read-page fc-page cp-page" data-testid="public-competitions" style={themeVars}>
+    <div className="cp-page" data-testid="public-competitions">
       <div role="group" aria-label="Forecast view" className="fc-tabbar cp-views">
         {['Weekly activity', 'Forecast accuracy', 'Round catalog', 'Compare forecasts'].map(name => (
           <button key={name} type="button" className="fc-tab" aria-pressed={view === name} onClick={() => setView(name)}>{name}</button>
@@ -219,7 +218,7 @@ function WeeklyActivity({ active }) {
     <>
       <header className="fc-head">
         <div>
-          <h1>Weekly forecast competition</h1>
+          <h2 className="fg-part">Weekly forecast competition</h2>
           <p className="fc-lede">
             Each scored forecast counts for one activity point, regardless of accuracy. If you
             forecast on {IS_MAINNET ? 'mainnet' : 'the testnet'}, you are in. Points only, no prizes.

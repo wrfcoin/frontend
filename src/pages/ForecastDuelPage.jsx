@@ -4,6 +4,7 @@ import { WrfAlert, WrfCard, WrfEmptyState } from '../components/DesignSystem';
 import { forecastDuelPath, publicGet, publicPost } from '../services/publicReadonlyApi';
 import { walletCall } from '../services/walletApi';
 import { CopyButton, useForecasterThemeVars } from './publicForecastersShared';
+import { unlockReturnTo } from './unlockReturn';
 import { DUEL_ID_RE, DuelCard, FREE_PLAY_NOTE, useSignedInWallet } from './forecastDuelsShared';
 import './PublicForecastersPage.css';
 import './ForecastDuelsPage.css';
@@ -90,7 +91,7 @@ export default function ForecastDuelPage() {
 
   const shell = children => (
     <div className="public-read-page fc-page du-page" data-testid="forecast-duel" style={themeVars}>
-      <Link className="fc-back" to="/duels">← Forecast duels</Link>
+      <Link className="fc-back" to="/competitions#duels">← Forecast duels</Link>
       {children}
     </div>
   );
@@ -123,7 +124,7 @@ export default function ForecastDuelPage() {
       <DuelCard duel={duel} you={you} link={false} />
       {notice ? <WrfAlert severity={notice.tone} role="status" className="du-notice">{notice.message}</WrfAlert> : null}
       {canAccept ? <div className="du-cta"><button type="button" className="du-action" onClick={() => void accept()}>Accept this duel</button></div> : null}
-      {!you && duel.phase === 'open' ? <p className="fc-note"><Link className="fc-guide" to="/wallet">Sign in with your wallet</Link> to accept this duel.</p> : null}
+      {!you && duel.phase === 'open' ? <p className="fc-note"><Link className="fc-guide" to="/onboarding" state={unlockReturnTo(`/duels/${duel.id}`)}>Sign in with your wallet</Link> to accept this duel.</p> : null}
       {canLink ? (
         <WrfCard component="section" aria-label="Link your forecast" className="fc-section" header={<div className="fc-section-head"><h2>Link your forecast</h2></div>} noPadding>
           <LinkForecast id={duel.id} onChanged={load} setNotice={setNotice} />

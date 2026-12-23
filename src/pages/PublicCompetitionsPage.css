@@ -50,9 +50,12 @@
 .cp-catalog a.fc-guide { display: inline-block; margin-top: 6px; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 680px) {
-  .cp-page > .cp-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cp-page > .cp-views button { min-height: 44px; }
+  .cp-page > .cp-views button { flex: none; min-height: 40px; }
 }
 @media (max-width: 350px) {
   .cp-page .fc-stats { grid-template-columns: minmax(0, 1fr); }
 }
+/* The views of this week's data: a light row under the parts bar of the games page, not a second box. */
+.cp-page > .cp-views { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; border: 0; background: none; }
+.cp-page > .cp-views .fc-tab { padding: 6px 0; border-radius: 0; background: none; box-shadow: none; }
+.cp-page > .cp-views .fc-tab[aria-pressed="true"] { background: none; box-shadow: none; text-decoration: underline; text-underline-offset: 6px; }

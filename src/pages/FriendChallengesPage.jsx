@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { WrfAlert, WrfCard, WrfEmptyState } from '../components/DesignSystem';
 import { walletCall } from '../services/walletApi';
-import { useForecasterThemeVars } from './publicForecastersShared';
-import { ChallengeCard, INVITE_CODE_RE, POINTS_NOTE, useSignedInWallet } from './friendChallengesShared';
+import { unlockReturnTo } from './unlockReturn';
+import { ChallengeCard, INVITE_CODE_RE, POINTS_NOTE, pendingInvite, useSignedInWallet } from './friendChallengesShared';
 import './PublicForecastersPage.css';
 import './FriendChallengesPage.css';
 
 /**
- * Friend challenges (/challenges; backend#249, owner demo queue 2026-11-01 item 8): "two friends start a
+ * Friend challenges, the "With friends" part of /competitions (PublicForecastGamesPage; backend#249, owner demo queue 2026-11-01 item 8): "two friends start a
  * 7-day collection challenge and watch each other's counts". The same service as the phone screen.
  *
  * Reads GET /api/challenges and writes POST /api/challenges and /api/challenges/join, all as the signed-in
@@ -103,7 +103,7 @@ function JoinForm({ onDone, busy, setBusy }) {
 }
 
 export default function FriendChallengesPage() {
-  const themeVars = useForecasterThemeVars();
+  const [invite] = useState(pendingInvite);
   const you = useSignedInWallet();
   const [state, setState] = useState({ loading: Boolean(you), challenges: null, error: null });
   const [notice, setNotice] = useState(null);
@@ -120,20 +120,26 @@ export default function FriendChallengesPage() {
   };
 
   return (
-    <div className="public-read-page fc-page ch-page" data-testid="friend-challenges" style={themeVars}>
+    <div data-testid="friend-challenges">
       <header className="fc-head">
         <div>
-          <h1>Friend challenges</h1>
+          <h2 className="fg-part">Friend challenges</h2>
           <p className="fc-lede">Challenge a friend to see who lands more weather readings on chain. Start one, share the invite code, and watch the counts.</p>
           <p className="fc-note">{POINTS_NOTE}</p>
         </div>
       </header>
 
+      {invite ? (
+        <WrfAlert severity="info" className="ch-notice" data-testid="pending-invite">
+          You were invited to challenge <strong>{invite}</strong>. <Link className="fc-guide" to={`/challenges/${invite}`}>Open the invitation</Link>
+        </WrfAlert>
+      ) : null}
+
       {!you ? (
         <WrfCard component="section" aria-label="Sign in" className="fc-section" noPadding>
           <div className="ch-signin">
             <p><strong>Sign in with your wallet</strong> to start or join a challenge. Your wallet is your account: no email or name is asked for.</p>
-            <Link className="ch-action" to="/wallet">Open your wallet</Link>
+            <Link className="ch-action" to="/onboarding" state={unlockReturnTo('/competitions#challenges')}>Open your wallet</Link>
           </div>
           <div className="ch-signin ch-signin--code"><p>Have an invite code? Anyone can look at a challenge board.</p><OpenByCode /></div>
         </WrfCard>

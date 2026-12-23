@@ -2,6 +2,7 @@ import React from 'react';
 import { Route } from 'react-router-dom';
 import lazy from './lazyImport';
 import PageWrapper from '../components/common/PageWrapper';
+import DeprecatedRedirect from '../components/common/DeprecatedRedirect';
 import FEATURES from '../config/features';
 
 // Leaderboard
@@ -17,13 +18,11 @@ const PublicForecasterPage = lazy(() => import('../pages/PublicForecasterPage'))
 const PublicProofCardPage = lazy(() => import('../pages/PublicProofCardPage'));
 const PublicNetworkNodesPage = lazy(() => import('../pages/PublicNetworkNodesPage'));
 const PublicNetworkStatusPage = lazy(() => import('../pages/PublicNetworkStatusPage'));
-const PublicCompetitionsPage = lazy(() => import('../pages/PublicCompetitionsPage'));
+const PublicForecastGamesPage = lazy(() => import('../pages/PublicForecastGamesPage'));
 const PublicForecastCheckPage = lazy(() => import('../pages/PublicForecastCheckPage'));
 const PublicForecastSkillPage = lazy(() => import('../pages/PublicForecastSkillPage'));
 const PublicCoveragePage = lazy(() => import('../pages/PublicCoveragePage'));
-const FriendChallengesPage = lazy(() => import('../pages/FriendChallengesPage'));
 const FriendChallengeBoardPage = lazy(() => import('../pages/FriendChallengeBoardPage'));
-const ForecastDuelsPage = lazy(() => import('../pages/ForecastDuelsPage'));
 const ForecastDuelPage = lazy(() => import('../pages/ForecastDuelPage'));
 const ForecastNewPage = lazy(() => import('../pages/ForecastNewPage'));
 const DailyHighPage = lazy(() => import('../pages/DailyHighPage'));
@@ -76,7 +75,7 @@ export default function communityRoutes({ isFeatureEnabled = () => false } = {})
     {/* Forecaster track record (core4#3604 A4, [post-GO]); the public route policy decides reachability */}
     <Route path="/forecasters" element={<PageWrapper tabType="community"><PublicForecastersPage /></PageWrapper>} />
     <Route path="/forecasters/:profileKey" element={<PageWrapper tabType="community"><PublicForecasterPage /></PageWrapper>} />
-    <Route path="/competitions" element={<PageWrapper tabType="community"><PublicCompetitionsPage /></PageWrapper>} />
+    <Route path="/competitions" element={<PageWrapper tabType="community"><PublicForecastGamesPage /></PageWrapper>} />
 
     {/* Proof card for one station reading (backend#229, owner demo 2026-11-01); the public route policy decides reachability */}
     <Route path="/proof/:commitId" element={<PageWrapper tabType="community"><PublicProofCardPage /></PageWrapper>} />
@@ -94,10 +93,10 @@ export default function communityRoutes({ isFeatureEnabled = () => false } = {})
     {/* Coverage (epic 17): the chain's data-scarcity bonus map, from the public /api/weather/coverage-zones read */}
     <Route path="/coverage" element={<PageWrapper tabType="community"><PublicCoveragePage /></PageWrapper>} />
     {/* Friend challenges (backend#249, demo item 8): points only; the public route policy decides reachability */}
-    <Route path="/challenges" element={<PageWrapper tabType="community"><FriendChallengesPage /></PageWrapper>} />
+    <Route path="/challenges" element={<DeprecatedRedirect to="/competitions#challenges" keepQuery />} />
     <Route path="/challenges/:code" element={<PageWrapper tabType="community"><FriendChallengeBoardPage /></PageWrapper>} />
     {/* Free-play forecast duels (backend#228, demo item 10): no stakes; the public route policy decides reachability */}
-    <Route path="/duels" element={<PageWrapper tabType="community"><ForecastDuelsPage /></PageWrapper>} />
+    <Route path="/duels" element={<DeprecatedRedirect to="/competitions#duels" keepQuery />} />
     <Route path="/duels/:id" element={<PageWrapper tabType="community"><ForecastDuelPage /></PageWrapper>} />
     {/* Make a forecast from the website (design 2026-11-05, epic 7): phrase wallets only; the public route policy decides reachability */}
     <Route path="/forecast/new" element={<PageWrapper tabType="community"><ForecastNewPage /></PageWrapper>} />

@@ -25,6 +25,18 @@ export function challengeBoardPath(code) {
   return INVITE_CODE_RE.test(code) ? `/challenges/code/${code}` : null;
 }
 
+/**
+ * The invitation a visitor opened before having a wallet. Kept for this browser tab, so it is still there after wallet
+ * setup, whichever wallet they choose; dropped once they are in the challenge. A code is not a secret: the board is public.
+ */
+const INVITE_KEY = 'wrfcoin-pending-invite';
+export function rememberInvite(code) {
+  try { if (code === null) globalThis.sessionStorage.removeItem(INVITE_KEY); else if (INVITE_CODE_RE.test(code)) globalThis.sessionStorage.setItem(INVITE_KEY, code); } catch { /* storage blocked: the shared link still works */ }
+}
+export function pendingInvite() {
+  try { const code = globalThis.sessionStorage.getItem(INVITE_KEY); return INVITE_CODE_RE.test(code ?? '') ? code : null; } catch { return null; }
+}
+
 function Bar({ value, max }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return <span className="ch-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>;
