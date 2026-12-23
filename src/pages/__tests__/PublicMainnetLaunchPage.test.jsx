@@ -31,7 +31,8 @@ describe('PublicMainnetLaunchPage', () => {
   it('states the target date and that there is no sale, offering or fundraising', () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('WRFCoin mainnet');
-    expect(screen.getByText(/Mainnet timing under review/)).toBeInTheDocument();
+    expect(screen.getByText('Mainnet target January 16, 2027')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('timing under review');
     expect(screen.getByText(
       'WRFCoin will announce a launch date after independent checks. There is no token sale, offering, or fundraising.',
       { exact: false },

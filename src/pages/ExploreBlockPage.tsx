@@ -24,7 +24,7 @@ const MAX_PROOF_LINKS = 20;
 
 const Field: React.FC<{ label: string; children: React.ReactNode; testId: string; monoValue?: boolean }> = ({ label, children, testId, monoValue }) => (
   <Box data-testid={testId} sx={{ p: 2, borderRadius: `${borderRadiusScale.md}px`, backgroundColor: palette.background.row, minWidth: 0 }}>
-    <Typography component="h3" sx={{ m: 0, fontSize: '0.75rem', fontWeight: 600, color: palette.text.muted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+    <Typography component="h3" sx={{ m: 0, fontSize: '0.75rem', fontWeight: 600, color: palette.text.secondary, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
       {label}
     </Typography>
     <Box sx={{ mt: 0.5, fontSize: monoValue ? '0.8125rem' : '1.0625rem', fontFamily: monoValue ? mono : undefined, fontWeight: 600, color: palette.text.primary, overflowWrap: 'anywhere' }}>
