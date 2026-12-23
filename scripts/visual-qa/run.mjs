@@ -22,7 +22,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { ROUTES, SCENARIOS, VIEWPORTS } from './plan.mjs';
+import { headingProblem, ROUTES, routesFor, SCENARIOS, VIEWPORTS } from './plan.mjs';
 import { ARCHIVE_STATION, buildFixtures, installRoutes } from './fixtures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -190,6 +190,7 @@ function verdict(entry) {
   if (entry.boundary) problems.push('error boundary');
   if (entry.splash) problems.push('loading splash (empty #root)');
   // Every public page has either a heading or a few sentences; neither means nothing mounted.
+  if (entry.wrongPage) problems.push(entry.wrongPage);
   if (entry.pending) problems.push('page still loading (Suspense fallback)');
   if (!entry.splash && !entry.pending && !(entry.h1 || []).length && (entry.textLength ?? 0) < 120) problems.push('empty page (no h1, almost no text)');
   if (entry.overflowX) problems.push('horizontal overflow');
@@ -241,7 +242,8 @@ async function capture(page, errors, name, route, suffix, extra = {}) {
       }
     }
   }
-  const entry = { accessibility, name, route, viewport: suffix, wantTheme, file, ...meta, ...extra, pageErrors: errors.slice(0, 3) };
+  const wrongPage = headingProblem(ROUTES.find(r => r.name === name) || {}, meta.h1);
+  const entry = { accessibility, name, route, viewport: suffix, wantTheme, file, ...meta, wrongPage, ...extra, pageErrors: errors.slice(0, 3) };
   entry.problems = verdict(entry);
   if (auditA11y) {
     for (const violation of accessibility.violations) {
@@ -274,7 +276,7 @@ async function runViewport(browser, vp, tall, theme) {
     // Warm the dev server once per context so a dependency re-optimisation never lands on a capture.
     await loadRoute(page, '/', errors);
     errors.length = 0;
-    for (const { name, route } of ROUTES) {
+    for (const { name, route } of routesFor(process.env).capture) {
       if (!want(name)) continue;
       await loadRoute(page, route, errors);
       await capture(page, errors, name, route, suffix);
@@ -1039,6 +1041,8 @@ function writeIndex() {
     vite = startVite();
     await waitForServer(`${base}/`);
   }
+  const skipped = routesFor(process.env).skipped.filter(r => want(r.name));
+  for (const r of skipped) console.log(`SKIP ${r.name}: start with ${r.needs}=true`);
   const browser = await chromium.launch({ executablePath: chromeExecutable(), headless: true });
   try {
     for (const vp of VIEWPORTS) {
@@ -1049,11 +1053,11 @@ function writeIndex() {
     }
   } finally {
     await browser.close();
-    fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify({ base, generated: new Date().toISOString(), themes, routes: ROUTES, scenarios: SCENARIOS, captures: report }, null, 1));
+    fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify({ base, generated: new Date().toISOString(), themes, routes: ROUTES, skipped: skipped.map(r => r.name), scenarios: SCENARIOS, captures: report }, null, 1));
     writeIndex();
     if (vite) { stopping = true; vite.kill('SIGTERM'); await new Promise(r => { vite.once('exit', r); setTimeout(() => { vite.kill('SIGKILL'); r(); }, 5000); }); }
   }
   const bad = report.filter(e => e.problems?.length);
-  console.log(`\n${report.length} captures → ${outDir}\n${bad.length ? `${bad.length} with problems:\n` + bad.map(e => `  ${e.name} ${e.viewport}: ${e.problems.join(', ')}`).join('\n') : 'no error boundary, page error, overflow or splash'}`);
+  console.log(`\n${report.length} captures → ${outDir}${skipped.length ? `, ${skipped.length} page(s) left out: ${skipped.map(r => r.name).join(', ')}` : ''}\n${bad.length ? `${bad.length} with problems:\n` + bad.map(e => `  ${e.name} ${e.viewport}: ${e.problems.join(', ')}`).join('\n') : 'no error boundary, page error, overflow or splash'}`);
   process.exit(bad.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

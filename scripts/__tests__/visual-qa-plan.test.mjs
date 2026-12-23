@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { PARAM_ROUTE_EXAMPLES, ROUTES, SCENARIOS, VIEWPORTS } from '../visual-qa/plan.mjs';
+import { headingProblem, PARAM_ROUTE_EXAMPLES, ROUTES, routesFor, SCENARIOS, VIEWPORTS } from '../visual-qa/plan.mjs';
 import { buildFixtures, readFixture } from '../visual-qa/fixtures.mjs';
 
 const nav = fs.readFileSync(path.resolve('src/config/publicNavigation.ts'), 'utf8');
@@ -32,6 +32,24 @@ test('plan entries are unique, rooted and named', () => {
   }
   assert.deepEqual(VIEWPORTS.filter(v => !v.optIn).map(v => v.width), [1440, 390]);
   for (const v of VIEWPORTS) assert.ok(v.tall > v.height, `${v.name}: tall viewport must exceed the normal one`);
+});
+
+test('a page behind a switch is left out when it is off, and must be itself when it is on', () => {
+  const switched = ROUTES.filter(r => r.needs);
+  assert.deepEqual(switched.map(r => r.name), ['try-the-api']);
+  const features = fs.readFileSync(path.resolve('src/config/features.ts'), 'utf8');
+  for (const r of switched) {
+    assert.ok(features.includes(`import.meta.env?.${r.needs} === 'true'`), `${r.needs} is not a switch in features.ts`);
+    for (const off of [{}, { [r.needs]: '' }, { [r.needs]: '1' }]) {
+      assert.ok(routesFor(off).skipped.includes(r), `${r.name} must be left out`);
+      assert.ok(!routesFor(off).capture.includes(r), `${r.name} must not be photographed`);
+    }
+    assert.ok(routesFor({ [r.needs]: 'true' }).capture.includes(r));
+    assert.equal(headingProblem(r, [r.heading]), null);
+    assert.match(headingProblem(r, ['404', 'Page Not Found']), /got "404"/);
+    assert.match(headingProblem(r, []), /no heading/);
+  }
+  assert.equal(routesFor({}).capture.length, ROUTES.length - switched.length);
 });
 
 test('the populated downloads manifest fixture is well-formed and clearly a fixture', () => {
