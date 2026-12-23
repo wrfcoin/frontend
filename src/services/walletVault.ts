@@ -148,7 +148,7 @@ export async function saveVault(
   });
 }
 
-async function writeRecord(mnemonic: string, address: string, password: string, before: string | null): Promise<void> {
+async function encryptRecord(mnemonic: string, address: string, password: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await vaultKey(password, salt, VAULT_ITERATIONS);
@@ -163,11 +163,126 @@ async function writeRecord(mnemonic: string, address: string, password: string, 
     cipher: { name: 'AES-GCM', iv: b64(iv) },
     ct: b64(ct),
   };
+  return JSON.stringify(record);
+}
+
+async function writeRecord(mnemonic: string, address: string, password: string, before: string | null): Promise<void> {
+  const record = await encryptRecord(mnemonic, address, password);
   // Another tab (or a writer without the lock) may have stored a wallet while the key was derived.
   if (localStorage.getItem(VAULT_KEY) !== before) {
     throw new Error('The wallet stored in this browser changed while saving; nothing was replaced');
   }
-  localStorage.setItem(VAULT_KEY, JSON.stringify(record));
+  localStorage.setItem(VAULT_KEY, record);
+}
+
+// ---- A saved wallet that cannot be read ------------------------------------------------------------------
+//
+// The record may be the only trace of someone's wallet, so it is never dropped. A wallet saved in its place (the
+// restored one, or a new one for a person who no longer has the words) first gets the damaged record copied, byte
+// for byte, under its own dated name. Without a proven copy nothing is replaced.
+
+const UNREADABLE_COPY_PREFIX = 'wrfcoin_wallet_unreadable_';
+/** `wrfcoin_wallet_unreadable_2026-12-23T12-00-00Z`, with `_2`, `_3` when that second is taken. */
+const UNREADABLE_COPY_NAME = /^wrfcoin_wallet_unreadable_\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z(_\d+)?$/;
+
+export interface UnreadableVault {
+  /** The exact stored text; a replacement is refused when it has changed since. */
+  raw: string;
+  /** The wallet's address when it can still be made out. A hint only: nothing proves it. */
+  address: string | null;
+}
+
+/** The saved wallet record when there is one that cannot be read; null when there is none or it is fine. */
+export function readUnreadableVault(): UnreadableVault | null {
+  let raw: string | null;
+  try { raw = localStorage.getItem(VAULT_KEY); } catch { return null; }
+  if (raw === null || readVault()) return null;
+  // The address stands in clear near the start of the record, so it often survives a cut or a missing part.
+  return { raw, address: /"address"\s*:\s*"(0x[0-9a-fA-F]{40})"/.exec(raw)?.[1].toLowerCase() ?? null };
+}
+
+export type ReplaceUnreadableCode = 'changed' | 'readable' | 'other-address' | 'no-copy' | 'not-saved';
+export class ReplaceUnreadableError extends Error {
+  constructor(readonly code: ReplaceUnreadableCode, message: string) {
+    super(message);
+    this.name = 'ReplaceUnreadableError';
+  }
+}
+
+/** Copies `raw` under its own name and proves the copy. An identical copy from an earlier try is used again. */
+function copyUnreadable(raw: string, now: Date): string {
+  const same = unreadableCopies().find(name => localStorage.getItem(name) === raw);
+  if (same) return same;
+  const base = UNREADABLE_COPY_PREFIX + now.toISOString().slice(0, 19).replace(/:/g, '-') + 'Z';
+  let name = base;
+  for (let i = 2; localStorage.getItem(name) !== null; i += 1) name = `${base}_${i}`;
+  let kept = false;
+  try {
+    localStorage.setItem(name, raw);
+    kept = localStorage.getItem(name) === raw;
+  } catch { /* storage full or refused */ }
+  if (!kept) {
+    throw new ReplaceUnreadableError('no-copy', 'The unreadable record could not be copied first (the browser\'s storage may be full). Nothing was replaced.');
+  }
+  return name;
+}
+
+/**
+ * Save a wallet where an unreadable record stands. `seen` is the record the person was shown and decided about.
+ * The caller has checked the words and had the person confirm; `otherAddressConfirmed` is their second yes, asked
+ * when the old address could be made out and is not `address`. Returns the name of the kept copy.
+ */
+export async function replaceUnreadableVault(
+  mnemonic: string,
+  address: string,
+  password: string,
+  { seen, otherAddressConfirmed = false, now = new Date() }: { seen: UnreadableVault; otherAddressConfirmed?: boolean; now?: Date },
+): Promise<string> {
+  if (password.length < 8) throw new Error('The password must be at least 8 characters');
+  subtle();
+  return withVaultLock(async () => {
+    const check = () => {
+      if (readVault()) throw new ReplaceUnreadableError('readable', 'The wallet saved in this browser can be read. Nothing was replaced.');
+      if (localStorage.getItem(VAULT_KEY) !== seen.raw) {
+        throw new ReplaceUnreadableError('changed', 'The wallet saved in this browser changed. Nothing was replaced.');
+      }
+    };
+    check();
+    const old = readUnreadableVault()?.address ?? null;
+    if (old && old !== address.toLowerCase() && !otherAddressConfirmed) {
+      throw new ReplaceUnreadableError('other-address', 'The unreadable record names another address. Nothing was replaced.');
+    }
+    const record = await encryptRecord(mnemonic, address, password);
+    // The key took a moment; from here to the end nothing waits, so nothing of ours can come between.
+    check();
+    const copy = copyUnreadable(seen.raw, now);
+    try {
+      localStorage.setItem(VAULT_KEY, record);
+    } catch { /* checked next */ }
+    if (localStorage.getItem(VAULT_KEY) !== record) {
+      throw new ReplaceUnreadableError('not-saved', 'The browser did not save the wallet (its storage may be full). The unreadable record is still there.');
+    }
+    return copy;
+  });
+}
+
+/** Names of the kept copies, oldest first. */
+export function unreadableCopies(): string[] {
+  const names: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const name = localStorage.key(i);
+      if (name && UNREADABLE_COPY_NAME.test(name)) names.push(name);
+    }
+  } catch { /* storage blocked: nothing to show */ }
+  return names.sort();
+}
+
+/** The person's own later choice: remove one kept copy. Only ever a copy, never the saved wallet. */
+export function removeUnreadableCopy(name: string): Promise<void> {
+  return withVaultLock(async () => {
+    if (UNREADABLE_COPY_NAME.test(name)) localStorage.removeItem(name);
+  });
 }
 
 /**
