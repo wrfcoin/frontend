@@ -33,6 +33,8 @@ import {
   type IngestionStatus,
 } from '../../services/apiClient';
 import { getAuthToken } from '../../services/authTokenStore';
+import { StationRegisterAttempt } from '../../services/stationRegisterAttempt';
+import StationFoundNotice from '../station/StationFoundNotice';
 import { STATION_NAME_PUBLIC_NOTICE } from '../../config/stationNamePublicNotice';
 
 // --- Types ---
@@ -652,6 +654,9 @@ const ManualSetupFlow: React.FC<ManualSetupFlowProps> = ({ onComplete, onBack })
   const [stationName, setStationName] = useState('');
   const [registering, setRegistering] = useState(false);
   const [registerError, setRegisterError] = useState('');
+  const [foundName, setFoundName] = useState<string | null>(null);
+  // One attempt per set of details: it remembers whether an earlier try got no clear answer.
+  const attempt = useRef<{ key: string; run: StationRegisterAttempt } | null>(null);
 
   const platform = PLATFORMS.find(p => p.id === selectedPlatform) ?? null;
 
@@ -745,7 +750,7 @@ const ManualSetupFlow: React.FC<ManualSetupFlowProps> = ({ onComplete, onBack })
     case 2:
       return true; // location always has default
     case 3:
-      return stationName.trim().length > 0 && !registering;
+      return stationName.trim().length > 0 && !registering && foundName === null;
     default:
       return false;
     }
@@ -770,7 +775,7 @@ const ManualSetupFlow: React.FC<ManualSetupFlowProps> = ({ onComplete, onBack })
     setRegisterError('');
     setRegistering(true);
     try {
-      const result = await stationRegistrationService.registerStation({
+      const request = {
         name: stationName.trim(),
         latitude: position[0],
         longitude: position[1],
@@ -779,7 +784,12 @@ const ManualSetupFlow: React.FC<ManualSetupFlowProps> = ({ onComplete, onBack })
         appKey: config.appKey?.trim() || undefined,
         hardware: platform.name,
         mac: config.mac?.trim() || undefined,
-      });
+      };
+      const key = JSON.stringify([request.name, request.provider, request.latitude, request.longitude, request.hardware, request.mac]);
+      if (attempt.current?.key !== key) attempt.current = { key, run: new StationRegisterAttempt(stationRegistrationService) };
+      const outcome = await attempt.current.run.submit(request);
+      if (outcome.kind === 'found') { setFoundName(outcome.name); return; }
+      const { result } = outcome;
       onComplete({
         stationName: stationName.trim(),
         stationId: result.stationId,
@@ -803,6 +813,7 @@ const ManualSetupFlow: React.FC<ManualSetupFlowProps> = ({ onComplete, onBack })
   };
 
   const handleBack = () => {
+    setFoundName(null);
     if (activeStep === 0) {
       onBack();
     } else {
@@ -897,9 +908,11 @@ const ManualSetupFlow: React.FC<ManualSetupFlowProps> = ({ onComplete, onBack })
           )}
 
           {activeStep === 3 && (
-            <StationNamer name={stationName} onNameChange={setStationName} />
+            <StationNamer name={stationName} onNameChange={name => { setFoundName(null); setStationName(name); }} />
           )}
         </Paper>
+
+        {activeStep === 3 && foundName !== null && <Box sx={{ mt: 2 }}><StationFoundNotice name={foundName} /></Box>}
 
         {/* Registration error (final step) */}
         {activeStep === 3 && registerError && (
