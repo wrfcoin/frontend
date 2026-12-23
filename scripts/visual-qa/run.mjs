@@ -74,7 +74,7 @@ function startVite() {
       ...process.env,
       VISUAL_QA_PORT: String(PORT),
       VITE_PUBLIC_READONLY_PATHS: 'true',
-      VITE_WRFCOIN_CHAIN_ID: process.env.VITE_WRFCOIN_CHAIN_ID || '777',
+      VITE_WRFCOIN_CHAIN_ID: process.env.VITE_WRFCOIN_CHAIN_ID || '888',
       VITE_WRFCOIN_NETWORK_ID: process.env.VITE_WRFCOIN_NETWORK_ID || 'testnet',
       // The wallet refuses to sign a login challenge unless the auth origin is configured; the
       // harness's own origin is the one the stubbed challenge carries.
@@ -506,8 +506,8 @@ async function runViewport(browser, vp, tall, theme) {
         await page.unroute(() => true);
         await installRoutes(page, fx, { publicBalance: mode });
         await loadRoute(page, '/explore', errors);
-        await page.getByTestId('address-lookup-input').fill('wrfc37f4be1a2d93e08b6c75f1e0a4d82c9b3e6f710');
-        await page.getByRole('button', { name: /look up/i }).click();
+        await page.getByTestId('explore-search-input').fill('wrfc37f4be1a2d93e08b6c75f1e0a4d82c9b3e6f710');
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
         await page.getByTestId(mode === 'off' ? 'address-lookup-message' : 'address-lookup-result').waitFor({ timeout: 10_000 });
         await capture(page, errors, name, `/explore (address lookup, ${mode})`, suffix);
         await page.unroute(() => true);

@@ -45,7 +45,7 @@ VISUAL_QA_CHROME=/path/to/chrome npm run qa:visual       # browser binary (defau
 ```
 
 The harness starts Vite with `scripts/visual-qa/vite.config.mjs`: the repo config
-plus `VITE_PUBLIC_READONLY_PATHS=true`, chain 777 / testnet, **no `/api` dev proxy**
+plus `VITE_PUBLIC_READONLY_PATHS=true`, chain 888 / testnet, **no `/api` dev proxy**
 (the fixtures answer every `/api/*` call; the proxy would also swallow the SPA
 route `/api-terms`) and an fs allow list that follows a symlinked `node_modules`.
 It also sets `VITE_WALLET_AUTH_ORIGIN` to the harness's own origin, which the

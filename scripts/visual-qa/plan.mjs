@@ -98,7 +98,7 @@ export const SCENARIOS = [
   { name: 'competitions-unavailable', route: '/competitions', note: 'the backend 503 while the index or the competition flag is off' },
   { name: 'bond-grants-empty', route: '/faucet/bond-grants', note: 'no grants yet: the honest empty state' },
   { name: 'bond-grants-unavailable', route: '/faucet/bond-grants', note: 'the 503 a network without the public audit list answers' },
-  { name: 'explore-address', route: '/explore', note: 'a wrf address looked up: balance and earned total' },
+  { name: 'explore-address', route: '/explore', note: 'a wrf address searched on /explore: its page with balance and earned total' },
   { name: 'proof-card-not-located', route: `/proof/${PROOF_COMMIT}`, note: 'the reading is outside the server\'s bounded block search: said, never guessed' },
   { name: 'proof-card-off', route: `/proof/${PROOF_COMMIT}`, note: 'the 404 while PROOF_CARDS_ENABLED is not true' },
   { name: 'nodes-partial', route: '/nodes', note: 'bonds and attesters unavailable from the node: said, never zero' },

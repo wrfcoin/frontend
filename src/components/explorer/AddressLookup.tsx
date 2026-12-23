@@ -1,5 +1,5 @@
 import { IS_MAINNET, NETWORK_NAME } from '../../config/network';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import SearchIcon from '@mui/icons-material/Search';
@@ -17,14 +17,13 @@ import {
 } from '../../services/publicAddressBalance';
 
 /**
- * Address box on the public explorer (/explore): paste a 0x or wrf address and see its balance and
- * what it has earned in total. Node pay is credited straight to the payout account with no
- * transaction, so the block list never shows it; the earned total is where it shows.
+ * The address on /explore/address/:address: its balance and what it has earned in total. Node pay is credited
+ * straight to the payout account with no transaction, so the block list never shows it; the earned total is where
+ * it shows.
  */
 
 type View =
-  | { kind: 'idle' }
-  | { kind: 'loading'; address: string }
+  | { kind: 'loading' }
   | { kind: 'ready'; value: PublicAddressBalance }
   | { kind: 'off' }
   | { kind: 'busy' }
@@ -45,7 +44,7 @@ const Amount: React.FC<{ label: string; units: string | null; note: string; test
       data-testid={testId}
       sx={{ p: 2, borderRadius: `${borderRadiusScale.md}px`, backgroundColor: palette.background.row, minWidth: 0 }}
     >
-      <Typography component="h3" sx={{ m: 0, fontSize: '0.75rem', fontWeight: 600, color: palette.text.muted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+      <Typography component="h3" sx={{ m: 0, fontSize: '0.75rem', fontWeight: 600, color: palette.text.secondary, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
         {label}
       </Typography>
       <Typography
@@ -65,137 +64,132 @@ const Message: React.FC<{ title: string; children: React.ReactNode }> = ({ title
   </Box>
 );
 
-export default function AddressLookup({ initialAddress }: { initialAddress?: string } = {}) {
-  // A payout notification links to /explore?address=0x…, and /explore/address/:address passes the
-  // address in: start with that address looked up.
-  const [input, setInput] = useState(() => {
-    if (initialAddress) return initialAddress;
-    try { return new URLSearchParams(globalThis.location?.search ?? '').get('address') ?? ''; } catch { return ''; }
-  });
-  const [touched, setTouched] = useState(false);
-  const [view, setView] = useState<View>({ kind: 'idle' });
-  const controller = useRef<InstanceType<typeof globalThis.AbortController> | null>(null);
+/**
+ * One address and, below it, a box to open another. The address comes from the page's path and is the only one ever
+ * shown, so the result, the browser's address and a copied link always name the same account.
+ */
+export default function AddressLookup({ address, onOpen }: { address: string; onOpen: (address: string) => void }) {
+  const shown = normalizeLookupAddress(address);
+  const [view, setView] = useState<View>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const [input, setInput] = useState('');
+  const [refused, setRefused] = useState(false);
 
-  useEffect(() => () => controller.current?.abort(), []);
-
-  const normalized = normalizeLookupAddress(input);
-  const showFormatError = touched && input.trim() !== '' && normalized === null;
-
-  const lookup = (address: string) => {
-    controller.current?.abort();
-    const current = new globalThis.AbortController();
-    controller.current = current;
-    setView({ kind: 'loading', address });
-    lookupPublicAddress(address, current.signal).then(
+  useEffect(() => {
+    if (!shown) return undefined;
+    const controller = new globalThis.AbortController();
+    setView({ kind: 'loading' });
+    lookupPublicAddress(shown, controller.signal).then(
       result => {
-        if (current.signal.aborted) return;
-        setView(result.kind === 'ok' ? { kind: 'ready', value: result.value } : result);
+        if (!controller.signal.aborted) setView(result.kind === 'ok' ? { kind: 'ready', value: result.value } : result);
       },
       error => {
         if (error?.name !== 'AbortError') setView({ kind: 'unavailable' });
       },
     );
-  };
+    return () => controller.abort();
+  }, [shown, attempt]);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    setTouched(true);
-    if (normalized) lookup(normalized);
+    const next = normalizeLookupAddress(input);
+    setRefused(next === null);
+    if (next === null) return;
+    // The same address again: nothing to open, so read it once more.
+    if (next === shown) setAttempt(n => n + 1);
+    else onOpen(next);
+    setInput('');
   };
-
-  useEffect(() => {
-    if (normalized) lookup(normalized);
-    // Once, on arrival from a notification link.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(shown ?? '');
+      setCopied(true);
+    } catch { /* clipboard refused: the full address is on the page */ }
+  };
+  const retry = <WrfButton variant="outline" size="sm" onClick={() => setAttempt(n => n + 1)} sx={{ mt: 1.5 }}>Try again</WrfButton>;
 
   return (
-    <WrfCard
-      variant="outlined"
-      data-testid="address-lookup"
-      header={
-        <Typography component="h2" sx={{ fontSize: '1.125rem', fontWeight: 700, m: 0, color: palette.text.primary }}>
-          Look up an address
-        </Typography>
-      }
-      sx={{ mb: 3, backgroundColor: palette.background.secondary, borderRadius: `${borderRadiusScale.md}px` }}
-    >
+    <>
+      <WrfCard
+        variant="outlined"
+        data-testid="address-lookup"
+        sx={{ mb: 3, backgroundColor: palette.background.secondary, borderRadius: `${borderRadiusScale.md}px` }}
+      >
+        {shown === null ? (
+          <Message title="Not an address">An address is 0x or wrf followed by 40 hex characters.</Message>
+        ) : (
+          <>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
+              <Typography component="p" data-testid="address-lookup-address" sx={{ m: 0, flex: 1, minWidth: 0, fontFamily: mono, fontSize: '0.875rem', color: palette.text.primary, overflowWrap: 'anywhere' }}>
+                {shown}
+              </Typography>
+              <WrfButton variant="outline" size="sm" aria-label={copied ? 'Address copied' : 'Copy address'} onClick={() => void copy()} sx={{ flexShrink: 0 }}>
+                {copied ? 'Copied' : 'Copy'}
+              </WrfButton>
+            </Box>
+            <Box aria-live="polite">
+              {view.kind === 'loading' && (
+                <Box role="status" aria-busy="true" aria-label="Looking up the address" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2 }}>
+                  <WrfSkeleton variant="rect" height={96} sx={{ borderRadius: `${borderRadiusScale.md}px` }} />
+                  <WrfSkeleton variant="rect" height={96} sx={{ borderRadius: `${borderRadiusScale.md}px` }} />
+                </Box>
+              )}
+
+              {view.kind === 'ready' && (
+                <Box data-testid="address-lookup-result">
+                  <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2 }}>
+                    <Amount label="Balance" units={view.value.balanceUnits} note="Spendable now." testId="address-lookup-balance" />
+                    <Amount
+                      label="Earned in total"
+                      units={view.value.earnedUnits}
+                      note="Everything the chain has credited to this address, node pay included. Spending does not lower it."
+                      testId="address-lookup-earned"
+                    />
+                  </Box>
+                  <Typography sx={{ mt: 1.5, fontSize: '0.8125rem', color: palette.text.secondary }}>
+                    {NETWORK_NAME} · As of block {view.value.height.toLocaleString()}.{!IS_MAINNET && ' Test coins have no value.'}
+                  </Typography>
+                  <NotifyMe address={view.value.address} />
+                </Box>
+              )}
+
+              {view.kind === 'off' && (
+                <Message title="Unavailable">Address lookups are switched off on this server right now.</Message>
+              )}
+              {view.kind === 'busy' && (
+                <><Message title="Busy">Too many lookups right now. Please try again in a minute.</Message>{retry}</>
+              )}
+              {view.kind === 'unavailable' && (
+                <><Message title="Unavailable">The {NETWORK_NAME} node did not answer. Please try again in a minute.</Message>{retry}</>
+              )}
+            </Box>
+          </>
+        )}
+      </WrfCard>
+
       <Box
         component="form"
         role="search"
-        aria-label="Look up an address"
+        aria-label="Look up another address"
         onSubmit={submit}
         noValidate
-        sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'flex-start' }, gap: 1.5 }}
+        sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 3 }}
       >
         <WrfInput
-          label="Address"
-          placeholder="0x… or wrf…"
+          label="Look up another address"
           value={input}
-          onChange={event => setInput(event.target.value)}
-          onBlur={() => setTouched(true)}
-          error={showFormatError}
+          onChange={event => { setInput(event.target.value); setRefused(false); }}
+          error={refused}
           errorMessage="Enter 0x or wrf followed by 40 hex characters."
-          helperText="Shows the address's balance and what it has earned in total."
           autoComplete="off"
           spellCheck={false}
           slotProps={{ htmlInput: { 'data-testid': 'address-lookup-input', style: { fontFamily: mono } } }}
         />
-        <WrfButton
-          type="submit"
-          variant="primary"
-          size="md"
-          startIcon={<SearchIcon fontSize="small" />}
-          disabled={view.kind === 'loading'}
-          sx={{ flexShrink: 0, minHeight: 40 }}
-        >
+        <WrfButton type="submit" variant="primary" size="md" startIcon={<SearchIcon fontSize="small" />} sx={{ flexShrink: 0, minHeight: 40 }}>
           Look up
         </WrfButton>
       </Box>
-
-      <Box sx={{ mt: 2 }} aria-live="polite">
-        {view.kind === 'loading' && (
-          <Box role="status" aria-busy="true" aria-label="Looking up the address" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2 }}>
-            <WrfSkeleton variant="rect" height={96} sx={{ borderRadius: `${borderRadiusScale.md}px` }} />
-            <WrfSkeleton variant="rect" height={96} sx={{ borderRadius: `${borderRadiusScale.md}px` }} />
-          </Box>
-        )}
-
-        {view.kind === 'ready' && (
-          <Box data-testid="address-lookup-result">
-            <Typography
-              component="p"
-              title={view.value.address}
-              sx={{ m: 0, mb: 1.5, fontFamily: mono, fontSize: '0.8125rem', color: palette.text.secondary, overflowWrap: 'anywhere' }}
-            >
-              {view.value.address}
-            </Typography>
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' }, gap: 2 }}>
-              <Amount label="Balance" units={view.value.balanceUnits} note="Spendable now." testId="address-lookup-balance" />
-              <Amount
-                label="Earned in total"
-                units={view.value.earnedUnits}
-                note="Everything the chain has credited to this address, node pay included. Spending does not lower it."
-                testId="address-lookup-earned"
-              />
-            </Box>
-            <Typography sx={{ mt: 1.5, fontSize: '0.8125rem', color: palette.text.muted }}>
-              {NETWORK_NAME} · As of block {view.value.height.toLocaleString()}.{!IS_MAINNET && ' Test coins have no value.'}
-            </Typography>
-            <NotifyMe address={view.value.address} />
-          </Box>
-        )}
-
-        {view.kind === 'off' && (
-          <Message title="Unavailable">Address lookups are switched off on this server right now.</Message>
-        )}
-        {view.kind === 'busy' && (
-          <Message title="Busy">Too many lookups right now. Please try again in a minute.</Message>
-        )}
-        {view.kind === 'unavailable' && (
-          <Message title="Unavailable">The {NETWORK_NAME} node did not answer. Please try again in a minute.</Message>
-        )}
-      </Box>
-    </WrfCard>
+    </>
   );
 }

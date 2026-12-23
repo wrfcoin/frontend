@@ -228,11 +228,11 @@ const ROUTES = [
   { path: '/', expect: ['/api/blockchain/status'] },
   { path: '/explore', expect: ['/api/blockchain/blocks?limit=25'], text: 'Block Explorer' },
   { path: '/explorer', expect: ['/api/blockchain/blocks?limit=25'], text: 'Block Explorer', url: '/explore?tab=blocks' },
-  { path: '/search', expect: [], text: 'Search the testnet' },
+  { path: '/search', expect: ['/api/blockchain/blocks?limit=25'], text: 'Find a block, transaction or address', url: '/explore?q=' },
   // A hash opens its own page; that page's one read is the edge-admitted tx lookup.
   { path: `/search?q=${HASH}`, expect: [`/api/blockchain/transactions/0x${HASH}`], text: 'Transaction lookup is not switched on', url: `/explore/tx/0x${HASH}` },
   { path: `/explore/tx/0x${HASH}`, expect: [`/api/blockchain/transactions/0x${HASH}`], text: 'Transaction lookup is not switched on' },
-  { path: `/explore/address/0x${'c'.repeat(40)}`, expect: [`/api/public/balance/0x${'c'.repeat(40)}`], text: 'Look up an address' },
+  { path: `/explore/address/0x${'c'.repeat(40)}`, expect: [`/api/public/balance/0x${'c'.repeat(40)}`], text: 'Look up another address' },
   { path: '/search?q=24356', expect: ['/api/blockchain/blocks/24356'], text: 'Block 24,356', url: '/explore/block/24356' },
   { path: '/explore/block/24356', expect: ['/api/blockchain/blocks/24356'], text: 'Block 24,356' },
   { path: '/map', expect: ['/api/weather/stations'], text: 'Weather Network Map' },

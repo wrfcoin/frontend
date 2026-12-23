@@ -13,7 +13,7 @@ const pages = {
   Governance: (await import('../PublicGovernancePage')).default,
   Nodes: (await import('../PublicNetworkNodesPage')).default,
   'Bond grants': (await import('../PublicBondGrantsPage')).default,
-  Search: (await import('../../components/Search/PublicReadOnlySearch')).default,
+  Explore: (await import('../../components/explorer/PublicReadOnlyExplorer')).default,
 };
 const { default: BondYourNode } = await import('../BondYourNode');
 const { default: PublicMainnetLaunchPage } = await import('../PublicMainnetLaunchPage');

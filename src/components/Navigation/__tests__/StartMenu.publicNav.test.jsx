@@ -66,7 +66,7 @@ describe('StartMenu in the public build', () => {
     const items = screen.getAllByTestId(/^start-menu-item-/);
     const names = items.map(el => el.dataset.testid.replace('start-menu-item-', ''));
     expect(names).toEqual([
-      'Home', 'Get started', 'Weather map', 'Explore', 'Nodes', 'Forecasters', 'Competition', 'Challenges', 'Duels', 'Search',
+      'Home', 'Get started', 'Weather map', 'Explore', 'Nodes', 'Forecasters', 'Competition', 'Challenges', 'Duels',
       'Leaderboard', 'Governance', 'Forecast', 'Make a forecast', 'Forecast check', 'Forecast skill', 'Coverage', 'Wallet', 'Connect a station', 'Mainnet', 'Downloads', 'Policies',
     ]);
     const paths = renderedPaths();
@@ -74,7 +74,7 @@ describe('StartMenu in the public build', () => {
     for (const path of paths) {
       expect(isPublicTestnetPath(path, false, true, false)).toBe(true);
     }
-    for (const required of ['/', '/map', '/explore', '/search',
+    for (const required of ['/', '/map', '/explore',
       '/leaderboard/contributors', '/wallet', '/onboarding', '/connect-station',
       '/policies']) {
       expect(paths).toContain(required);

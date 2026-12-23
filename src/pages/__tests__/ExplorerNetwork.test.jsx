@@ -23,7 +23,7 @@ function answer(payload) {
 
 test('the public explorer identifies mainnet even with no blocks and makes no additional request', async () => {
   answer({ blocks: [] });
-  render(<Explorer />);
+  render(<MemoryRouter><Explorer /></MemoryRouter>);
   await screen.findByText('No blocks were returned');
   expect(document.body.textContent).toContain('WRFCoin Mainnet');
   expect(document.body.textContent).toContain('Chain 111');

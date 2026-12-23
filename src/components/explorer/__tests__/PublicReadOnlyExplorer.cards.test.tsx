@@ -1,11 +1,12 @@
 /** @jest-environment jsdom */
 /**
- * frontend#561: the public explorer shows blocks as readable cards (height,
- * local time, tx count, short hash + copy, permalink) and never fabricates a
+ * frontend#561: the public explorer shows blocks as readable rows (height,
+ * local time, tx count, short hash + copy, link) and never fabricates a
  * field the API did not send.
  */
 import React from 'react';
 import '@testing-library/jest-dom/jest-globals';
+import { MemoryRouter } from 'react-router-dom';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import PublicReadOnlyExplorer, {
@@ -72,43 +73,46 @@ describe('PublicReadOnlyExplorer', () => {
     window.history.replaceState({}, '', '/explore');
   });
 
-  it('reads the public blocks route once and renders one card per block', async () => {
+  it('reads the public blocks route once and renders one row per block', async () => {
     const calls = backend({
       blocks: [
         { height: 44812, hash: HASH_A, previousHash: PREV_A, timestamp: '2026-10-19T00:58:00Z', transactions: 3 },
         { height: 44811, hash: '0x' + 'ef'.repeat(32), previousHash: '0x' + '01'.repeat(32), timestamp: '2026-10-19T00:56:43Z', transactions: 0 },
       ],
     });
-    render(<PublicReadOnlyExplorer />);
+    render(<MemoryRouter><PublicReadOnlyExplorer /></MemoryRouter>);
     expect(screen.getByTestId('explorer-loading')).toBeInTheDocument();
 
-    const cards = await screen.findAllByTestId('explorer-block-card');
-    expect(cards).toHaveLength(2);
+    const rows = await screen.findAllByTestId('explorer-block-row');
+    expect(rows).toHaveLength(2);
     expect(calls).toEqual(['/api/blockchain/blocks?limit=25']);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Block Explorer' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Block 44,812' })).toBeInTheDocument();
+    // The block's name is the link to its own page, which still works after the block leaves the recent list.
+    expect(screen.getByRole('link', { name: 'Block 44,812' })).toHaveAttribute('href', '/explore/block/44812');
     expect(screen.getByText('3 txs')).toBeInTheDocument();
     expect(screen.getByText('0 txs')).toBeInTheDocument();
-    expect(screen.getByText('0xabababab…ababab')).toBeInTheDocument();
     expect(screen.getByText('0xabababab…ababab').closest('code')).toHaveAttribute('title', HASH_A);
     // Local time is rendered as a <time> carrying the ISO instant.
-    expect(cards[0].querySelector('time')).toHaveAttribute('datetime', '2026-10-19T00:58:00.000Z');
-    // Permalink anchors.
-    expect(cards[0]).toHaveAttribute('id', 'block-44812');
-    // F5: the link is the block's own page, which works after the block leaves the recent list.
-    expect(screen.getByRole('link', { name: '/explore/block/44812' })).toHaveAttribute('href', '/explore/block/44812');
-    // Stats row.
-    expect(screen.getByText('Latest height')).toBeInTheDocument();
-    expect(screen.getByText('44,812')).toBeInTheDocument();
-    expect(screen.getByText('Transactions in 2 blocks')).toBeInTheDocument();
+    expect(rows[0].querySelector('time')).toHaveAttribute('datetime', '2026-10-19T00:58:00.000Z');
+    expect(rows[0]).toHaveAttribute('id', 'block-44812');
+    expect(screen.getByTestId('explorer-latest')).toHaveTextContent(/^Latest block 44,812 · .*Times are in your time zone\.$/);
+  });
+
+  it('puts the search and the first block at the top: no totals or instructions between them', async () => {
+    backend({ blocks: [{ height: 44812, hash: HASH_A, timestamp: '2026-10-19T00:58:00Z', transactions: 3 }, { height: 44811 }] });
+    render(<MemoryRouter><PublicReadOnlyExplorer /></MemoryRouter>);
+    await screen.findAllByTestId('explorer-block-row');
+    // A sum over blocks whose count is unknown would be wrong, so there is none.
+    expect(document.body.textContent).not.toMatch(/Transactions in|Latest height|from the public API/);
+    expect(screen.queryByTestId('explore-search-message')).toBeNull();
   });
 
   it('"Copy link to this block" copies the block page URL, not a #block anchor (F5)', async () => {
     backend({ blocks: [{ height: 77, hash: HASH_A, timestamp: '2026-10-19T00:58:00Z', transactions: 1 }] });
     const writeText = jest.fn(async (_text: string) => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    render(<PublicReadOnlyExplorer />);
+    render(<MemoryRouter><PublicReadOnlyExplorer /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Copy link to this block' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/explore/block/77`));
   });
@@ -117,7 +121,7 @@ describe('PublicReadOnlyExplorer', () => {
     backend({ blocks: [{ height: 1, hash: HASH_A, timestamp: '2026-10-19T00:58:00Z', transactions: 1 }] });
     const writeText = jest.fn(async (_text: string) => undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    render(<PublicReadOnlyExplorer />);
+    render(<MemoryRouter><PublicReadOnlyExplorer /></MemoryRouter>);
     const copy = await screen.findByRole('button', { name: 'Copy block hash' });
     fireEvent.click(copy);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(HASH_A));
@@ -127,18 +131,18 @@ describe('PublicReadOnlyExplorer', () => {
 
   it('shows "unavailable" for fields the API did not send, never a placeholder', async () => {
     backend({ blocks: [{ height: 5 }] });
-    render(<PublicReadOnlyExplorer />);
-    const card = await screen.findByTestId('explorer-block-card');
+    render(<MemoryRouter><PublicReadOnlyExplorer /></MemoryRouter>);
+    const card = await screen.findByTestId('explorer-block-row');
     expect(card.textContent).toContain('Block 5');
     expect(card.textContent).toContain('txs unavailable');
     expect(card.querySelector('time')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Copy block hash' })).not.toBeInTheDocument();
-    expect(card.textContent?.match(/unavailable/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(card.textContent).toMatch(/time unavailable.*hash unavailable/);
   });
 
   it('renders the error state when the edge does not answer, and retries on demand', async () => {
     const calls = backend({ error: 'down' }, 503);
-    render(<PublicReadOnlyExplorer />);
+    render(<MemoryRouter><PublicReadOnlyExplorer /></MemoryRouter>);
     expect(await screen.findByText('Live block data is unavailable')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(calls).toHaveLength(2));
@@ -146,8 +150,8 @@ describe('PublicReadOnlyExplorer', () => {
 
   it('renders the empty state for an empty list', async () => {
     backend({ blocks: [] });
-    render(<PublicReadOnlyExplorer />);
+    render(<MemoryRouter><PublicReadOnlyExplorer /></MemoryRouter>);
     expect(await screen.findByText('No blocks were returned')).toBeInTheDocument();
-    expect(screen.queryAllByTestId('explorer-block-card')).toHaveLength(0);
+    expect(screen.queryAllByTestId('explorer-block-row')).toHaveLength(0);
   });
 });
