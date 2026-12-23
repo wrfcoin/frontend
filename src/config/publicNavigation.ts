@@ -28,7 +28,7 @@ export type PublicNavEntry = {
 export const PUBLIC_NAV_ENTRIES: readonly PublicNavEntry[] = [
   { name: 'Home', path: '/', icon: 'bi-house', group: 'main', description: 'Testnet overview and live chain numbers.' },
   { name: 'Get started', path: '/onboarding', icon: 'bi-rocket-takeoff', group: 'main', description: 'Create or open a wallet and join the testnet.' },
-  { name: 'Weather map', path: '/map', icon: 'bi-globe-americas', group: 'main', description: 'See weather stations and coverage on a map.' },
+  { name: 'Weather map', path: '/map', icon: 'bi-globe-americas', group: 'main', description: 'Weather stations on a map, and the areas where stations are missing.' },
   { name: 'Explore', path: '/explore', icon: 'bi-boxes', group: 'main', description: 'Look through the latest blocks on the testnet, or find a transaction, an address or a block.' },
   { name: 'Nodes', path: '/nodes', icon: 'bi-hdd-network', group: 'main', description: 'Who produces blocks, who is bonded, and who checks readings.' },
   { name: 'Forecasters', path: '/forecasters', icon: 'bi-graph-up-arrow', group: 'main', description: 'Who is forecasting on the testnet, and how their track record is building.' },
@@ -39,7 +39,6 @@ export const PUBLIC_NAV_ENTRIES: readonly PublicNavEntry[] = [
   { name: 'Make a forecast', path: '/forecast/new', icon: 'bi-pencil-square', group: 'main', description: 'Forecast the weather at a station from your phrase wallet.' },
   { name: 'Forecast check', path: '/forecast-check', icon: 'bi-clipboard-check', group: 'main', description: 'How forecasts committed on chain scored against station readings.' },
   { name: 'Forecast skill', path: '/forecast-skill', icon: 'bi-bar-chart-line', group: 'main', description: 'Did a station-corrected forecast beat NOAA? The published test result.' },
-  { name: 'Coverage', path: '/coverage', icon: 'bi-grid-3x3', group: 'main', description: 'Where a new weather station is paid more, from the chain data-scarcity map.' },
   { name: 'Wallet', path: '/wallet', icon: 'bi-wallet2', group: 'main', description: 'View your own testnet address and balance.' },
   { name: 'Connect a station', path: '/connect-station', icon: 'bi-broadcast-pin', group: 'main', description: 'Link your weather station to your wallet.' },
   { name: 'Mainnet', path: '/mainnet', icon: 'bi-flag', group: 'main', description: 'Target date, how WRF is earned, and launch documents. No sale.' },
@@ -102,7 +101,6 @@ export const MAINNET_NAV_DESCRIPTIONS: Readonly<Record<string, string>> = {
   '/competitions': 'This week\'s forecast competition, one-on-one duels, and challenges with friends: points only, no prizes.',
   '/governance/public': 'Read proposals (read-only).',
   '/forecast/new': 'Practice: forecast the weather at a station from your phrase wallet. Forecasts are not paid.',
-  '/coverage': 'Where weather stations are scarce, from the chain data-scarcity map.',
   '/wallet': 'View your own mainnet address and balance.',
   '/wallet/passkey': 'Open an existing passkey wallet.',
   '/connect-station': 'Link your weather station to your wallet. Testnet stations register again here.',
@@ -125,7 +123,7 @@ export type PublicMenuGroup = { name: string; entries: PublicNavEntry[] };
 /** The website menu: four short lists, wallet first. */
 const MENU_GROUPS: ReadonlyArray<{ name: string; paths: readonly string[] }> = [
   { name: 'Wallet & setup', paths: ['/wallet', '/wallet/passkey', '/onboarding', '/connect-station', '/downloads'] },
-  { name: 'Weather', paths: ['/map', '/coverage', '/weather/forecast', '/forecast/new'] },
+  { name: 'Weather', paths: ['/map', '/weather/forecast', '/forecast/new'] },
   { name: 'Games & results', paths: ['/competitions', '/forecasters', '/forecast-check', '/forecast-skill', '/leaderboard/contributors'] },
   { name: 'Network & site', paths: ['/', '/explore', '/nodes', '/governance/public', '/mainnet', '/policies'] },
 ];
@@ -156,6 +154,7 @@ export const PUBLIC_NON_MENU_PATHS: Readonly<Record<string, string>> = {
   '/api-terms': 'redirects to its heading on /policies (old link; same text)',
   '/security': 'redirects to its heading on /policies (old link, also named in security.txt; same text)',
   '/search': 'opens the transaction, address or block that was searched for, else the search box on /explore (old link)',
+  '/coverage': 'redirects to the "Coverage gaps" view of /map (old link; same content)',
   '/docs': 'redirects to /downloads (keeps old docs links from ending in a 404)',
   '/weather/station/:stationId': 'detail page reached from the map and lists, not a destination',
   '/useful-work': 'Origin story linked from Home and Forecast',

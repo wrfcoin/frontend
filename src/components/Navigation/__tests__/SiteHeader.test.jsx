@@ -86,7 +86,7 @@ describe('SiteHeader', () => {
     const lists = within(screen.getByRole('navigation', { name: 'All pages' })).getAllByRole('list');
     expect(lists.map(list => [document.getElementById(list.getAttribute('aria-labelledby')).textContent, [...list.querySelectorAll('a')].map(a => a.textContent)])).toEqual([
       ['Wallet & setup', ['Wallet', 'Passkey wallet', 'Get started', 'Connect a station', 'Downloads']],
-      ['Weather', ['Weather map', 'Coverage', 'See forecast', 'Make a forecast']],
+      ['Weather', ['Weather map', 'See forecast', 'Make a forecast']],
       ['Games & results', ['Forecast games', 'Forecasters', 'Forecast check', 'Forecast skill', 'Leaderboard']],
       ['Network & site', ['Home', 'Explore', 'Nodes', 'Governance', 'Mainnet', 'Policies']],
     ]);

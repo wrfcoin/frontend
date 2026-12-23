@@ -10,7 +10,7 @@ import StationPopup from './StationPopup';
 import LayerControls from './LayerControls';
 import MapLegend from './MapLegend';
 import ScarcityCellsLayer from './ScarcityCellsLayer';
-import { useScarcityRule } from '../../hooks/useScarcityRule';
+import type { ScarcityRuleState, ScarcityZone } from '../../hooks/useScarcityRule';
 import { useCompactMapLayout } from './useCompactMapLayout';
 import type { LayerState, LayerOpacity } from './LayerControls';
 import type { StationData } from './StationPopup';
@@ -184,7 +184,9 @@ const MapInternals: React.FC<{
   onViewReport: (stationId: string) => void;
   onViewFleet?: () => void;
   showEarnings: boolean;
-}> = ({ layers, opacity, stations, onStationHover, onViewReport, onViewFleet, showEarnings }) => {
+  /** Coverage cells to bring into view instead of the stations, or null for the stations. */
+  fitCells: { zones: ScarcityZone[]; halfCell: number } | null;
+}> = ({ layers, opacity, stations, onStationHover, onViewReport, onViewFleet, showEarnings, fitCells }) => {
   const map = useMap();
 
   useEffect(() => {
@@ -196,8 +198,9 @@ const MapInternals: React.FC<{
   // centre loaded off-screen. Bring the stations into view whenever the set
   // itself changes (not on every re-render, so the viewer's pan survives).
   const stationSetKey = stations.map((station) => `${station.id}@${station.lat},${station.lng}`).join('|');
+  const fitsCells = fitCells !== null;
   useEffect(() => {
-    if (stations.length === 0) return;
+    if (fitsCells || stations.length === 0) return;
     if (stations.length === 1) {
       map.setView([stations[0].lat, stations[0].lng], 8);
       return;
@@ -206,7 +209,17 @@ const MapInternals: React.FC<{
       L.latLngBounds(stations.map((station) => [station.lat, station.lng] as [number, number])),
       { padding: [48, 48], maxZoom: 8 },
     );
-  }, [map, stationSetKey]);
+  }, [map, stationSetKey, fitsCells]);
+
+  const cellSetKey = fitCells?.zones.map((cell) => `${cell.lat},${cell.lng}`).join('|') ?? '';
+  useEffect(() => {
+    if (!fitCells || fitCells.zones.length === 0) return;
+    const { zones, halfCell } = fitCells;
+    map.fitBounds(
+      L.latLngBounds(zones.flatMap(({ lat, lng }): [number, number][] => [[lat - halfCell, lng - halfCell], [lat + halfCell, lng + halfCell]])),
+      { padding: [24, 24], maxZoom: 6 },
+    );
+  }, [map, cellSetKey]);
 
   const windStations = useMemo(
     () =>
@@ -349,18 +362,31 @@ const ZoomControlsInner: React.FC = () => {
   );
 };
 
-const EnhancedWeatherMap: React.FC = () => {
+/** The coverage view: the chain's cells alone, so no station's position is on it. */
+const COVERAGE_LAYERS: LayerState = {
+  stations: false, wind: false, temperature: false, precipitation: false, pressure: false, stationNames: false, scarcity: true,
+};
+
+interface EnhancedWeatherMapProps {
+  /** Both views share this one map, so switching keeps the viewport. */
+  view: 'stations' | 'coverage';
+  scarcity: ScarcityRuleState;
+}
+
+const EnhancedWeatherMap: React.FC<EnhancedWeatherMapProps> = ({ view, scarcity }) => {
+  const coverageView = view === 'coverage';
   const coarsenPublicPositions =
     FEATURES.publicReadonly && !FEATURES.fullStudio;
-  const [layers, setLayers] = useState<LayerState>({
+  const [stationLayers, setLayers] = useState<LayerState>({
     stations: true,
     wind: true,
     temperature: true,
     precipitation: false,
     pressure: false,
     stationNames: false,
-    scarcity: true,
+    scarcity: false,
   });
+  const layers = coverageView ? COVERAGE_LAYERS : stationLayers;
   const [opacity, setOpacity] = useState<LayerOpacity>({
     wind: 0.7,
     temperature: 0.5,
@@ -457,7 +483,17 @@ const EnhancedWeatherMap: React.FC = () => {
       );
   }, [coarsenPublicPositions, snapshotsQuery.data, stationsQuery.data]);
 
-  const scarcity = useScarcityRule();
+  // A visitor who arrives on the coverage view sees every shaded cell first. One who switches to it keeps the view
+  // they had, unless there is no station to have brought anything into view.
+  const [openedOnCoverage] = useState(coverageView);
+  const nothingShown = coverageView && stationsQuery.isFetched && stations.length === 0;
+  const fitCells = useMemo(
+    () =>
+      (openedOnCoverage || nothingShown) && scarcity.state !== 'unavailable'
+        ? scarcity.state === 'ready' ? { zones: scarcity.zones, halfCell: scarcity.rule.cellSizeDegrees / 2 } : { zones: [], halfCell: 0 }
+        : null,
+    [openedOnCoverage, nothingShown, scarcity],
+  );
 
   const activeLayers = useMemo(() => {
     const active: string[] = [];
@@ -535,16 +571,18 @@ const EnhancedWeatherMap: React.FC = () => {
           aria-label="Map controls"
           style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}
         >
-          <button
-            type="button"
-            style={{ ...toolbarButton, background: compactPanel === 'layers' ? primaryDeep : toolbarButton.background }}
-            aria-expanded={compactPanel === 'layers'}
-            aria-controls="map-layers-body"
-            aria-label={compactPanel === 'layers' ? 'Hide map layers' : 'Show map layers'}
-            onClick={() => toggleCompactPanel('layers')}
-          >
-            Layers
-          </button>
+          {!coverageView && (
+            <button
+              type="button"
+              style={{ ...toolbarButton, background: compactPanel === 'layers' ? primaryDeep : toolbarButton.background }}
+              aria-expanded={compactPanel === 'layers'}
+              aria-controls="map-layers-body"
+              aria-label={compactPanel === 'layers' ? 'Hide map layers' : 'Show map layers'}
+              onClick={() => toggleCompactPanel('layers')}
+            >
+              Layers
+            </button>
+          )}
           <button
             type="button"
             style={{ ...toolbarButton, background: compactPanel === 'legend' ? primaryDeep : toolbarButton.background }}
@@ -582,10 +620,12 @@ const EnhancedWeatherMap: React.FC = () => {
         >
           <div style={{ pointerEvents: 'auto' }}>
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: '#F1F5F9' }}>
-            Weather Network Map
+              {coverageView ? 'Coverage gaps' : 'Weather Network Map'}
             </h1>
-            <div style={{ fontSize: 11, color: mapOverlayTextMuted, marginTop: 2 }}>
-            Station coverage across {stations.length} registered stations
+            <div style={{ display: 'inline-block', fontSize: 12, color: '#E2E8F0', marginTop: 4, padding: '2px 8px', borderRadius: 6, background: 'rgba(15,23,42,0.8)' }}>
+              {coverageView
+                ? scarcity.state === 'ready' ? `Shaded areas have an active station (${scarcity.zones.length} so far). The rest have none.` : 'Where stations are missing'
+                : `Station coverage across ${stations.length} registered stations`}
             </div>
           </div>
           <div
@@ -598,7 +638,7 @@ const EnhancedWeatherMap: React.FC = () => {
               pointerEvents: 'auto',
             }}
           >
-            {statusBadges.map((badge) => (
+            {!coverageView && statusBadges.map((badge) => (
               <div
                 key={badge.label}
                 style={{
@@ -626,7 +666,7 @@ const EnhancedWeatherMap: React.FC = () => {
           </div>
         </div>
 
-        {hoveredStation && !layers.stationNames && (
+        {hoveredStation && layers.stations && !layers.stationNames && (
           <div
             style={{
               position: 'absolute',
@@ -655,7 +695,7 @@ const EnhancedWeatherMap: React.FC = () => {
           </div>
         )}
 
-        {(stationsQuery.isLoading || snapshotsQuery.isLoading) && (
+        {!coverageView && (stationsQuery.isLoading || snapshotsQuery.isLoading) && (
           <div
             style={{
               position: 'absolute',
@@ -672,7 +712,7 @@ const EnhancedWeatherMap: React.FC = () => {
           </div>
         )}
 
-        {stationsQuery.isError && (
+        {!coverageView && stationsQuery.isError && (
           <div
             style={{
               position: 'absolute',
@@ -688,7 +728,25 @@ const EnhancedWeatherMap: React.FC = () => {
           </div>
         )}
 
-        {!stationsQuery.isLoading && !stationsQuery.isError && stations.length === 0 && (
+        {coverageView && scarcity.state !== 'ready' && (
+          <div
+            role="status"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 1001,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#E2E8F0',
+              background: 'rgba(15,23,42,0.6)',
+            }}
+          >
+            {scarcity.state === 'loading' ? 'Loading coverage...' : 'Coverage is unavailable right now.'}
+          </div>
+        )}
+
+        {!coverageView && !stationsQuery.isLoading && !stationsQuery.isError && stations.length === 0 && (
           <div
             style={{
               position: 'absolute',
@@ -721,20 +779,23 @@ const EnhancedWeatherMap: React.FC = () => {
             onViewReport={handleViewReport}
             onViewFleet={handleViewFleet}
             showEarnings={!coarsenPublicPositions}
+            fitCells={fitCells}
           />
           {layers.scarcity && <ScarcityCellsLayer scarcity={scarcity} />}
           {!compactLayout && <ZoomControlsInner />}
         </MapContainer>
 
-        <LayerControls
-          layers={layers}
-          opacity={opacity}
-          onToggleLayer={handleToggleLayer}
-          onOpacityChange={handleOpacityChange}
-          compact={compactLayout}
-          collapsed={compactLayout ? compactPanel !== 'layers' : undefined}
-          onToggle={compactLayout ? () => toggleCompactPanel('layers') : undefined}
-        />
+        {!coverageView && (
+          <LayerControls
+            layers={layers}
+            opacity={opacity}
+            onToggleLayer={handleToggleLayer}
+            onOpacityChange={handleOpacityChange}
+            compact={compactLayout}
+            collapsed={compactLayout ? compactPanel !== 'layers' : undefined}
+            onToggle={compactLayout ? () => toggleCompactPanel('layers') : undefined}
+          />
+        )}
 
         <MapLegend
           activeLayers={activeLayers}

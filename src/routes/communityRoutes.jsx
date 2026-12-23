@@ -21,7 +21,6 @@ const PublicNetworkStatusPage = lazy(() => import('../pages/PublicNetworkStatusP
 const PublicForecastGamesPage = lazy(() => import('../pages/PublicForecastGamesPage'));
 const PublicForecastCheckPage = lazy(() => import('../pages/PublicForecastCheckPage'));
 const PublicForecastSkillPage = lazy(() => import('../pages/PublicForecastSkillPage'));
-const PublicCoveragePage = lazy(() => import('../pages/PublicCoveragePage'));
 const FriendChallengeBoardPage = lazy(() => import('../pages/FriendChallengeBoardPage'));
 const ForecastDuelPage = lazy(() => import('../pages/ForecastDuelPage'));
 const ForecastNewPage = lazy(() => import('../pages/ForecastNewPage'));
@@ -90,8 +89,8 @@ export default function communityRoutes({ isFeatureEnabled = () => false } = {})
     {/* Forecast skill: the published wrfcomp result for one candidate, from a vendored results file (no API read) */}
     <Route path="/forecast-skill" element={<PageWrapper tabType="community"><PublicForecastSkillPage /></PageWrapper>} />
 
-    {/* Coverage (epic 17): the chain's data-scarcity bonus map, from the public /api/weather/coverage-zones read */}
-    <Route path="/coverage" element={<PageWrapper tabType="community"><PublicCoveragePage /></PageWrapper>} />
+    {/* Coverage gaps (epic 17) are the second view of /map */}
+    <Route path="/coverage" element={<DeprecatedRedirect to="/map#coverage" keepQuery />} />
     {/* Friend challenges (backend#249, demo item 8): points only; the public route policy decides reachability */}
     <Route path="/challenges" element={<DeprecatedRedirect to="/competitions#challenges" keepQuery />} />
     <Route path="/challenges/:code" element={<PageWrapper tabType="community"><FriendChallengeBoardPage /></PageWrapper>} />

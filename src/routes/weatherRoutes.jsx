@@ -19,7 +19,7 @@ const BatchUploadPage = lazy(() => import('../components/DataUpload'));
 const ClimateReportDashboard = lazy(() => import('../components/ClimateReports'));
 const DataQualityDashboard = lazy(() => import('../components/DataQuality'));
 const EarningsDashboard = lazy(() => import('../components/WeatherEarnings'));
-const EnhancedWeatherMap = lazy(() => import('../components/WeatherMapGL'));
+const WeatherMapPage = lazy(() => import('../pages/WeatherMapPage'));
 
 // Fleet & Forecast
 const FleetDashboard = lazy(() => import('../components/FleetManagement'));
@@ -61,7 +61,7 @@ export default function weatherRoutes({ isFeatureEnabled = () => false } = {}) {
     <Route path="/climate/reports" element={<PageWrapper tabType="weather"><ClimateReportDashboard /></PageWrapper>} />
     <Route path="/quality" element={<PageWrapper tabType="weather"><DataQualityDashboard /></PageWrapper>} />
     <Route path="/earnings" element={<PageWrapper tabType="weather"><EarningsDashboard /></PageWrapper>} />
-    <Route path="/map" element={<PageWrapper tabType="weather"><EnhancedWeatherMap /></PageWrapper>} />
+    <Route path="/map" element={<PageWrapper tabType="weather"><WeatherMapPage /></PageWrapper>} />
 
     {/* Fleet & Forecast */}
     <Route path="/weather/forecast" element={<PageWrapper tabType="weather"><PublicForecastPage /></PageWrapper>} />

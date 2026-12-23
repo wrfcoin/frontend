@@ -38,7 +38,7 @@ export const ROUTES = [
   { name: 'forecast-check', route: '/forecast-check' },
   { name: 'forecast-skill', route: '/forecast-skill' },
   { name: 'mainnet', route: '/mainnet' },
-  { name: 'coverage', route: '/coverage' },
+  { name: 'coverage', route: '/coverage', note: 'old link: the Coverage gaps view of /map' },
   { name: 'daily-high', route: '/forecast/daily-high', note: 'run with VITE_ENABLE_BUCKET_FORECASTS=true: signed out, tomorrow tab' },
   { name: 'challenges', route: '/challenges' },
   { name: 'challenge-board', route: '/challenges/RAIN-7K2Q' },
