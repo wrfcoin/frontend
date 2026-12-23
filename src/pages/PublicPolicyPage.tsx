@@ -176,15 +176,27 @@ const mainnetPolicies: Record<string, Policy> = {
   security: pendingPolicy('Mainnet Security and Reporting'),
 };
 
+/** The list of the four at the top: where "All policies" beside each heading goes back to. */
+const INDEX_ID = 'all-policies';
+const PLACES = [INDEX_ID, ...PUBLIC_POLICY_LINKS.map(link => link.id)];
+
+const securityEmail = (
+  <p>
+    <a href="mailto:security@wrfcoin.com">
+      Email the security team privately
+    </a>
+  </p>
+);
+
 export default function PublicPolicyPage() {
-  useHeadingFromHash(PUBLIC_POLICY_LINKS.map(link => link.id));
+  useHeadingFromHash(PLACES);
   const texts: Record<string, Policy> = IS_MAINNET ? mainnetPolicies : policies;
 
   return (
     <article className="public-policy" aria-labelledby="policy-title">
       <p className="public-policy__eyebrow">{IS_MAINNET ? 'Mainnet · Chain 111' : 'WRFCoin public testnet'}</p>
       <h1 id="policy-title">Policies</h1>
-      <nav className="public-policy__links" aria-label="Public policies">
+      <nav id={INDEX_ID} tabIndex={-1} className="public-policy__links" aria-label="Public policies">
         {PUBLIC_POLICY_LINKS.map(link => <Link key={link.id} to={link.path}>{link.name}</Link>)}
       </nav>
 
@@ -192,11 +204,14 @@ export default function PublicPolicyPage() {
         const policy = texts[id];
         return (
           <section key={id} className="public-policy__part" aria-labelledby={id}>
-            <h2 id={id} tabIndex={-1}>{policy.title}</h2>
+            <div className="public-policy__head">
+              <h2 id={id} tabIndex={-1}>{policy.title}</h2>
+              <Link to={`/policies#${INDEX_ID}`}>All policies</Link>
+            </div>
             <p className="public-policy__effective">{IS_MAINNET ? 'Pending review' : `Effective ${effectiveDate}`}</p>
             <p className="public-policy__summary">{policy.summary}</p>
 
-            {policy.sections.map(section => (
+            {policy.sections.map((section, index) => (
               <section key={section.heading}>
                 <h3>{section.heading}</h3>
                 {section.paragraphs?.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
@@ -205,16 +220,11 @@ export default function PublicPolicyPage() {
                     {section.bullets.map(item => <li key={item}>{item}</li>)}
                   </ul>
                 )}
+                {id === 'security' && index === 0 && securityEmail}
               </section>
             ))}
 
-            {id === 'security' && (
-              <p>
-                <a href="mailto:security@wrfcoin.com">
-                  Email the security team privately
-                </a>
-              </p>
-            )}
+            {id === 'security' && policy.sections.length === 0 && securityEmail}
           </section>
         );
       })}

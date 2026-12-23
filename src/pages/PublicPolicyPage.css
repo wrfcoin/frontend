@@ -28,8 +28,22 @@
 }
 
 /* Focused by the page after a link to it, never with Tab: no ring needed. */
-.public-policy h2:focus {
+.public-policy h2:focus,
+.public-policy__links:focus {
   outline: none;
+}
+
+.public-policy__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.public-policy__head a {
+  padding: 0.5rem 0;
+  font-size: 0.9rem;
 }
 
 .public-policy h3 {
@@ -75,4 +89,20 @@ body.light-mode .public-policy {
   --wrf-surface: #FFFFFF;
   --wrf-border: rgba(148, 163, 184, 0.3);
   --wrf-accent: #1D4ED8;
+}
+
+/* Phones: the page is the card, so the text gets the width. */
+@media (max-width: 599px) {
+  .public-policy {
+    width: 100%;
+    margin: 0 0 1rem;
+    padding: 0.5rem 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .public-policy ul {
+    padding-left: 1.25rem;
+  }
 }
