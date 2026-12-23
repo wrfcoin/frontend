@@ -296,6 +296,8 @@ describe('Stage 1.5 API traversal', () => {
       '^/api/notifications/passkey/challenge$',
       '^/api/notifications/passkey/subscriptions$',
       '^/api/notifications/passkey/unsubscribe$',
+      // The station owner's archive answer: no bearer, the owner's signature is the authorization.
+      '^/api/station-archive-consent/st_[0-9a-f]{12}$',
       '^/api/challenges(/join|/sync)?$',
       expect.stringMatching(/^\^\/api\/duels\(/),
       expect.stringMatching(/\/record\$$/),
@@ -310,6 +312,9 @@ describe('Stage 1.5 API traversal', () => {
       '^/api/notifications/passkey/unsubscribe$',
     ]);
     expect(post[0].requiresBearer).toBe(true);
+    expect(post.find(r => r.path.includes('/station-archive-consent/'))?.requiresBearer).toBe(false);
+    expect(edgeAdmits('/api/station-archive-consent/st_84834b6d03b3')).toBe(true);
+    expect(edgeAdmits('/api/station-archive-consent/pws-0123456789abcdef')).toBe(false); // alias only
     expect(post.find(r => r.path === '^/api/forecast-verification/forecasts$')?.requiresBearer).toBeUndefined();
     const own = '0x' + 'ab'.repeat(20);
     expect(edgeAdmits(`/api/wallet/${own}/nonce`)).toBe(true);

@@ -23,7 +23,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { ROUTES, SCENARIOS, VIEWPORTS } from './plan.mjs';
-import { buildFixtures, installRoutes } from './fixtures.mjs';
+import { ARCHIVE_STATION, buildFixtures, installRoutes } from './fixtures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
@@ -637,6 +637,24 @@ async function runViewport(browser, vp, tall, theme) {
         await page.getByTestId('station-reading-check').scrollIntoViewIfNeeded();
         await page.evaluate(() => window.scrollBy(0, 80));
         await capture(page, errors, name, `/weather/station/st-1 (owner signed in, reading check ${mode})`, suffix);
+        await page.unroute(() => true);
+        await installRoutes(page, fx);
+      } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }
+    }
+    for (const [name, mode, press] of [['station-detail-archive-ask', 'ask'], ['station-detail-archive-sign', 'ask', 'Yes, archive my readings'], ['station-detail-archive-yes', 'yes'], ['station-detail-archive-stop', 'yes', 'Stop archiving new days'], ['station-detail-archive-changed', 'changed'], ['station-detail-archive-older', 'older']]) {
+      if (!want(name)) continue;
+      const route = `/weather/station/${ARCHIVE_STATION.alias}`;
+      try {
+        await page.unroute(() => true);
+        await installRoutes(page, fx, { archiveConsent: mode, stationOwner: 'me' });
+        if (!ownerSignedIn) { await createWallet(page, errors); ownerSignedIn = true; } else { await goClientSide(page, '/'); }
+        if (!fx.lastLoginAddress) throw new Error('wallet login did not happen');
+        await goClientSide(page, route);
+        const card = page.getByTestId('station-archive-consent');
+        await card.waitFor({ timeout: 15_000 });
+        if (press) await card.getByRole('button', { name: press }).click();
+        await card.evaluate(e => e.scrollIntoView({ block: 'center' }));
+        await capture(page, errors, name, `${route} (owner signed in, public archive ${mode}${press ? ', button pressed' : ''})`, suffix);
         await page.unroute(() => true);
         await installRoutes(page, fx);
       } catch (e) { console.log(`FAIL ${name}`, suffix, String(e).slice(0, 160)); report.push({ name, viewport: suffix, problems: ['scenario failed: ' + String(e).slice(0, 120)], pageErrors: [] }); }

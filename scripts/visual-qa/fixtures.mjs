@@ -2,6 +2,7 @@
 // populated answer here, so the captures show pages with data instead of empty
 // states; nothing talks to a real node or backend. Time-relative values are
 // computed when the run starts so "2 min ago" style labels look right.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -422,7 +423,19 @@ export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_
 
 /**
  * Route every /api/* request (and the downloads manifest) to the fixtures.
- * Only backend paths are intercepted: a glob like `**\/api/**` would also catch
+ * Only backend paths are intercepted: a glob like `**\/api/** An invented website station: the alias is the one the site computes for this id. The text is the backend's draft notice. */
+export const ARCHIVE_STATION = {
+  id: 'pws-0123456789abcdef',
+  alias: 'st_84834b6d03b3',
+  notice: [
+    'If you say yes, your station\'s daily readings go into a public archive that anyone can copy, and a copy can never be taken back.',
+    'Each file shows a station code, not your name. People can still link that code to you.',
+    'The readings can also be matched to the public station history, which shows the area your station is in to within 0.1 degree (about 11 km, or 7 miles).',
+    'Nothing is archived unless you tell us yes; you can say no, or stop later, but stopping only keeps out new days.',
+  ],
+};
+
+/**` would also catch
  * the app's own /src/hooks/api/* modules. `options.manifest`: 'populated'
  * (default) serves the fixture manifest; 'shipped' lets the app's own
  * public/downloads/manifest.json through. `options.forecasters`: 'populated'
@@ -446,6 +459,9 @@ export function buildFixtures({ origin, host, now = Date.now(), chainId = LOGIN_
  *   'gap' (the mild rows with an hour missing in the middle, for the station report's longest gap).
  * `options.siteCheck`: 'off' (default: the 404 while STATION_SITE_CHECK_ENABLED is not true) or 'flagged' (the owner's
  * "has this station moved?" hint). Answered only to a request that carries the wallet session token.
+ * `options.archiveConsent`: 'off' (default: the 404 while STATION_ARCHIVE_CONSENT_ENABLED is not true), 'ask' (no answer
+ * yet), 'yes', 'changed' (a yes that ended because the station changed on the chain) or 'older' (needs a new id). Adds the invented station ARCHIVE_STATION, because this
+ * card needs an id in the form the apps create. Answered only to a request that carries the wallet session token.
  * `options.forecastCheck`: 'populated' (default), 'empty' (nothing scored yet) or 'off' (the 404 while
  * FORECAST_VERIFICATION_ENABLED is not true).
  * `options.challenges`: 'populated' (default) or 'off' (the 404 while FRIEND_CHALLENGES_ENABLED is not true).
@@ -493,6 +509,8 @@ export async function installRoutes(page, fx, options = {}) {
   const uptimeMode = options.uptime || 'off';
   const siteCheckMode = options.siteCheck || 'off';
   const readingCheckMode = options.readingCheck || 'off';
+  const archiveMode = options.archiveConsent || 'off';
+  const stations = archiveMode === 'off' ? fx.STATIONS : [...fx.STATIONS, { ...fx.STATIONS[1], stationId: ARCHIVE_STATION.alias, id: ARCHIVE_STATION.alias, alias: ARCHIVE_STATION.alias, name: 'Fixture Garden' }];
   await page.route(url => url.pathname.startsWith('/api/') || url.pathname === '/downloads/manifest.json', async route => {
     const req = route.request();
     const url = new URL(req.url());
@@ -505,7 +523,7 @@ export async function installRoutes(page, fx, options = {}) {
     if (p === '/api/blockchain/status') return json(route, { success: true, blockHeight: 44812, height: 44812, status: 'synced', network: 'testnet' });
     if (p === '/api/blockchain/blocks') return json(route, { success: true, blocks: fx.BLOCKS, data: fx.BLOCKS, total: 44813, pagination: { page: 1, limit: 25, offset: 0, total: 44813, hasNext: true, hasPrev: false } });
     if (p === '/api/weather/coverage-zones') return json(route, fx.ZONES);
-    if (p === '/api/weather/stations') return json(route, { stations: fx.STATIONS, total: fx.STATIONS.length, hasMore: false, nextCursor: null, source: 'wrfcoin-contributors' });
+    if (p === '/api/weather/stations') return json(route, { stations, total: stations.length, hasMore: false, nextCursor: null, source: 'wrfcoin-contributors' });
     if (p === '/api/weather/leaderboard') return json(route, fx.LEADERBOARD);
     if (p === '/api/governance/proposals') return json(route, { success: true, proposals: fx.PROPOSALS, total: fx.PROPOSALS.length, hasMore: false });
     if ((m = /^\/api\/governance\/proposals\/([^/]+)$/.exec(p))) { const pr = fx.PROPOSALS.find(x => x.id === decodeURIComponent(m[1])); return pr ? json(route, { success: true, proposal: pr }) : json(route, { success: false }, 404); }
@@ -575,6 +593,19 @@ export async function installRoutes(page, fx, options = {}) {
     // Owner-only read: with an owner scenario on, the signed-in fixture wallet owns every fixture station.
     if ((m = /^\/api\/weather\/stations\/([^/]+)\/reward-progress$/.exec(p)) && options.stationOwner === 'me' && fx.lastLoginAddress) {
       return json(route, { schemaVersion: 1, stationId: decodeURIComponent(m[1]), ownerAddress: fx.lastLoginAddress, state: 'AWAITING_OBSERVATION', asOf: new Date().toISOString(), evidenceFresh: true, registration: { state: 'REGISTERED', registeredAt: new Date(Date.now() - 20 * 86_400_000).toISOString() }, chain: null, observation: null, contribution: null, reward: null, diagnostic: null });
+    }
+    if (p === `/api/station-archive-consent/${ARCHIVE_STATION.alias}` && req.method() === 'GET') {
+      if (archiveMode === 'off') return json(route, { success: false, error: { code: 'NOT_FOUND', message: 'not found' } }, 404);
+      if (!/^Bearer \S+/.test(req.headers().authorization || '')) return json(route, { success: false, error: { code: 'WALLET_LOGIN_REQUIRED' } }, 401);
+      if (archiveMode === 'older') return json(route, { success: true, needsNewId: true, message: 'This station needs a new ID before it can join the archive.' });
+      const nowS = Math.floor(Date.now() / 1000);
+      const yes = archiveMode !== 'ask';
+      const running = archiveMode === 'yes';
+      const paragraphs = ARCHIVE_STATION.notice;
+      return json(route, { success: true, needsNewId: false, answer: yes ? 'yes' : null, answeredAt: yes ? nowS - 3600 : null, archiving: running, canSayYes: true,
+        stoppedByHand: false, stationChanged: archiveMode === 'changed', firstArchivedDay: running ? new Date((nowS + 82_800) * 1000).toISOString().slice(0, 10) : null,
+        notice: { kind: 'website', version: 'draft', sha256: createHash('sha256').update(paragraphs.join('\n\n')).digest('hex'), paragraphs },
+        sign: { chainId: '777', networkId: 'testnet', stationId: ARCHIVE_STATION.id, ownerAddress: fx.lastLoginAddress, counter: yes ? 2 : 1, maxValiditySeconds: 600, serverTime: nowS } });
     }
     if (/^\/api\/stations\/[^/]+\/reading-check$/.test(p)) {
       // Owner only on the real backend: 404 while off, 401 without the wallet session token.
@@ -652,7 +683,7 @@ export async function installRoutes(page, fx, options = {}) {
         notCompared: [{ variable: 'pressure_hpa', reason: "Station pressure depends on each station's height above sea level, so it is not compared." }], source: 'core4+nws' });
     }
     if ((m = /^\/api\/stations\/([^/]+)\/(observations|quality|submissions)$/.exec(p))) return json(route, m[2] === 'observations' ? { observations: observationsMode === 'hot' ? fx.OBSERVATIONS.map((o, i) => ({ ...o, temperatureC: 33.4 - i * 0.2, humidityPct: 64 + i })) : observationsMode === 'cold' ? fx.OBSERVATIONS.map((o, i) => ({ ...o, temperatureC: -8.5 - i * 0.2, humidityPct: 78, windSpeedMs: 6.2 })) : observationsMode === 'gap' ? fx.OBSERVATIONS.filter((_, i) => i < 4 || i > 7) : fx.OBSERVATIONS, source: observationsMode === 'gap' ? 'core4' : 'backend-db', unavailable: [] } : m[2] === 'quality' ? { overall: 0.93, dimensions: [{ name: 'completeness', score: 0.97 }, { name: 'timeliness', score: 0.91 }, { name: 'plausibility', score: 0.9 }], advisory: false, unavailable: [] } : { submissions: fx.SUBMISSIONS, source: 'backend-db', limit: 25, offset: 0 });
-    if ((m = /^\/api\/weather\/stations\/([^/]+)$/.exec(p))) { const st = fx.STATIONS.find(x => x.stationId === decodeURIComponent(m[1])); return st ? json(route, { station: st, ...st }) : json(route, { error: 'not found' }, 404); }
+    if ((m = /^\/api\/weather\/stations\/([^/]+)$/.exec(p))) { const st = stations.find(x => x.stationId === decodeURIComponent(m[1])); return st ? json(route, { station: st, ...st }) : json(route, { error: 'not found' }, 404); }
     if ((m = /^\/api\/operators\/(c_[0-9a-f]{24})\/profile$/.exec(p))) return json(route, { profile: fx.PROFILE });
     if (p === '/api/forecasters' || p.startsWith('/api/forecasters/')) {
       if (forecastersMode === 'unavailable') return json(route, { status: 'unavailable', error: { code: 'FORECASTERS_DISABLED' }, reason: 'The forecast index is not enabled on this network.' }, 503);
