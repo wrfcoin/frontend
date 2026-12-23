@@ -72,6 +72,8 @@ const PUBLIC_TESTNET_CORE_PATHS = new Set([
   '/docs',
   // Mainnet launch status (2026-12-15 mainnet sprint): static copy bundled with the build, never /api.
   '/mainnet',
+  // Linked explainer with local illustrations only.
+  '/useful-work',
 ]);
 
 // Exact route patterns, never prefixes: a concrete path such as

@@ -1,21 +1,34 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
 import { usePublicTestnetStats } from '../hooks/usePublicTestnetStats';
-import { PUBLIC_POLICY_LINKS, getPublicNavEntries, isPasskeyWalletEnabled, isStatusPageEnabled } from '../config/publicNavigation';
+import {
+  PUBLIC_POLICY_LINKS,
+  getPublicNavEntries,
+  isPasskeyWalletEnabled,
+  isStatusPageEnabled,
+} from '../config/publicNavigation';
 import { isPublicReadonlyEnabled } from '../config/contractSurfacePolicy';
 import { HELP_GUIDE_URL } from '../config/community';
-import './PublicTestnetLandingPage.css';
+import { useIsDarkTheme } from '../theme/ThemeProvider';
+import { WRFCOIN_CHAIN_ID } from '../config/network';
+import WeatherStory from '../components/weatherStory/WeatherStory';
 
-/**
- * The only page an anonymous public visitor sees. Everything on it has to be
- * true without a signed-in session: no mock figures, no marketing claims about
- * products this testnet does not run, and no links to a destination the owner
- * has not published.
- *
- * Live numbers come from `usePublicTestnetStats`, which reads only the three
- * read-only GET routes the public edge admits (infra#924). A number that
- * cannot be read is rendered as "unavailable" — never as a placeholder.
- */
+const stages = [
+  {
+    title: 'Measure',
+    detail: 'Noon reading',
+    text: 'At noon a home station measures 18.4 °C and signs the reading.',
+  },
+  {
+    title: 'Verify',
+    detail: 'Reading verified',
+    text: 'The network checks the signed reading. The public record shows 18.4 °C.',
+  },
+  {
+    title: 'Compare',
+    detail: 'Forecast 19.0 °C\n0.6 °C too high',
+    text: 'The forecast was 19.0 °C for noon. The station measured 18.4 °C, so the forecast was 0.6 °C too high.',
+  },
+];
 
 const UNAVAILABLE = 'unavailable';
 
@@ -38,172 +51,108 @@ const PublicTestnetLandingPage = () => {
     isPublicReadonlyEnabled(import.meta.env?.VITE_PUBLIC_READONLY_PATHS),
     isPasskeyWalletEnabled(import.meta.env?.VITE_ENABLE_PASSKEY_WALLET),
   );
-  const mainLinks = entries.filter(e => e.group === 'main' && e.path !== '/');
-  // The network status page (owner decision 2026-11-01), only where its flag is on.
-  const statusPath = isStatusPageEnabled(import.meta.env?.VITE_ENABLE_STATUS_PAGE) ? '/status' : null;
-  // The faucet lives in the wallet onboarding; only link it where that route is published.
-  const faucetPath = mainLinks.some(e => e.path === '/onboarding') ? '/onboarding' : null;
-  // A passkey wallet has its own faucet button, so its owner needs no second wallet.
-  const passkeyPath = mainLinks.some(e => e.path === '/wallet/passkey') ? '/wallet/passkey' : null;
-  // The one thing a visitor can do in a couple of minutes; only offered where the route is published.
-  const forecastPath = mainLinks.some(e => e.path === '/forecast/new') ? '/forecast/new' : null;
-  // Secondary exploration action in the hero; only offered where the route is published.
-  const mapPath = mainLinks.some(e => e.path === '/map') ? '/map' : null;
-  // Mainnet launch status (2026-12-15 mainnet sprint); only linked where the route is published.
-  const mainnetPath = mainLinks.some(e => e.path === '/mainnet') ? '/mainnet' : null;
+  const enabled = (path) => entries.some((entry) => entry.path === path);
+  const isDark = useIsDarkTheme();
+  const hasStatus = isStatusPageEnabled(import.meta.env?.VITE_ENABLE_STATUS_PAGE);
 
   return (
-    <div className="public-testnet">
-      <header className="public-testnet__hero">
-        <div className="public-testnet__brand-row">
-          <img
-            src="/icons/icon-192x192.png"
-            alt=""
-            width="44"
-            height="44"
-            className="public-testnet__mark"
-          />
-          <div className="public-testnet__brand-meta">
-            <p className="public-testnet__eyebrow">WRFCoin</p>
-            <span className="public-testnet__pill">Testnet · Chain 888</span>
-          </div>
-          {mainnetPath && (
-            <p className="public-testnet__mainnet" data-testid="landing-mainnet-link">
-              <span className="public-testnet__mainnet-dot" aria-hidden="true" />
-              <span>
-                <strong>Mainnet target January 16, 2027.</strong> No sale: WRF will only be earned.{' '}
-                <Link to={mainnetPath}>Launch status and documents</Link>
-              </span>
-            </p>
+    <div className="ws-page" data-tone={isDark ? 'dark' : 'light'}>
+      <WeatherStory name="home" stages={stages}>
+        <h1>
+          <span className="ws-kicker">
+            WRFCoin · Public testnet{WRFCOIN_CHAIN_ID && ' / Chain ' + WRFCOIN_CHAIN_ID}
+          </span>
+          Local weather. <br />
+          <em>Public proof.</em>
+        </h1>
+        <p>
+          Your weather station or phone can help check local forecasts. WRFCoin records readings on a public
+          blockchain anyone can inspect.
+        </p>
+        <div className="ws-actions">
+          {enabled('/map') ? (
+            <Link className="ws-primary" to="/map">
+              Explore the map <span aria-hidden="true">→</span>
+            </Link>
+          ) : (
+            <Link className="ws-primary" to="/downloads">
+              Downloads <span aria-hidden="true">→</span>
+            </Link>
+          )}
+          {enabled('/connect-station') && (
+            <Link className="ws-secondary" to="/connect-station">
+              Share weather data <span aria-hidden="true">→</span>
+            </Link>
           )}
         </div>
-
-        <h1 className="public-testnet__title">Public weather-data testnet</h1>
-
-        <p className="public-testnet__lede">
-          WRFCoin is a public blockchain for weather data: personal weather stations
-          contribute observations, forecasts are published against them, and the
-          chain rewards contribution it can verify. This is an experimental testnet — it
-          exists so those mechanisms can be exercised in the open before anything
-          depends on them.
-        </p>
-
-        {forecastPath && (
-          <div className="public-testnet__try" data-testid="landing-forecast-cta">
-            <div className="public-testnet__actions">
-              <Link to={forecastPath} className="public-testnet__try-button">Make a forecast</Link>
-              {mapPath && (
-                <Link to={mapPath} className="public-testnet__secondary-button">Explore stations</Link>
-              )}
-            </div>
-            <p className="public-testnet__try-text">
-              <strong>Try it in two minutes:</strong> forecast the temperature or pressure at a real
-              weather station. Your forecast goes on chain and is scored against what the station measures.
-              Free, no email, just a phrase wallet.
-            </p>
-          </div>
-        )}
-
-        <p className="public-testnet__warning">
-          Testnet WRF has no monetary value, the network may reset, and no mainnet migration is promised.
-        </p>
-      </header>
-
-      <section className="public-testnet__section public-testnet__chain" aria-labelledby="chain-now">
-        <div className="public-testnet__chain-head">
-          <h2 id="chain-now">The chain right now</h2>
-          {statusPath && (
-            <p className="public-testnet__muted public-testnet__status-note" data-testid="landing-status-link">
-              <Link to={statusPath}>Network status</Link>: block pace, producers online and scheduled upgrades.
-            </p>
-          )}
-        </div>
-
-        {stats.state === 'loading' && (
-          <p className="public-testnet__muted" role="status">
-            Reading live numbers from the testnet…
+        <Link className="ws-story-link" to="/useful-work">
+          Why use computing power for weather?
+        </Link>
+      </WeatherStory>
+      <div className="ws-more">
+        <p>Eligible stations can earn test WRF for verified readings. Payment isn’t guaranteed.</p>
+        <p>Testnet WRF has no monetary value, the network may reset, and no mainnet migration is promised.</p>
+        {enabled('/forecast/new') && (
+          <p data-testid="landing-forecast-cta">
+            <Link to="/forecast/new">Make a forecast</Link> with a recovery-phrase wallet. Browser practice is
+            unpaid.
           </p>
         )}
-
-        {stats.state === 'unavailable' && (
-          <p className="public-testnet__muted" role="status">
-            Live numbers unavailable. The public read API did not answer, so
-            there is nothing accurate to show here right now.
+        {enabled('/onboarding') && (
+          <p data-testid="landing-faucet">
+            <Link to="/onboarding">Get test coins</Link> from the faucet. When funded, it offers 10 test WRF per
+            claim, one claim per address every 24 hours.
+            {enabled('/wallet/passkey') && (
+              <>
+                {' '}
+                <Link to="/wallet/passkey">Get them in your passkey wallet</Link>.
+              </>
+            )}
           </p>
         )}
-
-        {stats.state === 'ready' && (
-          <dl className="public-testnet__stats">
-            <div className="public-testnet__stat">
-              <dt>Block height</dt>
-              <dd>{formatHeight(stats.blockHeight)}</dd>
-            </div>
-            <div className="public-testnet__stat">
-              <dt>Latest block</dt>
-              <dd>
-                <LatestBlockTime isoTime={stats.latestBlockTime} />
-              </dd>
-            </div>
-            <div className="public-testnet__stat">
-              <dt>Coverage zones</dt>
-              <dd>{formatHeight(stats.coverageZoneCount)}</dd>
-            </div>
-          </dl>
-        )}
-      </section>
-
-      <section className="public-testnet__section" aria-labelledby="today">
-        <h2 id="today">What you can do today</h2>
-        <ul className="public-testnet__list">
-          <li>
-            Watch the chain. The numbers above come from the testnet's public,
-            read-only API — the same three routes anyone can call without an
-            account.
-          </li>
-          <li>
-            Read the rules before anything else: the terms, the privacy notice,
-            the API terms, and the security policy are linked below.
-          </li>
-          <li data-testid="landing-help">
-            Need help? <a href={HELP_GUIDE_URL} target="_blank" rel="noopener noreferrer">Read the support guide</a> (on GitHub, no account needed).
-          </li>
-          <li>
-            Join in. Open a wallet and connect a weather station using the
-            links below; testnet tokens have no value.
-          </li>
-          {faucetPath && (
-            <li data-testid="landing-faucet">
-              <Link to={faucetPath}>Get test coins</Link> from the faucet once you have a
-              wallet: 10 test WRF per claim, one claim per address every 24 hours.
-              {passkeyPath && (
-                <> Have a passkey wallet? <Link to={passkeyPath}>Get them in your passkey wallet</Link>.</>
-              )}
-            </li>
+        <details open>
+          <summary>The chain right now</summary>
+          {stats.state === 'loading' && <p role="status">Reading live numbers from the testnet…</p>}
+          {stats.state === 'unavailable' && (
+            <p role="status">Live numbers unavailable. The public API did not answer.</p>
           )}
-        </ul>
-      </section>
-
-      {mainLinks.length > 0 && (
-        <nav className="public-testnet__explore" aria-label="Explore the testnet">
-          <h2 className="public-testnet__explore-title">Explore the testnet</h2>
-          <div className="public-testnet__cards">
-            {mainLinks.map(entry => (
-              <Link key={entry.path} to={entry.path} className="public-testnet__card">
-                <i className={`bi ${entry.icon} public-testnet__card-icon`} aria-hidden="true" />
-                <strong>{entry.name}</strong>
-                <span>{entry.description}</span>
-              </Link>
-            ))}
-          </div>
+          {stats.state === 'ready' && (
+            <dl>
+              <div>
+                <dt>Block height</dt>
+                <dd>{formatHeight(stats.blockHeight)}</dd>
+              </div>
+              <div>
+                <dt>Latest block</dt>
+                <dd>
+                  <LatestBlockTime isoTime={stats.latestBlockTime} />
+                </dd>
+              </div>
+              <div>
+                <dt>Coverage zones</dt>
+                <dd>{formatHeight(stats.coverageZoneCount)}</dd>
+              </div>
+            </dl>
+          )}
+          {hasStatus && <Link to="/status">Network status</Link>}
+        </details>
+        {enabled('/mainnet') && (
+          <p data-testid="landing-mainnet-link">
+            Mainnet target January 16, 2027. No sale: WRF will only be earned.{' '}
+            <Link to="/mainnet">Launch status and documents</Link>
+          </p>
+        )}
+        <nav aria-label="Testnet help and policies">
+          <a href={HELP_GUIDE_URL} target="_blank" rel="noopener noreferrer">
+            Read the support guide
+          </a>
+          {PUBLIC_POLICY_LINKS.map((entry) => (
+            <Link key={entry.path} to={entry.path}>
+              {entry.name}
+            </Link>
+          ))}
         </nav>
-      )}
-
-      <nav className="public-testnet__links" aria-label="Testnet policies">
-        {statusPath && <Link to={statusPath} data-testid="landing-footer-status">Network status</Link>}
-        {PUBLIC_POLICY_LINKS.map(entry => (
-          <Link key={entry.path} to={entry.path}>{entry.name}</Link>
-        ))}
-      </nav>
+      </div>
     </div>
   );
 };

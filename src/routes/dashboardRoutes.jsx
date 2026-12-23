@@ -9,6 +9,7 @@ import PublicTestnetLandingPage from '../pages/PublicTestnetLandingPage';
 import { isFullStudioEnabled } from '../config/contractSurfacePolicy';
 import { IS_MAINNET } from '../config/network';
 
+const UsefulWorkPage = lazy(() => import('../pages/UsefulWorkPage'));
 const NewDashboard = lazy(() => import('../components/Dashboard/NewDashboard'));
 // The mainnet build (chain 111) has its own home page; the testnet build keeps the testnet one.
 const PublicMainnetHomePage = lazy(() => import('../pages/PublicMainnetHomePage'));
@@ -36,6 +37,8 @@ export default function dashboardRoutes() {
         </PageWrapper>
       }
     />
+
+    <Route path="/useful-work" element={<PageWrapper tabType="weather"><UsefulWorkPage /></PageWrapper>} />
 
     {/* Dashboard (moved from /) */}
     <Route path="/dashboard" element={<PageWrapper tabType="dashboard"><FirstPartyWalletProvider><NewDashboard /></FirstPartyWalletProvider></PageWrapper>} />

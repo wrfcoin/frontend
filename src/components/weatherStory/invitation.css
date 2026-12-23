@@ -1,0 +1,80 @@
+.ws-invite {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(105deg, #fff2cc, #e7f5ed 48%, #b4e3f3);
+  padding: 10px 5%;
+  max-width: 1030px;
+  margin: 20px auto;
+}
+.ws-invite:hover {
+  text-decoration: none;
+}
+.ws-invite:hover .ws-watch {
+  text-decoration: underline;
+}
+.ws-invite img {
+  width: 34%;
+  filter: drop-shadow(0 10px 9px #183b3c26);
+}
+.ws-invite::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 13%;
+  aspect-ratio: 1;
+  right: 20%;
+  top: 12%;
+  border-radius: 50%;
+  background: #ffd372;
+  box-shadow:
+    0 0 0 13px #fff6ce47,
+    0 0 0 28px #fff8ce30;
+}
+.ws-invite h2 {
+  font-weight: 600;
+  font-size: clamp(23px, 3.2vw, 38px);
+  letter-spacing: -0.06em;
+  line-height: 1.07;
+  margin: 7px 0 16px;
+}
+.ws-invite .ws-watch {
+  font-size: 15px;
+  font-weight: 650;
+}
+.ws-invite[data-tone='dark'] {
+  background: linear-gradient(105deg, #173443, #255069);
+}
+.ws-invite[data-tone='dark']::before {
+  background: #fff4d2;
+}
+@media (max-width: 640px) {
+  .ws-invite {
+    flex-direction: column;
+    padding: 24px 22px 12px;
+    gap: 0;
+  }
+  .ws-invite img {
+    width: 80%;
+  }
+  .ws-invite::before {
+    width: 26%;
+    top: 51%;
+    right: 45%;
+  }
+  .ws-invite h2 {
+    font-size: 29px;
+  }
+}
+.ws-invite {
+  text-decoration: none;
+  color: var(--ink);
+}
+.ws-invite .ws-kicker {
+  margin-bottom: 0;
+}

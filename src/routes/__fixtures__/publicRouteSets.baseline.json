@@ -2,6 +2,7 @@
   "generatedAt": "frontend main 5d106caa008bd96387be0e74c8cfc19916aefaf0 (pre-#348 policy)",
   "all": [
     "/",
+    "/useful-work",
     "/dashboard",
     "/dashboard/legacy",
     "/dashboard/optimized",
@@ -138,6 +139,7 @@
   ],
   "fullStudio=false,publicReadonly=false": [
     "/",
+    "/useful-work",
     "/policies",
     "/terms",
     "/privacy",
@@ -150,6 +152,7 @@
   ],
   "fullStudio=false,publicReadonly=true": [
     "/",
+    "/useful-work",
     "/weather/station/:stationId",
     "/map",
     "/explore",
@@ -185,6 +188,7 @@
     "/duels",
     "/duels/:id",
     "/",
+    "/useful-work",
     "/dashboard",
     "/dashboard/legacy",
     "/dashboard/optimized",
@@ -240,6 +244,7 @@
     "/duels/:id",
     "/forecast/new",
     "/",
+    "/useful-work",
     "/dashboard",
     "/dashboard/legacy",
     "/dashboard/optimized",

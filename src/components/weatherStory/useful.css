@@ -1,0 +1,136 @@
+.ws-page[data-tone='light'] .ws-useful .ws-hero {
+  background:
+    linear-gradient(110deg, #fffaf1 5%, #fff8eb99 39%, transparent 75%),
+    linear-gradient(#addfef, #d3f0f3 55%, #ffedc9 89%, var(--paper));
+}
+.ws-useful .ws-art {
+  aspect-ratio: 1.51;
+  width: 109%;
+  margin-left: -6%;
+}
+.ws-useful .ws-sun {
+  width: 27%;
+  left: 16%;
+  top: 7%;
+}
+.ws-useful .ws-shadow {
+  bottom: 2%;
+  width: 100%;
+  left: 0;
+  height: 21%;
+}
+.ws-useful h1 {
+  font-size: clamp(42px, 5.1vw, 78px);
+}
+.ws-useful .ws-steps button {
+  align-items: center;
+  padding: 15px 0;
+}
+.ws-useful .ws-steps strong {
+  margin: 0;
+  font-size: 17px;
+}
+.ws-comparison,
+.ws-notes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 48px;
+}
+.ws-comparison {
+  background: var(--panel);
+  border-radius: 20px;
+  padding: 26px 34px;
+  margin-top: 9px;
+}
+.ws-comparison h3 {
+  font-size: 18px;
+  gap: 10px;
+}
+.ws-comparison img,
+.ws-comparison h3 span {
+  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+}
+.ws-comparison h3 span {
+  display: grid;
+  place-items: center;
+  background: #faad35;
+  color: #362702;
+}
+.ws-comparison article + article {
+  border-left: 1px solid var(--line);
+  padding-left: 40px;
+}
+.ws-comparison b {
+  display: block;
+  color: var(--ocean);
+  margin: 14px 0 10px;
+}
+.ws-comparison article:first-child b {
+  color: #905415;
+}
+[data-tone='dark'] .ws-comparison article:first-child b {
+  color: #ffcf79;
+}
+.ws-comparison p,
+.ws-notes p {
+  color: var(--quiet);
+  font-size: 17px;
+  line-height: 1.55;
+}
+.ws-comparison p {
+  min-height: 4.7em;
+}
+.ws-notes h2 {
+  font-size: clamp(33px, 3.55vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.06em;
+}
+.ws-notes p {
+  margin-bottom: 14px;
+}
+@media (max-width: 800px) {
+  .ws-useful h1 {
+    font-size: clamp(36px, 10vw, 62px);
+  }
+  .ws-useful .ws-art {
+    width: min(110%, 540px);
+    margin: 6px 0 0;
+  }
+  .ws-useful .ws-steps {
+    gap: 7px;
+  }
+  .ws-useful .ws-steps button {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ws-useful .ws-steps strong {
+    font-size: 13px;
+  }
+  .ws-comparison,
+  .ws-notes {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .ws-comparison {
+    padding: 16px;
+  }
+  .ws-comparison article + article {
+    border: none;
+    border-top: 1px solid var(--line);
+    padding: 14px 0 0;
+  }
+  .ws-comparison p,
+  .ws-notes p {
+    font-size: 15px;
+  }
+  .ws-comparison b {
+    margin: 8px 0;
+    font-size: 14px;
+  }
+  .ws-comparison h3 {
+    font-size: 16px;
+  }
+}

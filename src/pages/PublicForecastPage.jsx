@@ -15,6 +15,7 @@ import { hourlyRows, normalizeCurrent, pairDailyPeriods } from '../components/Fo
 import { coarsePathSegment, isValidCoordinate } from '../utils/coarseLocation';
 import { publicGet, weatherCurrentPath, weatherForecastPath } from '../services/publicReadonlyApi';
 import './PublicForecastPage.css';
+import '../components/weatherStory/invitation.css';
 
 /**
  * Public weather forecast (S5, rebuilt for launch in #556). The visitor's coordinates are rounded to the
@@ -247,6 +248,13 @@ export default function PublicForecastPage() {
           </p>
         </>
       )}
+      <a className="ws-invite" href="/useful-work" data-tone={isDark ? 'dark' : 'light'}>
+        <div><span className="ws-kicker">Inside WRFCoin</span>
+          <h2>What if mining could predict <br /><em>the weather?</em></h2>
+          <span className="ws-watch">Watch the 36-second story →</span>
+        </div>
+        <img loading="lazy" src={isDark ? '/scenes/useful/invite-dark.webp' : '/scenes/useful/invite-light.webp'} alt="" />
+      </a>
     </div>
   );
 }
