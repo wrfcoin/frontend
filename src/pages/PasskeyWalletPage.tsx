@@ -27,6 +27,7 @@ import { PasskeyFaucetPanel } from '../components/wallet/PasskeyFaucetPanel';
 import PasskeyUseExisting from '../components/wallet/PasskeyUseExisting';
 import NotifyMe from '../components/explorer/NotifyMe';
 import WalletSwitcher, { shortAddress } from '../components/wallet/WalletSwitcher';
+import { WALLETS_CHANGED_EVENT } from '../components/wallet/activeWallet';
 import { stationBound } from '../services/stationBoundWallets';
 import { useOwnedFirstPartyAddress } from '../hooks/useOwnedFirstPartyAddress';
 import { UNSUPPORTED_MESSAGE, SECURITY_KEY_UNSUPPORTED_MESSAGE } from './passkeyMessages';
@@ -156,23 +157,29 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
     catch { setCopied('failed'); }
   }, [address]);
 
+  // Called once the saved record is written: the wallet button in the header reads it again.
+  const showRecord = useCallback((next: PasskeyCredentialRecord | null) => {
+    setRecord(next);
+    window.dispatchEvent(new Event(WALLETS_CHANGED_EVENT));
+  }, []);
+
   const create = useCallback(async (choice: PasskeyAuthenticatorChoice) => {
     setBusy(choice); setError(null); setOpened(false);
     try {
       const created = await registerPasskey(newRpId, 'WRFCoin passkey wallet', undefined, choice);
       saveStoredPasskey(created);
-      setRecord(created);
+      showRecord(created);
     } catch (e) {
       setError(/NotAllowed|cancel/i.test(`${(e as any)?.name ?? ''}`) ? describeError(e)
         : choice === 'security-key' ? SECURITY_KEY_UNSUPPORTED_MESSAGE : UNSUPPORTED_MESSAGE);
     } finally { setBusy(false); }
-  }, [newRpId]);
+  }, [newRpId, showRecord]);
 
   const openExisting = useCallback((found: PasskeyCredentialRecord) => {
     saveStoredPasskey(found);
-    setRecord(found);
+    showRecord(found);
     setTo(''); setAmount(''); setSent(null); setError(null); setOpened(true);
-  }, []);
+  }, [showRecord]);
 
   const faucetClaimed = useCallback(() => {
     setBalanceRead(n => n + 1);
@@ -215,7 +222,7 @@ export default function PasskeyWalletPage({ hostname = window.location.hostname 
   const stationRecord = FEATURES.multiWallet && confirmOpen && address !== null ? stationBound(address) : null;
   const ownsStation = Boolean(stationRecord?.bound);
   const stationRecordUnreadable = Boolean(stationRecord && !stationRecord.bound && stationRecord.unreadable);
-  const forget = useCallback(() => { clearStoredPasskey(); setRecord(null); setSent(null); setError(null); setOpened(false); setConfirmOpen(false); setTypedTail(''); }, []);
+  const forget = useCallback(() => { clearStoredPasskey(); showRecord(null); setSent(null); setError(null); setOpened(false); setConfirmOpen(false); setTypedTail(''); }, [showRecord]);
   const tailOk = address !== null && typedTail.trim().toLowerCase() === addressTail(address);
 
   return (

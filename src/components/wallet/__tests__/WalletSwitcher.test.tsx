@@ -9,7 +9,7 @@ import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
-const features = { passkeyWallet: true };
+const features = { passkeyWallet: true, passkeyStationOwner: false };
 await jest.unstable_mockModule('../../../config/features', () => ({ FEATURES: features, default: features }));
 
 const { default: WalletSwitcher, readSavedWallets, shortAddress } = await import('../WalletSwitcher');
@@ -43,7 +43,7 @@ const mount = (current: 'passkey' | 'phrase', unlockedAddress: string | null = n
   </MemoryRouter>,
 );
 
-beforeEach(() => { localStorage.clear(); features.passkeyWallet = true; });
+beforeEach(() => { localStorage.clear(); features.passkeyWallet = true; features.passkeyStationOwner = false; });
 afterEach(cleanup);
 
 describe('WalletSwitcher', () => {
@@ -58,6 +58,15 @@ describe('WalletSwitcher', () => {
     expect(passkeyTab).toHaveTextContent(shortAddress(passkeyAddress));
     expect(phraseTab).toHaveTextContent(`${shortAddress(VAULT_ADDRESS)}Locked`);
     expect(screen.getByTestId('wallet-switcher-note')).toHaveTextContent('Weather stations join with the phrase wallet');
+  });
+
+  it('a build where a passkey wallet can own a station does not say stations need the phrase wallet', () => {
+    features.passkeyStationOwner = true;
+    savePasskey(); saveVaultRecord();
+    mount('passkey');
+    const note = screen.getByTestId('wallet-switcher-note');
+    expect(note).toHaveTextContent('only a station owned by the phrase wallet can be registered on chain');
+    expect(note).not.toHaveTextContent('Weather stations join with');
   });
 
   it('switching opens the other page in the app', () => {

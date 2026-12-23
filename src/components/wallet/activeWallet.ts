@@ -23,5 +23,5 @@ export function activeWalletOf(token: string, saved: SavedWallets): ActiveWallet
   return { address, kind: 'other' };
 }
 
-/** Fired on window when a wallet is removed from this browser, so the taskbar button re-reads the saved wallets. */
+/** Fired on window when a wallet is added to or removed from this browser, so the wallet button re-reads the saved wallets. */
 export const WALLETS_CHANGED_EVENT = 'wrfcoin:wallets-changed';
