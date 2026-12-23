@@ -1,4 +1,5 @@
 /** @jest-environment jsdom */
+/* global ReadableStream, DOMException */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import '@testing-library/jest-dom/jest-globals';
@@ -21,7 +22,7 @@ const from = actual.passkeyRecordAddress(record as any);
 const KEY = `wrfcoin.pending-send.v1.testnet.888.${from}`;
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const noAnswer = () => json(503, { error: { code: 'CORE4_UNAVAILABLE', message: 'Passkey transfer failed' } });
-let nonce: string; let reply: () => Response; let posts: string[]; let clock: ReturnType<typeof jest.spyOn> | null; const realFetch = globalThis.fetch;
+let nonce: string; let reply: () => Response | Promise<Response>; let posts: string[]; let clock: ReturnType<typeof jest.spyOn> | null; const realFetch = globalThis.fetch;
 beforeEach(() => {
   localStorage.clear(); saveStoredPasskey(record as any); nonce = '7'; reply = noAnswer; posts = []; prompts = 0; clock = null;
   globalThis.fetch = (async (url: unknown, init?: { method?: string; body?: unknown }) => {
@@ -128,5 +129,72 @@ describe('passkey page: a new send waits for the last one', () => {
     nonce = '8'; fireEvent.click(button());
     expect(await screen.findByText('Your last transfer most likely went through')).toBeInTheDocument();
     expect(posts).toEqual(['7']);
+  });
+
+  /** Another tab reads the chain and records that this account has moved on. */
+  const otherTabSawItPass = () => act(async () => {
+    localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY)!), state: 'passed' }));
+    window.dispatchEvent(new window.StorageEvent('storage', { key: KEY }));
+  });
+
+  it.each([['kept', '1', ''], ['changed while waiting', '2', '2']])('another tab sees the account move on, then the answer is lost: an amount %s', async (_name, typed, left) => {
+    let lose!: (e: Error) => void;
+    reply = () => new Promise<Response>((_resolve, reject) => { lose = reject; });
+    render(<PasskeyWalletPage />); fill();
+    await waitFor(() => expect(button()).toBeEnabled());
+    fireEvent.click(button());
+    await waitFor(() => expect(posts).toEqual(['7']));
+    await otherTabSawItPass();
+    if (typed !== '1') fireEvent.change(screen.getByLabelText('Amount (WRF)'), { target: { value: typed } });
+    await act(async () => { lose(new TypeError('Failed to fetch')); });
+    expect(await notice()).toHaveTextContent('most likely went through');
+    expect(screen.getByLabelText('Amount (WRF)')).toHaveValue(left);
+    if (left) return;
+    expect(button()).toBeDisabled();
+    fireEvent.click(button());
+    expect(posts).toEqual(['7']);
+  });
+
+  it('an unclear send empties the amount at once', async () => {
+    render(<PasskeyWalletPage />); await send(); await notice();
+    expect(screen.getByLabelText('Amount (WRF)')).toHaveValue('');
+  });
+
+  it('a send stopped by an earlier one that went through empties the amount too', async () => {
+    render(<PasskeyWalletPage />); fill();
+    await waitFor(() => expect(button()).toBeEnabled());
+    localStorage.setItem(KEY, JSON.stringify({ nonce: '7', at: Date.now(), state: 'posted' })); // no event yet
+    nonce = '8';
+    fireEvent.click(button());
+    expect(await notice()).toHaveTextContent('most likely went through');
+    expect(screen.getByLabelText('Amount (WRF)')).toHaveValue('');
+  });
+
+  it('a number read whose body stalls ends, and the next check still runs', async () => {
+    jest.useFakeTimers();
+    try {
+      render(<PasskeyWalletPage />); await act(async () => { await jest.advanceTimersByTimeAsync(10); });
+      fill(); fireEvent.click(button()); await act(async () => { await jest.advanceTimersByTimeAsync(10); });
+      const answer = globalThis.fetch; let reads = 0;
+      globalThis.fetch = (async (url: unknown, init?: any) => {
+        if (!String(url).includes('/send-passkey/nonce/')) return answer(url as any, init);
+        reads += 1;
+        return new Response(new ReadableStream({ start(c) { init.signal.addEventListener('abort', () => c.error(new DOMException('Aborted', 'AbortError'))); } }));
+      }) as typeof fetch;
+      await act(async () => { await jest.advanceTimersByTimeAsync(61_000); });
+      expect(reads).toBeGreaterThan(0);
+      globalThis.fetch = answer; nonce = '8';
+      await act(async () => { await jest.advanceTimersByTimeAsync(120_000); });
+      expect(screen.getByTestId('pending-send')).toHaveTextContent('Your last transfer most likely went through');
+    } finally { jest.useRealTimers(); }
+  });
+
+  it('says that a reload forgets the send when the browser cannot save it', async () => {
+    const save = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('off'); });
+    try {
+      render(<PasskeyWalletPage />); await send();
+      expect(await notice()).toHaveTextContent('This browser could not save this. A reload will forget it, so keep this page open.');
+      expect(button()).toBeDisabled();
+    } finally { save.mockRestore(); }
   });
 });

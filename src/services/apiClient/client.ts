@@ -121,28 +121,40 @@ export class ApiClient {
       };
   }
 
-  private async fetchWithTimeout(
+  /**
+   * One request, with the time limit running until `read` has the whole body: a server that sends headers and
+   * then stalls ends like one that never answers.
+   */
+  private async fetchWithTimeout<T>(
     url: string,
     method: string,
-    body?: unknown,
-  ): Promise<Response> {
+    body: unknown,
+    read: (response: Response) => Promise<T>,
+  ): Promise<T> {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = () => new ApiError('Request timed out', 0, ApiErrorCode.TIMEOUT);
+    const deadline = new Promise<never>((_resolve, reject) => {
+      // Rejects first, so an error made from a half-read answer never replaces the timeout.
+      timeoutId = setTimeout(() => { reject(timedOut()); controller.abort(); }, this.timeoutMs);
+    });
 
     try {
-      return await fetch(url, {
+      const answer = fetch(url, {
         method,
         headers: this.buildHeaders(method, url, body !== undefined),
         signal: controller.signal,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      });
+      }).then(read);
+      return await Promise.race([answer, deadline]);
     } catch (error) {
       if (
         error instanceof Error &&
+        !(error instanceof ApiError) &&
         (error.name === 'AbortError' ||
           error.message.toLowerCase().includes('abort'))
       ) {
-        throw new ApiError('Request timed out', 0, ApiErrorCode.TIMEOUT);
+        throw timedOut();
       }
       throw error;
     } finally {
@@ -161,22 +173,18 @@ export class ApiClient {
 
     while (attempt < maxAttempts) {
       try {
-        const response = await this.fetchWithTimeout(url, method, body);
-
-        if (!response.ok) {
-          throw await ApiError.fromResponse(response);
-        }
-
-        if (response.status === 204) {
-          return undefined as T;
-        }
+        const rawText = await this.fetchWithTimeout(url, method, body, async response => {
+          if (!response.ok) {
+            throw await ApiError.fromResponse(response);
+          }
+          return response.status === 204 ? '' : response.text();
+        });
 
         // Parse via the raw response text with a big-integer-preserving parser
         // (issue #236): core4 emits u64/u128 balances as bare JSON numbers, and
         // native `Response.json()` (JSON.parse) would truncate any value above
         // 2^53-1 before any consumer code runs. The raw decimal digits survive
         // in the response text, so we recover them losslessly as strings.
-        const rawText = await response.text();
         const payload = (
           rawText.length === 0 ? undefined : parseJsonPreservingBigInts(rawText)
         ) as unknown;
