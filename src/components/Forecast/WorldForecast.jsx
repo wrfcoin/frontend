@@ -44,7 +44,7 @@ export default function WorldForecast({ forecast, cell, nowMs }) {
         <p className="pf-world-point" data-testid="world-point">
           <WeatherIcon name="pin" size={16} />
           <span>
-            <strong>The forecast point is about {Math.round(distanceKm)} km from the place you chose{overWater ? ', over water' : ''}.</strong>{' '}
+            <strong>The forecast point is {distanceKm < 1 ? 'less than 1' : `about ${Math.round(distanceKm)}`} km from the place you chose{overWater ? ', over water' : ''}.</strong>{' '}
             The model&apos;s points are up to 28 km apart, so in mountains and on coasts the weather can differ clearly.
           </span>
         </p>

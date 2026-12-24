@@ -60,6 +60,21 @@ it('says how old a late forecast is, and that the point is over water', async ()
   expect(screen.getByTestId('world-point')).toHaveTextContent('13 km from the place you chose, over water.');
 });
 
+it.each([[0, 'less than 1 km'], [0.9, 'less than 1 km'], [1, 'about 1 km']])('writes a distance of %s km as "%s"', async (distanceKm, text) => {
+  answer(outsideUs(200, world({ point: { distanceKm, overWater: true } })));
+  await search();
+  expect(await screen.findByTestId('world-point')).toHaveTextContent(`The forecast point is ${text} from the place you chose, over water.`);
+});
+
+it('says nothing about current conditions, also when the server fails for them', async () => {
+  answer(path => (path.includes('/weather/world/') ? [200, world()] : path.includes('/weather/current/') ? [500, {}] : [404, {}]));
+  await search();
+  await screen.findByTestId('world-forecast');
+  expect(screen.getByTestId('public-forecast')).not.toHaveTextContent(/unavailable|current conditions(?!, the next 24 hours)/i);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(calls.filter(c => c.includes('/area-warnings/'))).toEqual([]);
+});
+
 it.each([
   ['too old or not there', 503, {}, /world forecast is not available right now/],
   ['an answer it cannot read', 200, { steps: 'x' }, /World forecast unavailable right now/],
