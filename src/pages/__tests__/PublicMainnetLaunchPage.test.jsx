@@ -96,8 +96,8 @@ describe('PublicMainnetLaunchPage', () => {
   });
 
   it('reserves each launch document without a link until it has a URL', () => {
-    expect(LAUNCH_DOCS.every(d => d.url === null)).toBe(true);
-    renderPage();
+    renderView({ docs: LAUNCH_DOCS.map(d => ({ ...d, url: null })) });
+    expect(screen.getByText('0 of 5 published')).toBeInTheDocument();
     const docs = screen.getByTestId('mainnet-docs');
     expect(within(docs).queryAllByRole('link')).toHaveLength(0);
     for (const d of LAUNCH_DOCS) {
@@ -106,8 +106,9 @@ describe('PublicMainnetLaunchPage', () => {
   });
 
   it('links a launch document once it has a URL', () => {
-    const docs = LAUNCH_DOCS.map((d, i) => (i === 0 ? { ...d, url: 'https://github.com/wrfcoin/core4' } : d));
+    const docs = LAUNCH_DOCS.map((d, i) => (i === 0 ? { ...d, url: 'https://github.com/wrfcoin/core4' } : { ...d, url: null }));
     renderView({ docs });
+    expect(screen.getByText('1 of 5 published')).toBeInTheDocument();
     const link = within(screen.getByTestId(`mainnet-doc-${docs[0].key}`)).getByRole('link');
     expect(link).toHaveAttribute('href', 'https://github.com/wrfcoin/core4');
     expect(screen.getByTestId(`mainnet-doc-${docs[0].key}`)).not.toHaveTextContent('Coming before launch');

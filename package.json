@@ -42,6 +42,7 @@
     "performance:storybook": "npm run storybook:generate && node scripts/storybook-performance-check.js",
     "lint": "npm run check:fabrication && eslint src --ext .js,.jsx,.ts,.tsx",
     "check:fabrication": "node scripts/check-ungated-fabrication.mjs",
+    "check:mainnet-publication": "REQUIRE_MAINNET_PUBLICATION=1 NODE_OPTIONS=--experimental-vm-modules jest --runInBand --runTestsByPath src/pages/__tests__/mainnetPublication.test.jsx",
     "check:downloads-sums": "node scripts/downloads-sha256sums.mjs --check",
     "gen:downloads-sums": "node scripts/downloads-sha256sums.mjs",
     "test:fabrication": "node --test scripts/__tests__/check-ungated-fabrication.test.mjs",
