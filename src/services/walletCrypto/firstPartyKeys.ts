@@ -17,7 +17,7 @@ export interface FirstPartyAccount {
 }
 
 export function deriveAccount(mnemonic: string, passphrase = ''): FirstPartyAccount {
-  const normalizedMnemonic = mnemonic.trim().replace(/\s+/g, ' ').normalize('NFKD');
+  const normalizedMnemonic = mnemonic.trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFKD');
   const salt = `mnemonic${passphrase.normalize('NFKD')}`;
   const bip39Seed = pbkdf2(
     sha512,

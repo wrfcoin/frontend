@@ -314,7 +314,7 @@ export function deriveHybridAccountFromMnemonic(
   passphrase = '',
   suite: HybridPqSuite = CryptoSuiteId.HybridEd25519MlDsa65,
 ): HybridPqAccount {
-  const normalizedMnemonic = mnemonic.trim().replace(/\s+/g, ' ').normalize('NFKD');
+  const normalizedMnemonic = mnemonic.trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFKD');
   const salt = `mnemonic${passphrase.normalize('NFKD')}`;
   const bip39Seed = pbkdf2(
     sha512,

@@ -26,6 +26,19 @@ describe('first-party wallet key scheme', () => {
     expect(account.address).toBe(vector.address);
   });
 
+  it('normalizes mnemonic casing and extra whitespace to match mobile parity', () => {
+    const mixedCase = `  Abandon  ${vector.mnemonic.slice('abandon '.length).replace('about', 'ABOUT')}  `;
+    const account = deriveAccount(mixedCase, vector.passphrase);
+
+    expect(bytesToHex(account.publicKey)).toBe(vector.ed25519_public_key_hex);
+    expect(account.address).toBe(vector.address);
+
+    // BIP-39 passphrase remains case-sensitive.
+    expect(deriveAccount(vector.mnemonic, 'Pass').address).not.toBe(
+      deriveAccount(vector.mnemonic, 'pass').address,
+    );
+  });
+
   it('produces a verifiable login signature rather than a fabricated token', () => {
     const account = deriveAccount(vector.mnemonic);
     const message = new TextEncoder().encode('wrfcoin-login:challenge-123');
