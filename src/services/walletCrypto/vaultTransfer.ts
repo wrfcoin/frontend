@@ -191,6 +191,7 @@ export async function signVaultTransfer(p: TransferPreview, password: string) {
     account = deriveAccount(words.mnemonic);
     words.mnemonic = '';
     if (words.address.toLowerCase() !== p.from) throw new Error('Wallet changed');
+    if (account.address.toLowerCase() !== p.from) throw new Error('Derived account does not match wallet address');
     return buildSignedTransfer({ ...p, amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce) }, account);
   } catch {
     // Never echo a crypto exception, password, mnemonic or key to UI/logs.
@@ -221,6 +222,7 @@ export async function signHybridVaultTransfer(
     pqAccount = deriveHybridAccountFromMnemonic(words.mnemonic, '', suite);
     words.mnemonic = '';
     if (words.address.toLowerCase() !== p.from) throw new Error('Wallet changed');
+    if (pqAccount.classicalAddress.toLowerCase() !== p.from) throw new Error('Derived account does not match wallet address');
     return buildHybridSignedTransfer(
       { ...p, amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce) },
       pqAccount,

@@ -309,12 +309,16 @@ export function deriveHybridAccountFromSeeds(
   };
 }
 
-export function deriveHybridAccountFromMnemonic(
+function deriveHybridAccountFromMnemonicInternal(
   mnemonic: string,
-  passphrase = '',
-  suite: HybridPqSuite = CryptoSuiteId.HybridEd25519MlDsa65,
+  passphrase: string,
+  suite: HybridPqSuite,
+  lowercaseMnemonic: boolean,
 ): HybridPqAccount {
-  const normalizedMnemonic = mnemonic.trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFKD');
+  const trimmed = mnemonic.trim();
+  const normalizedMnemonic = (lowercaseMnemonic ? trimmed.toLowerCase() : trimmed)
+    .replace(/\s+/g, ' ')
+    .normalize('NFKD');
   const salt = `mnemonic${passphrase.normalize('NFKD')}`;
   const bip39Seed = pbkdf2(
     sha512,
@@ -337,6 +341,23 @@ export function deriveHybridAccountFromMnemonic(
     edSeed.fill(0);
     pqSeed.fill(0);
   }
+}
+
+export function deriveHybridAccountFromMnemonic(
+  mnemonic: string,
+  passphrase = '',
+  suite: HybridPqSuite = CryptoSuiteId.HybridEd25519MlDsa65,
+): HybridPqAccount {
+  return deriveHybridAccountFromMnemonicInternal(mnemonic, passphrase, suite, true);
+}
+
+/** Legacy exact-case hybrid derivation for recovering pre-change mixed-case wallets. */
+export function deriveLegacyMixedCaseHybridAccountFromMnemonic(
+  mnemonic: string,
+  passphrase = '',
+  suite: HybridPqSuite = CryptoSuiteId.HybridEd25519MlDsa65,
+): HybridPqAccount {
+  return deriveHybridAccountFromMnemonicInternal(mnemonic, passphrase, suite, false);
 }
 
 /**

@@ -16,8 +16,15 @@ export interface FirstPartyAccount {
   destroy?(): void;
 }
 
-export function deriveAccount(mnemonic: string, passphrase = ''): FirstPartyAccount {
-  const normalizedMnemonic = mnemonic.trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFKD');
+function deriveAccountInternal(
+  mnemonic: string,
+  passphrase: string,
+  lowercaseMnemonic: boolean,
+): FirstPartyAccount {
+  const trimmed = mnemonic.trim();
+  const normalizedMnemonic = (lowercaseMnemonic ? trimmed.toLowerCase() : trimmed)
+    .replace(/\s+/g, ' ')
+    .normalize('NFKD');
   const salt = `mnemonic${passphrase.normalize('NFKD')}`;
   const bip39Seed = pbkdf2(
     sha512,
@@ -42,4 +49,46 @@ export function deriveAccount(mnemonic: string, passphrase = ''): FirstPartyAcco
     },
     destroy: () => { secretKey.fill(0); destroyed = true; },
   };
+}
+
+/** Canonical derivation: lowercases and collapses whitespace for mobile parity. */
+export function deriveAccount(mnemonic: string, passphrase = ''): FirstPartyAccount {
+  return deriveAccountInternal(mnemonic, passphrase, true);
+}
+
+/**
+ * Legacy exact-case derivation (pre-lowercase normalization).
+ * Use only for explicit recovery/verification of a previously saved mixed-case
+ * wallet whose address does not match the canonical lowercased derivation.
+ */
+export function deriveLegacyMixedCaseAccount(mnemonic: string, passphrase = ''): FirstPartyAccount {
+  return deriveAccountInternal(mnemonic, passphrase, false);
+}
+
+/**
+ * Derive the signer matching a previously saved wallet address.
+ * Tries the canonical lowercased derivation first, falls back to the legacy
+ * exact-case derivation only if the input contains uppercase letters and
+ * matches `expectedAddress`, and fails closed on mismatch.
+ */
+export function deriveAccountForAddress(
+  mnemonic: string,
+  expectedAddress: string,
+  passphrase = '',
+): FirstPartyAccount {
+  const target = expectedAddress.trim().toLowerCase();
+  const canonical = deriveAccount(mnemonic, passphrase);
+  if (canonical.address.toLowerCase() === target) {
+    return canonical;
+  }
+  canonical.destroy?.();
+
+  if (mnemonic !== mnemonic.toLowerCase()) {
+    const legacy = deriveLegacyMixedCaseAccount(mnemonic, passphrase);
+    if (legacy.address.toLowerCase() === target) {
+      return legacy;
+    }
+    legacy.destroy?.();
+  }
+  throw new Error('Derived account does not match the saved wallet address');
 }

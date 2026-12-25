@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import vector from '../../../../contract-fixtures/wallet-key-scheme-vector.json';
 import transferVector from '../../../../contract-fixtures/transparent-transfer-auth-vector.json';
 import transferVector777 from '../../../../contract-fixtures/transparent-transfer-auth-vector-777.json';
-import { bytesToHex, deriveAccount } from '../firstPartyKeys';
+import { bytesToHex, deriveAccount, deriveAccountForAddress, deriveLegacyMixedCaseAccount } from '../firstPartyKeys';
 import { buildSignedTransfer, transparentTransferMessage } from '../transferPayload';
 
 const hexToBytes = (hex: string): Uint8Array =>
@@ -37,6 +37,34 @@ describe('first-party wallet key scheme', () => {
     expect(deriveAccount(vector.mnemonic, 'Pass').address).not.toBe(
       deriveAccount(vector.mnemonic, 'pass').address,
     );
+  });
+
+  it('recovers a pre-change mixed-case wallet via legacy exact-case derivation and refuses mismatches', () => {
+    const mixedCase = `Abandon ${vector.mnemonic.slice('abandon '.length).replace('about', 'ABOUT')}`;
+    const canonical = deriveAccount(mixedCase, vector.passphrase);
+    const legacy = deriveLegacyMixedCaseAccount(mixedCase, vector.passphrase);
+
+    // Pre-change exact-case derivation yields a distinct key/address.
+    expect(legacy.address).not.toBe(canonical.address);
+    expect(canonical.address).toBe(vector.address);
+
+    // Explicit recovery matches both canonical and legacy saved addresses.
+    const recoveredCanonical = deriveAccountForAddress(mixedCase, canonical.address, vector.passphrase);
+    expect(recoveredCanonical.address).toBe(canonical.address);
+    expect(bytesToHex(recoveredCanonical.publicKey)).toBe(bytesToHex(canonical.publicKey));
+
+    const recoveredLegacy = deriveAccountForAddress(mixedCase, legacy.address, vector.passphrase);
+    expect(recoveredLegacy.address).toBe(legacy.address);
+    expect(bytesToHex(recoveredLegacy.publicKey)).toBe(bytesToHex(legacy.publicKey));
+
+    // Unmatched expected address fails closed.
+    expect(() => deriveAccountForAddress(mixedCase, `0x${'1'.repeat(40)}`, vector.passphrase)).toThrow(
+      'Derived account does not match the saved wallet address',
+    );
+    canonical.destroy?.();
+    legacy.destroy?.();
+    recoveredCanonical.destroy?.();
+    recoveredLegacy.destroy?.();
   });
 
   it('produces a verifiable login signature rather than a fabricated token', () => {
