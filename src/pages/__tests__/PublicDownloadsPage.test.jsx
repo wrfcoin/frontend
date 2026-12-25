@@ -111,10 +111,20 @@ it('treats a published flag without a verifiable hash or commit as not published
   const parsed = parseManifest({
     release: 'testnet-r21',
     artifacts: [
-      { id: 'android-apk', kind: 'file', url: 'https://x/y.apk', sha256: 'TBD', published: true },
-      { id: 'cli-linux-x86_64', kind: 'file', url: 'https://x/z.tar.gz', sha256: 'abc123', published: true },
+      { id: 'android-apk', kind: 'file', url: 'https://wrfcoin.com/downloads/y.apk', sha256: 'TBD', published: true },
+      { id: 'cli-linux-x86_64', kind: 'file', url: 'https://wrfcoin.com/downloads/z.tar.gz', sha256: 'abc123', published: true },
       { id: 'node-source', kind: 'git', commit: '', published: true },
-      { id: 'ok', kind: 'file', url: 'https://x/ok.bin', size: 1536, sha256: APK_SHA.toUpperCase(), published: true },
+      { id: 'ok', kind: 'file', url: 'https://wrfcoin.com/downloads/ok.bin', size: 1536, sha256: APK_SHA.toUpperCase(), published: true },
+      { id: 'same-origin', kind: 'file', url: '/downloads/ok.bin', size: 10, sha256: APK_SHA, published: true },
+      { id: 'js-url', kind: 'file', url: 'javascript:alert(1)', size: 10, sha256: APK_SHA, published: true },
+      { id: 'data-url', kind: 'file', url: 'data:text/html,hi', size: 10, sha256: APK_SHA, published: true },
+      { id: 'http-url', kind: 'file', url: 'http://wrfcoin.com/downloads/ok.bin', size: 10, sha256: APK_SHA, published: true },
+      { id: 'evil-host', kind: 'file', url: 'https://evil.example/ok.bin', size: 10, sha256: APK_SHA, published: true },
+      { id: 'evil-gh', kind: 'file', url: 'https://github.com/other/repo/releases/download/v1/x.bin', size: 10, sha256: APK_SHA, published: true },
+      { id: 'traversal', kind: 'file', url: '/downloads/../secret', size: 10, sha256: APK_SHA, published: true },
+      { id: 'userinfo', kind: 'file', url: 'https://user:pass@wrfcoin.com/downloads/ok.bin', size: 10, sha256: APK_SHA, published: true },
+      { id: 'float-size', kind: 'file', url: 'https://wrfcoin.com/downloads/f.bin', size: 12.5, sha256: APK_SHA, published: true },
+      { id: 'unsafe-size', kind: 'file', url: 'https://wrfcoin.com/downloads/u.bin', size: Number.MAX_SAFE_INTEGER + 1, sha256: APK_SHA, published: true },
       { id: 'dup', kind: 'file', published: false }, { id: 'dup', kind: 'file', published: false },
       { kind: 'file', published: true }, 'junk', null,
     ],
@@ -125,8 +135,20 @@ it('treats a published flag without a verifiable hash or commit as not published
     ['cli-linux-x86_64', false, null],
     ['node-source', false, null],
     ['ok', true, APK_SHA],
+    ['same-origin', true, APK_SHA],
+    ['js-url', false, null],
+    ['data-url', false, null],
+    ['http-url', false, null],
+    ['evil-host', false, null],
+    ['evil-gh', false, null],
+    ['traversal', false, null],
+    ['userinfo', false, null],
+    ['float-size', true, APK_SHA],
+    ['unsafe-size', true, APK_SHA],
     ['dup', false, null],
   ]);
+  expect(parsed.artifacts.find(a => a.id === 'float-size').size).toBeNull();
+  expect(parsed.artifacts.find(a => a.id === 'unsafe-size').size).toBeNull();
   expect(formatBytes(1536)).toBe('2 KB');
   expect(formatBytes(50532114)).toBe('48.2 MB');
   expect(formatBytes(null)).toBeNull();
