@@ -160,7 +160,10 @@ class WalletManager {
     if (!this.validateMnemonicPhrase(mnemonic)) {
       throw new Error('Invalid mnemonic phrase');
     }
-    const account = deriveAccountForAddress(mnemonic, expectedAddress, passphrase);
+    if (passphrase !== '') {
+      throw new Error('The first-party wallet scheme requires the empty BIP-39 passphrase');
+    }
+    const account = deriveAccountForAddress(mnemonic, expectedAddress);
     const address = account.address;
     const publicKey = bytesToHex(account.publicKey);
     account.destroy?.();

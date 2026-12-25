@@ -361,6 +361,35 @@ export function deriveLegacyMixedCaseHybridAccountFromMnemonic(
 }
 
 /**
+ * Derive the hybrid signer matching a previously saved classical wallet address.
+ * Tries the canonical lowercased derivation first, falls back to exact-case
+ * only when the mnemonic contains uppercase letters and matches `expectedAddress`,
+ * and fails closed on mismatch.
+ */
+export function deriveHybridAccountForAddress(
+  mnemonic: string,
+  expectedAddress: string,
+  passphrase = '',
+  suite: HybridPqSuite = CryptoSuiteId.HybridEd25519MlDsa65,
+): HybridPqAccount {
+  const target = expectedAddress.trim().toLowerCase();
+  const canonical = deriveHybridAccountFromMnemonic(mnemonic, passphrase, suite);
+  if (canonical.classicalAddress.toLowerCase() === target) {
+    return canonical;
+  }
+  canonical.destroy();
+
+  if (mnemonic !== mnemonic.toLowerCase()) {
+    const legacy = deriveLegacyMixedCaseHybridAccountFromMnemonic(mnemonic, passphrase, suite);
+    if (legacy.classicalAddress.toLowerCase() === target) {
+      return legacy;
+    }
+    legacy.destroy();
+  }
+  throw new Error('Derived account does not match the saved wallet address');
+}
+
+/**
  * Strict dual-verify for hybrid Ed25519 + ML-DSA-65 (`0x10`) or ML-DSA-87 (`0x11`).
  * Both halves MUST verify; stripping or tampering either half returns `false`.
  */

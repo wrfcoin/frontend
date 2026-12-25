@@ -23,6 +23,7 @@ await jest.unstable_mockModule('../../walletVault', () => ({
 }));
 await jest.unstable_mockModule('../firstPartyKeys', () => ({
   deriveAccount: () => ({ address: from, publicKey: new Uint8Array(32), sign: () => new Uint8Array(64) }),
+  deriveAccountForAddress: () => ({ address: from, publicKey: new Uint8Array(32), sign: () => new Uint8Array(64) }),
   bytesToHex: () => 'mock',
 }));
 await jest.unstable_mockModule('../deviceKeyStore', () => ({
@@ -31,6 +32,7 @@ await jest.unstable_mockModule('../deviceKeyStore', () => ({
 }));
 await jest.unstable_mockModule('../pqHybrid', () => ({
   deriveHybridAccountFromMnemonic: () => ({ classicalAddress: from, destroy: jest.fn() }),
+  deriveHybridAccountForAddress: () => ({ classicalAddress: from, destroy: jest.fn() }),
   buildHybridSignedTransfer: () => ({ tagged_key_auth: {} }),
 }));
 const { submitVaultTransfer, previewVaultTransfer, BALANCE_CHANGED_MESSAGE } = await import('../vaultTransfer');
