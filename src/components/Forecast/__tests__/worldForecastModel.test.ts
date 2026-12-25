@@ -60,6 +60,10 @@ it('gives no total and no high for a day with a missing value', () => {
 it('writes rain and wind', () => {
   expect([null, 0, 0.06, 0.1, 9.94, 12.4, -1, NaN, Infinity].map(rainText)).toEqual(['—', '0 mm', '0 mm', '0.1 mm', '9.9 mm', '12 mm', '—', '—', '—']);
   expect(windText({ windKmh: 12.4, windFromDegrees: 350 })).toBe('N 12 km/h');
+  expect(windText({ windKmh: 12.4, windFromDegrees: 0 })).toBe('N 12 km/h');
+  expect(windText({ windKmh: 12.4, windFromDegrees: 360 })).toBe('N 12 km/h');
+  expect(windText({ windKmh: 12.4, windFromDegrees: -90 })).toBe('12 km/h');
+  expect(windText({ windKmh: 12.4, windFromDegrees: 361 })).toBe('12 km/h');
   expect(windText({ windKmh: 12.4, windFromDegrees: null })).toBe('12 km/h');
   expect(windText({ windKmh: 12.4, windFromDegrees: NaN })).toBe('12 km/h');
   expect(windText({ windKmh: null, windFromDegrees: null })).toBe('—');
@@ -73,6 +77,8 @@ it('handles malformed cell in placeClock', () => {
 
 it('refuses an answer in another shape', () => {
   expect(readWorldForecast(forecast)).toBe(forecast);
+  expect(readWorldForecast({ ...forecast, ageHours: 0, steps: [step(3, { windFromDegrees: 0 })] })).not.toBeNull();
+  expect(readWorldForecast({ ...forecast, ageHours: 0, steps: [step(3, { windFromDegrees: 360 })] })).not.toBeNull();
   const badCases = [
     null,
     {},
@@ -86,6 +92,8 @@ it('refuses an answer in another shape', () => {
     { ...forecast, steps: [step(3, { temperatureC: NaN })] },
     { ...forecast, steps: [step(3, { temperatureC: '10' as unknown as number })] },
     { ...forecast, steps: [step(3, { windKmh: -2 })] },
+    { ...forecast, steps: [step(3, { windFromDegrees: -90 })] },
+    { ...forecast, steps: [step(3, { windFromDegrees: 361 })] },
     { ...forecast, steps: [step(3, { rainMm: -0.5 })] },
     { ...forecast, steps: [step(3, { windFromDegrees: Infinity })] },
   ];

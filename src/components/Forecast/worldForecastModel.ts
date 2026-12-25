@@ -74,9 +74,10 @@ export function rainText(mm: number | null): string {
 
 export function windText(step: Pick<WorldStep, 'windKmh' | 'windFromDegrees'>): string {
   if (step.windKmh === null || !Number.isFinite(step.windKmh) || step.windKmh < 0) return DASH;
-  const from = step.windFromDegrees === null || !Number.isFinite(step.windFromDegrees)
+  const bearing = step.windFromDegrees;
+  const from = bearing === null || !Number.isFinite(bearing) || bearing < 0 || bearing > 360
     ? ''
-    : `${COMPASS[Math.round(step.windFromDegrees / 45) % 8]} `;
+    : `${COMPASS[Math.round(bearing / 45) % 8]} `;
   return `${from}${Math.round(step.windKmh)} km/h`;
 }
 
@@ -142,6 +143,7 @@ export function runLabel(runTime: string): string {
 }
 
 const nullableFinite = (v: unknown): v is number | null => v === null || (typeof v === 'number' && Number.isFinite(v));
+const validBearing = (v: unknown): v is number | null => nullableFinite(v) && (v === null || (v >= 0 && v <= 360));
 
 /** A shape this page can show, or null. */
 export function readWorldForecast(data: unknown): WorldForecast | null {
@@ -153,7 +155,7 @@ export function readWorldForecast(data: unknown): WorldForecast | null {
     && Array.isArray(f.steps) && f.steps.every(s => s && typeof s.validTime === 'string' && Number.isFinite(Date.parse(s.validTime))
       && nullableFinite(s.temperatureC)
       && nullableFinite(s.windKmh) && (s.windKmh === null || s.windKmh >= 0)
-      && nullableFinite(s.windFromDegrees)
+      && validBearing(s.windFromDegrees)
       && nullableFinite(s.rainMm) && (s.rainMm === null || s.rainMm >= 0));
   return ok ? f : null;
 }
