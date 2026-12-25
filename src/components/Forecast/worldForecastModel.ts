@@ -39,7 +39,8 @@ export interface PlaceClock { zone: string | null; offset: number; at: (ms: numb
 
 /** `at` gives a Date whose UTC fields are the time at the place, so summer time changes are followed. */
 export function placeClock(cell: string, timeZone: string | null | undefined): PlaceClock {
-  const offset = Math.round(Number(cell.split(',')[1]) / 15) + 0;
+  const lon = Number(cell?.split(',')[1]);
+  const offset = Number.isFinite(lon) ? Math.round(lon / 15) + 0 : 0;
   if (timeZone) {
     try {
       const format = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
@@ -59,21 +60,23 @@ export function clockNote({ zone, offset }: PlaceClock): string {
     : `Times follow the sun at this place (UTC${offset < 0 ? '−' : '+'}${Math.abs(offset)}); the clocks there can differ.`;
 }
 
-const present = (values: (number | null)[]): number[] => values.filter((v): v is number => v !== null);
+const present = (values: (number | null)[]): number[] => values.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
 const pad = (n: number) => String(n).padStart(2, '0');
 /** 4.5 is "04:30"; a step can reach a little into the next day, which is cut here. */
 const hourText = (h: number) => { const v = Math.min(24, Math.max(0, h)); return `${pad(Math.floor(v))}:${pad(Math.round((v % 1) * 60))}`; };
 const whole = (v: number) => Math.round(v) + 0;
 
 export function rainText(mm: number | null): string {
-  if (mm === null) return DASH;
+  if (mm === null || !Number.isFinite(mm) || mm < 0) return DASH;
   if (mm < 0.1) return '0 mm';
   return mm < 10 ? `${mm.toFixed(1)} mm` : `${Math.round(mm)} mm`;
 }
 
 export function windText(step: Pick<WorldStep, 'windKmh' | 'windFromDegrees'>): string {
-  if (step.windKmh === null) return DASH;
-  const from = step.windFromDegrees === null ? '' : `${COMPASS[Math.round(step.windFromDegrees / 45) % 8]} `;
+  if (step.windKmh === null || !Number.isFinite(step.windKmh) || step.windKmh < 0) return DASH;
+  const from = step.windFromDegrees === null || !Number.isFinite(step.windFromDegrees)
+    ? ''
+    : `${COMPASS[Math.round(step.windFromDegrees / 45) % 8]} `;
   return `${from}${Math.round(step.windKmh)} km/h`;
 }
 
@@ -138,10 +141,19 @@ export function runLabel(runTime: string): string {
   return `${at.getUTCDate()} ${MONTH[at.getUTCMonth()]}, ${pad(at.getUTCHours())}:00 UTC`;
 }
 
+const nullableFinite = (v: unknown): v is number | null => v === null || (typeof v === 'number' && Number.isFinite(v));
+
 /** A shape this page can show, or null. */
 export function readWorldForecast(data: unknown): WorldForecast | null {
   const f = data as WorldForecast | null;
-  const ok = f && typeof f.runTime === 'string' && Number.isFinite(Date.parse(f.runTime)) && Number.isFinite(f.ageHours)
-    && Number.isFinite(f.point?.distanceKm) && Array.isArray(f.steps) && f.steps.every(s => Number.isFinite(Date.parse(s?.validTime)));
+  const ok = f && typeof f.runTime === 'string' && Number.isFinite(Date.parse(f.runTime))
+    && Number.isFinite(f.ageHours) && f.ageHours >= 0
+    && typeof f.old === 'boolean'
+    && Number.isFinite(f.point?.distanceKm) && f.point.distanceKm >= 0
+    && Array.isArray(f.steps) && f.steps.every(s => s && typeof s.validTime === 'string' && Number.isFinite(Date.parse(s.validTime))
+      && nullableFinite(s.temperatureC)
+      && nullableFinite(s.windKmh) && (s.windKmh === null || s.windKmh >= 0)
+      && nullableFinite(s.windFromDegrees)
+      && nullableFinite(s.rainMm) && (s.rainMm === null || s.rainMm >= 0));
   return ok ? f : null;
 }
