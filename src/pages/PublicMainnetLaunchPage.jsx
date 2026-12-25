@@ -141,7 +141,7 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
         </p>
       </WrfCard>
 
-      <WrfCard component="section" aria-label="Launch documents" className="fc-section" header={<div className="fc-section-head"><h2>Launch documents</h2><span className="fc-count">Published before launch</span></div>}>
+      <WrfCard component="section" aria-label="Launch documents" className="fc-section" header={<div className="fc-section-head"><h2>Launch documents</h2><span className="fc-count">{docs.filter(doc => doc.url).length} of {docs.length} published</span></div>}>
         <ul className="ml-docs" data-testid="mainnet-docs">
           {docs.map(doc => (
             <li key={doc.key} data-testid={`mainnet-doc-${doc.key}`}>

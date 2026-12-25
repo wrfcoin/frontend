@@ -54,12 +54,12 @@ it('/mainnet does not call this site\'s numbers testnet numbers', () => {
 
 it('the leaderboard does not say that bonded nodes are paid on mainnet', async () => {
   const { NODE_PAYMENT_NOTICE } = await import('../../utils/roleEarnings');
-  expect(NODE_PAYMENT_NOTICE).toBe('Node service payments are not enabled at launch.');
+  expect(NODE_PAYMENT_NOTICE).toBe('Mainnet settlement starts at block 2. A bond alone does not guarantee a payout. Check your service receipts and settlement history.');
 });
 
 it('does not promise a payment per settlement epoch for a mainnet bond', async () => {
   await open(pages.Nodes, 200);
   const ladder = screen.getByTestId('nodes-ladder');
-  expect(ladder).toHaveTextContent('Node service payments are not enabled at launch.');
+  expect(ladder).toHaveTextContent('Mainnet settlement starts at block 2. A bond alone does not guarantee a payout. Check your service receipts and settlement history.');
   expect(ladder).not.toHaveTextContent('paid each settlement epoch');
 });

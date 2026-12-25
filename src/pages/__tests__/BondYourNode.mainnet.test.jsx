@@ -18,12 +18,12 @@ test('mainnet guide and status make no promise of node payments', async () => {
     render(<MemoryRouter><BondYourNode bonded={{ status: 'ok', epoch: 11, nodes }} /></MemoryRouter>);
     const guide = screen.getByTestId('bond-your-node');
     expect(guide).not.toHaveTextContent(/is paid for an epoch|wallet that will be paid|Ask for a bond grant/);
-    expect(guide).toHaveTextContent('Node service payments are not enabled at launch');
+    expect(guide).toHaveTextContent('A bond alone does not guarantee a payout');
     fireEvent.change(screen.getByLabelText('Check your node'), { target: { value: 'node-1a2b3c4d' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check' }));
     const verdict = await screen.findByTestId('bond-verdict');
     expect(verdict).toHaveTextContent('Bonded');
-    expect(verdict).toHaveTextContent('Node service payments are not enabled at launch');
+    expect(verdict).toHaveTextContent('A bond alone does not guarantee a payout');
     expect(verdict).not.toHaveTextContent('is paid for an epoch');
   } finally {
     globalThis.fetch = previous;
