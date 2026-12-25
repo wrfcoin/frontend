@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { GATED_WORKFLOWS, globToRegExp, matchesPaths, parsePullRequestPaths, shouldRun } from "./pr-gate.mjs";
 
 const wf = (n) => readFileSync(new URL(`../workflows/${n}`, import.meta.url), "utf8");
@@ -27,6 +27,20 @@ test("docs-only change expects only the fabrication ratchet; src change expects 
   for (const f of ["README.md", "docs/x.md"])
     for (const n of GATED_WORKFLOWS) assert.equal(shouldRun(wf(n), [f]).run, n === "fabrication-ratchet.yml", `${n} ${f}`);
   for (const n of GATED_WORKFLOWS) assert.equal(shouldRun(wf(n), ["src/app/x.ts"]).run, true, n);
+});
+
+test("every contract fixture alone triggers Jest unit tests", () => {
+  const fixturesDir = new URL("../../contract-fixtures/", import.meta.url);
+  const fixtures = readdirSync(fixturesDir).sort();
+  assert.ok(fixtures.length > 0, "expected contract-fixtures/ to be non-empty");
+  for (const name of fixtures) {
+    assert.equal(
+      shouldRun(wf("test.yml"), [`contract-fixtures/${name}`]).run,
+      true,
+      `contract-fixtures/${name} must trigger test.yml`,
+    );
+  }
+  assert.equal(shouldRun(wf("test.yml"), ["README.md"]).run, false);
 });
 
 test("narrow filters are respected", () => {

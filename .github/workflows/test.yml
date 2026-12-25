@@ -53,6 +53,7 @@ on:
       # Any source change can break a test, so this is deliberately broad —
       # broader than typecheck.yml, which only matches .ts/.tsx.
       - "src/**"
+      - "contract-fixtures/**"
       - "jest.config.cjs"
       - "scripts/test-jest-discovery.mjs"
       - "package.json"
