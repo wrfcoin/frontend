@@ -1,8 +1,8 @@
 import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork, type NetworkId } from '../../config/network';
-import { deriveAccount } from './firstPartyKeys';
+import { deriveAccountForAddress } from './firstPartyKeys';
 import {
   buildHybridSignedTransfer,
-  deriveHybridAccountFromMnemonic,
+  deriveHybridAccountForAddress,
   type HybridPqAccount,
   type HybridPqSuite,
 } from './pqHybrid';
@@ -184,13 +184,14 @@ export async function signVaultTransfer(p: TransferPreview, password: string) {
   if (p.networkId === 'mainnet') await assertReviewedQuoteStillHolds(p);
   if (readVault()?.address.toLowerCase() !== p.from) throw new Error('Wallet changed; review again');
   let words: Awaited<ReturnType<typeof unlockVault>> | null = null;
-  let account: ReturnType<typeof deriveAccount> | null = null;
+  let account: ReturnType<typeof deriveAccountForAddress> | null = null;
   try {
     words = await unlockVault(password);
     password = '';
-    account = deriveAccount(words.mnemonic);
-    words.mnemonic = '';
     if (words.address.toLowerCase() !== p.from) throw new Error('Wallet changed');
+    account = deriveAccountForAddress(words.mnemonic, p.from);
+    words.mnemonic = '';
+    if (account.address.toLowerCase() !== p.from) throw new Error('Derived account does not match wallet address');
     return buildSignedTransfer({ ...p, amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce) }, account);
   } catch {
     // Never echo a crypto exception, password, mnemonic or key to UI/logs.
@@ -218,9 +219,10 @@ export async function signHybridVaultTransfer(
   let pqAccount: HybridPqAccount | null = null;
   try {
     words = await unlockVault(password);
-    pqAccount = deriveHybridAccountFromMnemonic(words.mnemonic, '', suite);
-    words.mnemonic = '';
     if (words.address.toLowerCase() !== p.from) throw new Error('Wallet changed');
+    pqAccount = deriveHybridAccountForAddress(words.mnemonic, p.from, '', suite);
+    words.mnemonic = '';
+    if (pqAccount.classicalAddress.toLowerCase() !== p.from) throw new Error('Derived account does not match wallet address');
     return buildHybridSignedTransfer(
       { ...p, amountBaseUnits: BigInt(p.amountBaseUnits), nonce: BigInt(p.nonce) },
       pqAccount,

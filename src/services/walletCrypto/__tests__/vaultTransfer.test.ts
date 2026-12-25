@@ -4,13 +4,21 @@ import { webcrypto } from 'node:crypto';
 import vector from '../../../../contract-fixtures/transparent-transfer-auth-vector-777.json';
 import { installWebLocks, createWebLocksStub } from '../../__fixtures__/webLocksStub';
 import { saveVault } from '../../walletVault';
-import { deriveAccount } from '../firstPartyKeys';
+import { bytesToHex, deriveAccount, deriveLegacyMixedCaseAccount } from '../firstPartyKeys';
+import {
+  CryptoSuiteId,
+  deriveLegacyMixedCaseHybridAccountFromMnemonic,
+  taggedDebitMessage,
+  verifyHybridTaggedSignature,
+} from '../pqHybrid';
+import { transparentTransferMessage } from '../transferPayload';
+import { walletManager } from '../../../utils/walletUtils';
 
 (globalThis as any).__VITE_ENV__ = { VITE_WRFCOIN_CHAIN_ID: '777' };
 const features = { walletSend: true };
 await jest.unstable_mockModule('../../../config/features', () => ({ FEATURES: features }));
 const { beginSend, readPendingSend } = await import('../pendingSend');
-const { signVaultTransfer, submitVaultTransfer, validatePreview, previewVaultTransfer, QUOTE_CHANGED_MESSAGE, BALANCE_CHANGED_MESSAGE } = await import('../vaultTransfer');
+const { signVaultTransfer, signHybridVaultTransfer, submitVaultTransfer, validatePreview, previewVaultTransfer, QUOTE_CHANGED_MESSAGE, BALANCE_CHANGED_MESSAGE } = await import('../vaultTransfer');
 Object.defineProperty(globalThis.crypto, 'subtle', { value: webcrypto.subtle, configurable: true });
 let restore: () => void;
 beforeAll(() => { restore = installWebLocks(createWebLocksStub()); });
@@ -48,6 +56,68 @@ it('released signers cannot sign again', () => {
   account.destroy!();
   expect(() => account.sign(new Uint8Array([1]))).toThrow('released');
 });
+it('signs recovered legacy mixed-case wallets on classical and hybrid paths and refuses unrelated addresses or passphrases', async () => {
+  const mixedCase = `Abandon ${vector.signer.mnemonic.slice('abandon '.length).replace('about', 'ABOUT')}`;
+  const legacyClassical = deriveLegacyMixedCaseAccount(mixedCase);
+  const legacyHybrid = deriveLegacyMixedCaseHybridAccountFromMnemonic(
+    mixedCase,
+    '',
+    CryptoSuiteId.HybridEd25519MlDsa65,
+  );
+  const legacyAddr = legacyClassical.address.toLowerCase();
+  expect(legacyHybrid.classicalAddress.toLowerCase()).toBe(legacyAddr);
+  expect(legacyAddr).not.toBe(vector.case.from);
+
+  // Non-empty recovery passphrase is rejected (vault signers only use empty passphrase).
+  await expect(walletManager.recoverWalletForAddress(mixedCase, legacyAddr, 'secret')).rejects.toThrow(
+    'The first-party wallet scheme requires the empty BIP-39 passphrase',
+  );
+
+  // Explicit recovery succeeds for the matching legacy address.
+  const recovered = await walletManager.recoverWalletForAddress(mixedCase, legacyAddr);
+  expect(recovered.address.toLowerCase()).toBe(legacyAddr);
+
+  // Save recovered legacy wallet into the vault and sign via BOTH paths.
+  localStorage.clear();
+  await saveVault(recovered.mnemonic!, recovered.address, 'public test password');
+  const legacyPreview = { ...p, from: legacyAddr } as const;
+
+  const classicalBody = await signVaultTransfer(legacyPreview, 'public test password');
+  expect(classicalBody.auth_pubkey).toBe(bytesToHex(legacyClassical.publicKey));
+  expect(classicalBody.from).toBe(legacyAddr);
+
+  const hybridBody = await signHybridVaultTransfer(
+    legacyPreview,
+    'public test password',
+    CryptoSuiteId.HybridEd25519MlDsa65,
+  );
+  expect(hybridBody.tagged_key_auth.public_key).toBe(bytesToHex(legacyHybrid.taggedPublicKey));
+  const hybridSig = Uint8Array.from(
+    hybridBody.tagged_key_auth.signature.match(/.{2}/g)!.map(b => Number.parseInt(b, 16)),
+  );
+  const preimage = taggedDebitMessage(
+    CryptoSuiteId.HybridEd25519MlDsa65,
+    transparentTransferMessage({
+      ...legacyPreview,
+      amountBaseUnits: BigInt(legacyPreview.amountBaseUnits),
+      nonce: BigInt(legacyPreview.nonce),
+    }),
+  );
+  expect(verifyHybridTaggedSignature(legacyHybrid.taggedPublicKey, preimage, hybridSig)).toBe(true);
+
+  // An unrelated saved address fails closed on both signing paths.
+  const unrelatedAddr = `0x${'2'.repeat(40)}`;
+  localStorage.clear();
+  await saveVault(mixedCase, unrelatedAddr, 'public test password');
+  const unrelatedPreview = { ...p, from: unrelatedAddr } as const;
+  await expect(signVaultTransfer(unrelatedPreview, 'public test password')).rejects.toThrow('Unable to sign');
+  await expect(
+    signHybridVaultTransfer(unrelatedPreview, 'public test password', CryptoSuiteId.HybridEd25519MlDsa65),
+  ).rejects.toThrow('Unable to sign');
+
+  legacyClassical.destroy?.();
+  legacyHybrid.destroy();
+}, 30000);
 it('reads the same-origin quote and balance and submits only the signed body once', async () => {
   const fetch = jest.fn<typeof globalThis.fetch>();
   globalThis.fetch = fetch;

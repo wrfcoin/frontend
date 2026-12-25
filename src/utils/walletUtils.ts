@@ -7,7 +7,7 @@
 
 import { ethers, Mnemonic } from 'ethers';
 import CryptoUtils from '../services/cryptoUtils';
-import { bytesToHex, deriveAccount } from '../services/walletCrypto/firstPartyKeys';
+import { bytesToHex, deriveAccount, deriveAccountForAddress } from '../services/walletCrypto/firstPartyKeys';
 import { createLogger } from './logger';
 import { wrapError } from './errorUtils';
 
@@ -115,7 +115,8 @@ class WalletManager {
     }
 
     try {
-      const account = deriveAccount(mnemonic);
+      const normalizedMnemonic = mnemonic.trim().toLowerCase().replace(/\s+/g, ' ');
+      const account = deriveAccount(normalizedMnemonic);
       const address = account.address;
       const publicKey = bytesToHex(account.publicKey);
       account.destroy?.();
@@ -125,7 +126,7 @@ class WalletManager {
         address: address,
         publicKey: publicKey,
         derivationPath: 'SLIP-0010 master (no child path)',
-        mnemonic: mnemonic,
+        mnemonic: normalizedMnemonic,
         imported: true,
         keyScheme: 'ed25519-slip10-master-v1',
         accounts: [
@@ -144,6 +145,48 @@ class WalletManager {
       log.error('Error creating wallet:', error instanceof Error ? error.message : String(error));
       throw wrapError('Failed to create wallet from mnemonic', error);
     }
+  }
+
+  /**
+   * Recover a previously saved wallet against its expected address, falling
+   * back to legacy exact-case derivation only when the phrase contains
+   * uppercase letters and matches `expectedAddress`. Fails closed on mismatch.
+   */
+  async recoverWalletForAddress(
+    mnemonic: string,
+    expectedAddress: string,
+    passphrase: string = '',
+  ): Promise<WalletInfo> {
+    if (!this.validateMnemonicPhrase(mnemonic)) {
+      throw new Error('Invalid mnemonic phrase');
+    }
+    if (passphrase !== '') {
+      throw new Error('The first-party wallet scheme requires the empty BIP-39 passphrase');
+    }
+    const account = deriveAccountForAddress(mnemonic, expectedAddress);
+    const address = account.address;
+    const publicKey = bytesToHex(account.publicKey);
+    account.destroy?.();
+
+    const walletInfo: WalletInfo = {
+      sessionId: this.sessionId,
+      address,
+      publicKey,
+      derivationPath: 'SLIP-0010 master (no child path)',
+      mnemonic: mnemonic.trim().replace(/\s+/g, ' '),
+      imported: true,
+      keyScheme: 'ed25519-slip10-master-v1',
+      accounts: [
+        {
+          index: 0,
+          address,
+          publicKey,
+          derivationPath: 'SLIP-0010 master (no child path)',
+        },
+      ],
+    };
+    this.currentWallet = walletInfo;
+    return walletInfo;
   }
 
   /** The decided master-only scheme has no additional-address derivation. */
