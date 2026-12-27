@@ -11,7 +11,7 @@ import { readVault, unlockVault } from '../walletVault';
 import {
   CryptoSuiteId,
   buildClassicalToHybridUpgradePayload,
-  deriveHybridAccountFromMnemonic,
+  deriveHybridAccountForAddress,
   type HybridPqAccount,
   type HybridPqSuite,
 } from './pqHybrid';
@@ -119,7 +119,7 @@ export async function submitTaggedKeyUpgrade(
   let payload;
   try {
     words = await unlockVault(password);
-    account = deriveHybridAccountFromMnemonic(words.mnemonic, '', suite);
+    account = deriveHybridAccountForAddress(words.mnemonic, owner, '', suite);
     words.mnemonic = '';
     if (
       words.address.toLowerCase() !== owner ||

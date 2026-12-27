@@ -2,7 +2,7 @@ import { WRFCOIN_CHAIN_ID, WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../.
 import { readVault, unlockVault } from '../walletVault';
 import { ApiClient } from '../apiClient/client';
 import { toStationAlias, isStationAlias } from '../../utils/stationAlias';
-import { bytesToHex, deriveAccount } from './firstPartyKeys';
+import { bytesToHex, deriveAccountForAddress, type FirstPartyAccount } from './firstPartyKeys';
 import { isCanonicalSubmitterPubkey, signTyped, type SubmitterKeyFields } from './s10Signing';
 
 /**
@@ -86,10 +86,10 @@ export async function signSubmitterKeyAction(r: SubmitterKeyRequest, password: s
     throw new Error('The wallet saved in this browser is not this station\'s owner.');
   }
   let words: Awaited<ReturnType<typeof unlockVault>> | null = null;
-  let account: ReturnType<typeof deriveAccount> | null = null;
+  let account: FirstPartyAccount | null = null;
   try {
     words = await unlockVault(password);
-    account = deriveAccount(words.mnemonic);
+    account = deriveAccountForAddress(words.mnemonic, f.ownerAddress);
     words.mnemonic = '';
     if (account.address.toLowerCase() !== f.ownerAddress) throw new Error('Wallet changed');
     // The owner key can already submit; approving it as its own relay would only burn a nonce.

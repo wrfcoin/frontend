@@ -9,7 +9,7 @@ import { getSecureWallet } from '../secureWalletStorage.ts';
 import { isOldWalletRecord } from '../oldWalletRecord.ts';
 import { hasVaultRecord, readVault, isPasswordSaltedLegacyRecord, LEGACY_PASSWORD_WALLET_NOTICE } from '../walletVault.ts';
 import { walletService } from '../apiClient/index.ts';
-import { deriveAccount, bytesToHex } from '../walletCrypto/firstPartyKeys.ts';
+import { deriveAccount, deriveAccountForAddress, bytesToHex } from '../walletCrypto/firstPartyKeys.ts';
 import { genericMessageSigningBytes } from '../walletCrypto/genericMessage.ts';
 import {
   assertEd25519LoginChallenge,
@@ -22,6 +22,15 @@ function legacyNotice(walletData, signingAccount, account) {
   if (signingAccount && signingAccount.address.toLowerCase() === String(account).toLowerCase()) return undefined;
   if (isPasswordSaltedLegacyRecord(walletData)) return LEGACY_PASSWORD_WALLET_NOTICE;
   return 'Legacy wallets are receive-only. Back up and explicitly migrate to the ed25519 wallet scheme to send.';
+}
+
+/** The signer for the saved address, also for a phrase saved with capital letters. Any other wallet stays receive-only. */
+function signerFor({ mnemonic, address, passphrase }) {
+  try {
+    return deriveAccountForAddress(mnemonic, String(address), passphrase || '');
+  } catch {
+    return deriveAccount(mnemonic, passphrase || '');
+  }
 }
 
 export const NFT_CREATE_DOMAIN = 'wrfcoin_nft_create_v1';
@@ -83,7 +92,7 @@ export class CustomWalletProvider extends BaseWalletProvider {
         // Set current wallet in manager
         this.walletManager.currentWallet = walletData;
         this.signingAccount = walletData.mnemonic
-          ? deriveAccount(walletData.mnemonic, walletData.passphrase || '')
+          ? signerFor(walletData)
           : null;
         this.vaultIdentity = null;
         if (this.signingAccount && this.signingAccount.address === readVault()?.address?.toLowerCase()
@@ -134,7 +143,7 @@ export class CustomWalletProvider extends BaseWalletProvider {
           this.chainId = this.configuredChainId();
           this.isConnected = true;
           this.signingAccount = wallet.mnemonic
-            ? deriveAccount(wallet.mnemonic, wallet.passphrase || '')
+            ? signerFor(wallet)
             : null;
 
           return {

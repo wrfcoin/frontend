@@ -13,6 +13,7 @@ import {
   buildHybridSignedTransfer,
   deriveAddressV2,
   deriveHybridAccountFromMnemonic,
+  deriveLegacyMixedCaseHybridAccountFromMnemonic,
   deriveHybridAccountFromSeeds,
   deriveMlDsa65SeedFromMaster,
   deriveMlDsa87SeedFromMaster,
@@ -254,5 +255,25 @@ describe('PQ hybrid wallet crypto parity with core4 (pq_golden_vectors_v1)', () 
     expect(() => a.signTagged(msg)).toThrow('Hybrid PQ signer was released');
     expect(() => a.signClassicalEd25519(msg)).toThrow('Hybrid PQ signer was released');
     b.destroy();
+  });
+
+  test('deriveHybridAccountFromMnemonic normalizes mixed case while legacy helper preserves exact case', () => {
+    const phrase =
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    const mixedCase =
+      '  Abandon  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon ABOUT  ';
+    const canonicalLower = deriveHybridAccountFromMnemonic(phrase);
+    const canonicalMixed = deriveHybridAccountFromMnemonic(mixedCase);
+    const legacyMixed = deriveLegacyMixedCaseHybridAccountFromMnemonic(mixedCase);
+
+    expect(canonicalMixed.classicalAddress).toBe(canonicalLower.classicalAddress);
+    expect(canonicalMixed.addrV2).toBe(canonicalLower.addrV2);
+    expect(bytesToHex(canonicalMixed.taggedPublicKey)).toBe(bytesToHex(canonicalLower.taggedPublicKey));
+    expect(legacyMixed.classicalAddress).not.toBe(canonicalLower.classicalAddress);
+    expect(legacyMixed.addrV2).not.toBe(canonicalLower.addrV2);
+
+    canonicalLower.destroy();
+    canonicalMixed.destroy();
+    legacyMixed.destroy();
   });
 });

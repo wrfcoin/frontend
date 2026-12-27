@@ -14,7 +14,7 @@
 import { ApiClient } from '../apiClient/client';
 import { WRFCOIN_NETWORK_ID, assertSigningNetwork } from '../../config/network';
 import { readVault, unlockVault } from '../walletVault';
-import { deriveAccount, bytesToHex } from './firstPartyKeys';
+import { deriveAccountForAddress, bytesToHex, type FirstPartyAccount } from './firstPartyKeys';
 import { assertReviewedQuoteStillHolds, nativeAddress, validatePreview, type TransferPreview } from './vaultTransfer';
 import { getOrCreateDeviceKey, loadDeviceKey, forgetDeviceKey, type DeviceKey } from './deviceKeyStore';
 import {
@@ -63,13 +63,13 @@ export async function readDeviceState(owner: string): Promise<DeviceState> {
 }
 
 /** Unlock the phrase once with the password, use the owner key for one signature, then drop it. */
-export async function withOwnerKey<T>(owner: string, password: string, run: (account: ReturnType<typeof deriveAccount>) => T): Promise<T> {
+export async function withOwnerKey<T>(owner: string, password: string, run: (account: FirstPartyAccount) => T): Promise<T> {
   if (readVault()?.address.toLowerCase() !== owner.toLowerCase()) throw new Error(UNLOCK_FAILED_MESSAGE);
-  let account: ReturnType<typeof deriveAccount> | null = null;
+  let account: FirstPartyAccount | null = null;
   try {
     const words = await unlockVault(password);
     password = '';
-    account = deriveAccount(words.mnemonic);
+    account = deriveAccountForAddress(words.mnemonic, owner);
     words.mnemonic = '';
     if (account.address !== owner.toLowerCase()) throw new Error('wallet changed');
     return run(account);
