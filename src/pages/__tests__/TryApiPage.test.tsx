@@ -138,8 +138,8 @@ it('says once that the reads count against the same limit as normal browsing', (
 });
 
 it.each([
-  [answer(404), /not switched on on this site/],
-  [answer(200, '<!doctype html>', { 'Content-Type': 'text/html' }), /not switched on on this site/],
+  [answer(404), /does not offer this read/],
+  [answer(200, '<!doctype html>', { 'Content-Type': 'text/html' }), /does not offer this read/],
   [answer(200, ''), /the answer is empty/],
   [answer(503), /error 503/],
 ])('says what happened when there is no data (%#)', async (reply, words) => {
@@ -151,15 +151,17 @@ it.each([
 
 const failure = (code: string) => JSON.stringify({ status: 'unavailable', error: { code } });
 it.each([
-  ['competition', 503, 'COMPETITIONS_DISABLED', /not switched on on this site/],
+  ['competition', 503, 'COMPETITIONS_DISABLED', /does not offer this read/],
   ['competition', 503, 'COMPETITIONS_UNAVAILABLE', /error 503\). Try again later/],
   ['competition', 404, 'COMPETITION_NOT_FOUND', /no competition for this week yet/],
-  ['forecasters', 503, 'FORECASTERS_DISABLED', /not switched on on this site/],
+  ['forecasters', 503, 'FORECASTERS_DISABLED', /does not offer this read/],
   ['forecasters', 503, 'FORECASTERS_UNAVAILABLE', /error 503\). Try again later/],
   // Another read's code, a code that only looks alike, and an answer without one are ordinary failures.
   ['forecasters', 503, 'COMPETITIONS_DISABLED', /error 503\). Try again later/],
   ['duels', 503, 'SOMETHING_DISABLED', /error 503\). Try again later/],
-  ['duels', 404, 'COMPETITION_NOT_FOUND', /not switched on on this site/],
+  ['duels', 404, 'COMPETITION_NOT_FOUND', /does not offer this read/],
+  ['supply', 404, 'NOT_FOUND', /Supply figures are not published on this site/],
+  ['supply', 503, 'UNAVAILABLE', /error 503/],
 ])('%s answers %s %s', async (id, status, code, words) => {
   send.mockResolvedValue(answer(status, failure(code)));
   open();
