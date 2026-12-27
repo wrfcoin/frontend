@@ -26,7 +26,7 @@ function readRecord(item: WalletLeftover): { words: string; address: string | nu
   try {
     const { mnemonic, address } = JSON.parse(item.raw) as Record<string, unknown>;
     if (typeof mnemonic !== 'string') return null;
-    const words = mnemonic.trim().toLowerCase().replace(/\s+/g, ' ');
+    const words = mnemonic.trim().replace(/\s+/g, ' ');
     if (!COUNTS.includes(words.split(' ').length)) return null;
     return { words, address: typeof address === 'string' ? address.toLowerCase() : null };
   } catch {
@@ -47,11 +47,17 @@ export const holdsReadableWords = (item: WalletLeftover): boolean => readRecord(
 async function provenRecord(item: WalletLeftover): Promise<{ words: string; address: string } | null> {
   const record = readRecord(item);
   if (!record?.address) return null;
-  const [{ Mnemonic }, { deriveAccount }] = await Promise.all([import('ethers'), import('./walletCrypto/firstPartyKeys')]);
-  if (!Mnemonic.isValidMnemonic(record.words)) return null;
-  const account = deriveAccount(record.words);
-  account.destroy?.();
-  return account.address.toLowerCase() === record.address ? { words: record.words, address: record.address } : null;
+  const [{ Mnemonic }, { deriveAccountForAddress }] = await Promise.all([import('ethers'), import('./walletCrypto/firstPartyKeys')]);
+  const plain = record.words.toLowerCase();
+  if (!Mnemonic.isValidMnemonic(plain)) return null;
+  // Capital letters are kept only when the address was made from them.
+  for (const words of new Set([plain, record.words])) {
+    try {
+      deriveAccountForAddress(words, record.address).destroy?.();
+      return { words, address: record.address };
+    } catch { /* these words do not give this address */ }
+  }
+  return null;
 }
 
 export async function oldWalletState(item: WalletLeftover): Promise<OldWalletState> {
@@ -93,7 +99,7 @@ export async function saveAndOpenOldWallet(item: WalletLeftover, password: strin
   let same: boolean;
   try {
     const opened = await unlockVault(password);
-    same = opened.mnemonic.trim().toLowerCase().replace(/\s+/g, ' ') === proven.words;
+    same = opened.mnemonic.trim().toLowerCase().replace(/\s+/g, ' ') === proven.words.toLowerCase();
   } catch {
     throw new OldWalletSaveError(isNew ? 'not-saved' : 'wrong-password');
   }

@@ -4,7 +4,7 @@ import { toStationAlias } from '../../utils/stationAlias';
 import ApiError from '../../utils/apiError';
 import { ApiClient } from '../apiClient/client';
 import { readVault, unlockVault } from '../walletVault';
-import { bytesToHex, deriveAccount, type FirstPartyAccount } from './firstPartyKeys';
+import { bytesToHex, deriveAccountForAddress, type FirstPartyAccount } from './firstPartyKeys';
 
 /**
  * The station owner's yes or no to the permanent public archive (backend station-archive-consent-routes.ts).
@@ -167,7 +167,7 @@ export async function signArchiveConsent(view: ArchiveConsentView, answer: Conse
   let account: FirstPartyAccount | null = null;
   try {
     words = await unlockVault(password);
-    account = deriveAccount(words.mnemonic);
+    account = deriveAccountForAddress(words.mnemonic, view.sign.ownerAddress);
     return buildSignedConsent(view, answer, account);
   } catch {
     // Never echo a crypto exception, password, mnemonic or key to UI/logs.
