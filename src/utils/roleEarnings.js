@@ -12,7 +12,7 @@ export const EARNING_PERIODS = [
 ];
 // The earnings list has no node board. Bonded nodes are still paid, so this says what the list lacks.
 export const NODE_PAYMENT_NOTICE = IS_MAINNET
-  ? 'Node service payments are not enabled at launch.'
+  ? 'A bond alone does not earn WRF. What a node was paid is shown in its service receipts and settlement history.'
   : 'Bonded nodes are paid. This list does not show node payments yet.';
 
 // The server has no forecasting board yet, so the list says that and asks for nothing.
