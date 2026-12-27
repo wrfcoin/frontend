@@ -7,6 +7,7 @@ import { sha256 } from 'ethers';
 import { createWebLocksStub, installWebLocks } from '../../__fixtures__/webLocksStub';
 import { bytesToHex, deriveAccount, deriveLegacyMixedCaseAccount } from '../firstPartyKeys';
 import { saveVault } from '../../walletVault';
+import type { WalletLeftover } from '../../walletLeftovers';
 
 (globalThis as any).__VITE_ENV__ = { VITE_WRFCOIN_CHAIN_ID: '888' };
 const { withOwnerKey } = await import('../deviceSession');
@@ -27,7 +28,8 @@ const mixed = `Abandon ${'abandon '.repeat(10)}ABOUT`;
 const old = deriveLegacyMixedCaseAccount(mixed);
 const today = deriveAccount(plain);
 const other = `0x${'2'.repeat(40)}`;
-const item = (address: string) => ({ kind: 'old' as const, name: 'wrfcoin_wallet', address, raw: JSON.stringify({ address, mnemonic: mixed }) });
+const item = (address: string) => ({ kind: 'old', name: 'wrfcoin_wallet', address, raw: JSON.stringify({ address, mnemonic: mixed }) }) as WalletLeftover;
+const connect = (address: string) => new CustomWalletProvider().connect({ address, mnemonic: mixed } as never);
 
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
@@ -67,7 +69,6 @@ it('does not rescue a record that names another address', async () => {
 });
 
 it('connects such a wallet as one that can sign, and any other address as receive-only', async () => {
-  const provider = new CustomWalletProvider();
-  expect((await provider.connect({ address: old.address, mnemonic: mixed })).receiveOnly).toBe(false);
-  expect((await new CustomWalletProvider().connect({ address: other, mnemonic: mixed })).receiveOnly).toBe(true);
+  expect((await connect(old.address)).receiveOnly).toBe(false);
+  expect((await connect(other)).receiveOnly).toBe(true);
 });
