@@ -45,13 +45,37 @@ export type ManifestOutcome =
 
 export const SHA256_RE = /^[0-9a-f]{64}$/;
 const COMMIT_RE = /^[0-9a-f]{7,40}$/;
+const TRUSTED_DOWNLOAD_HOSTS = new Set(['wrfcoin.com', 'www.wrfcoin.com']);
 
 function str(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
 function int(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function safeDownloadUrl(raw: string | null): string | null {
+  if (!raw) return null;
+  if (raw.startsWith('/')) {
+    if (raw.startsWith('//') || !raw.startsWith('/downloads/') || raw.includes('\\')) return null;
+    const pathOnly = raw.split(/[?#]/, 1)[0];
+    if (pathOnly.split('/').some(seg => seg === '..')) return null;
+    return raw;
+  }
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    const host = parsed.hostname.toLowerCase();
+    if (TRUSTED_DOWNLOAD_HOSTS.has(host)) return parsed.toString();
+    if (host === 'github.com' && (parsed.pathname === '/wrfcoin' || parsed.pathname.startsWith('/wrfcoin/'))) {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -65,7 +89,7 @@ export function parseArtifact(raw: unknown): DownloadArtifact | null {
   const kind = raw.kind === 'git' || raw.kind === 'file' ? raw.kind : null;
   if (!id || !kind) return null;
 
-  const url = str(raw.url);
+  const url = safeDownloadUrl(str(raw.url));
   const sha256Raw = str(raw.sha256)?.toLowerCase() ?? null;
   const sha256 = sha256Raw && SHA256_RE.test(sha256Raw) ? sha256Raw : null;
   const commitRaw = str(raw.commit)?.toLowerCase() ?? null;
