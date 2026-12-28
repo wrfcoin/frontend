@@ -56,6 +56,27 @@ describe('what is in force', () => {
       expect(await screen.findByText(/could not be checked just now/)).toBeTruthy();
       expect(screen.queryByText(/No official/)).toBeNull();
     });
+  it.each<[string, Record<string, unknown>]>([
+    ['a different square', { square: '11.0,-140.1' }],
+    ['the wrong official page', { officialUrl: base.officialUrl.replace('10.0', '11.0') }],
+    ['missing channel information', { notify: null }],
+    ['a damaged warning', { warnings: [null] }],
+    ['an invalid timestamp', { checkedAt: 0 }],
+    ['an invalid expiry time', { warnings: [{ ...WARNING, endsAt: 0 }] }],
+    ['an invalid delivery server', { notify: { ...base.notify, ntfyServer: {} } }],
+    ['an invalid polling interval', { notify: { ...base.notify, checkEveryMinutes: {} } }],
+  ])('rejects %s before displaying a result', async (_label, over) => {
+    serve(() => ({ body: { ...base, ...over } }));
+    const { getAreaWarnings } = await import('../../../services/areaWarnings');
+    expect((await getAreaWarnings(SQUARE)).ok).toBe(false);
+  });
+  it('shows the official result without sign-up controls when delivery is disabled', async () => {
+    serve(() => ({ body: { ...base, warnings: [WARNING], notify: { ...base.notify, ntfyServer: null } } }));
+    render(<AreaWarningsCard square={SQUARE} />);
+    expect(await screen.findByText('Flash Flood Warning')).toBeTruthy();
+    expect(screen.queryByText(/Tell me about new warnings/)).toBeNull();
+    expect(calls.map(c => c.method)).toEqual(['GET']);
+  });
   it('outside the U.S. it says so and offers no sign-up', async () => {
     serve(() => ({ body: { ...base, covered: false } }));
     render(<AreaWarningsCard square={SQUARE} />);
