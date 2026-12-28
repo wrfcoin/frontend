@@ -177,3 +177,14 @@ it('separates public Testnet help from Mainnet and explains unresolved and faile
   expect(within(help).getByRole('link', { name: 'Public Testnet issues' })).toHaveAttribute('href', 'https://github.com/wrfcoin/testnet-support/issues');
   expect(help).toHaveTextContent(/wallet addresses.*station IDs/);
 });
+
+it('distinguishes proposed work, finalized credit and spendability', () => {
+  renderPage();
+  expect(screen.getByTestId('mainnet-path-forecast-compute')).toHaveTextContent(
+    /current mainnet code does not pay for forecasts/i,
+  );
+  expect(screen.getByText(/registering a station and submitting a reading/i)).toHaveTextContent(
+    /positive credit.*finalized block.*spendable balance separately/i,
+  );
+  expect(screen.getByText(/not independently audited yet/i)).toBeInTheDocument();
+});

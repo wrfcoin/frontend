@@ -26,7 +26,7 @@ export const LAUNCH = {
   networkId: 'mainnet',
   maxSupply: 'Planned maximum in existence: 21,000,000 WRF. Tail rewards would only reissue previously burned WRF.',
   circulatingSupply:
-    'Spendable on-chain account balances, computed directly from chain state. Excludes locked node bonds and escrow, locked stake, slashed or forfeiture sinks, active governance and advisory proposal deposits, paymaster deposits, treasury reserves, shielded pool balances, and burned WRF. Rewards earned by disclosed project-run producers and attesters are spendable and included.',
+    'Spendable on-chain account balances, computed directly from chain state. Excludes locked node bonds and escrow, locked stake, slashed or forfeiture sinks, active governance and advisory proposal deposits, paymaster deposits, treasury reserves, shielded pool balances, and burned WRF. Once any required stake is covered, rewards earned by disclosed project-run producers and attesters are spendable and included.',
 };
 
 /** The ways to earn WRF on mainnet. status: 'tbc' until the path has passed end to end on mainnet. */
@@ -46,7 +46,7 @@ export const REWARD_PATHS = [
   {
     key: 'forecast-compute',
     name: 'Forecast compute',
-    how: 'The proposed program covers station forecasts and five weather fields at 500 airports. Only verified, timely skill can qualify. Local Desktop runs do not earn WRF today.',
+    how: "The proposed program covers station forecasts and five fields at 500 airports. Current Mainnet code does not pay for forecasts. A Desktop score creates no claim on future rewards.",
     status: 'tbc',
   },
   {
@@ -61,18 +61,18 @@ const STATUS_LABEL = { live: 'Live', tbc: 'To be confirmed', off: 'Not at launch
 
 /** Launch documents. url null = reserved, not published yet. */
 export const LAUNCH_DOCS = [
-  { key: 'genesis', name: 'Genesis file and hashes', what: 'The exact starting state of the chain. Planned: every balance starts at zero.', url: null },
-  { key: 'emission', name: 'Emission schedule', what: 'How many WRF each block creates, how that shrinks over time, how burned coins are re-issued, and how it is split.', url: null },
-  { key: 'keys', name: 'Team-run keys and infrastructure', what: 'Every block producer, attester and governance key the project runs, and every service it operates.', url: null },
-  { key: 'earned', name: 'How WRF is earned and verified', what: 'One reading and one forecast traced from submission to reward, and how to check it on your own node.', url: null },
-  { key: 'join', name: 'Join guide', what: 'Wallet, station, phone and node steps for mainnet.', url: null },
+  { key: 'genesis', name: 'Genesis file and hashes', what: "The planned Mainnet identity is chain 111 and network mainnet. The starting plan has zero funded accounts. Use the SHA-256 digest to check the starting file. The genesis hash identifies the actual first block.", url: null },
+  { key: 'emission', name: 'Emission schedule', what: "The planned ceiling is 21,000,000 WRF in existence. Available capacity can go unused. Only recorded burns can fund reissuance. Issued WRF can remain locked.", url: null },
+  { key: 'keys', name: 'Team-run keys and infrastructure', what: "The project plans to operate all initial producers and attesters. Their rewards depend on recorded activity. Several machines can share one operator.", url: null },
+  { key: 'earned', name: 'How WRF is earned and verified', what: "A work receipt describes a calculation. A reward requires a matching finalized credit. A transfer needs its own confirmation. Your node cannot establish the physical accuracy of a sensor.", url: null },
+  { key: 'join', name: 'Join guide', what: "Check the release and network before setting up a wallet. Testnet 888 balances and station registrations do not transfer to Mainnet 111. Keep recovery words private.", url: null },
 ];
 
 const NOT_IN_LAUNCH = [
   'Block producers run by anyone other than the project (planned for a later release)',
   'Attesters run by anyone other than the project',
   'Exchanges, swaps or any trading venue',
-  'Governance signed by more than one key (planned as the first release after launch)',
+  'Governance signed by more than one key',
 ];
 
 function Pill({ status }) {
@@ -115,16 +115,15 @@ export function MainnetLaunchView({ launch = LAUNCH, rewardPaths = REWARD_PATHS,
         </dl>
       </WrfCard>
 
+      <p className="ml-text">One WRF equals 100,000,000 base units. Total supply counts all WRF issued, including reissues, less recorded burns. An unpaid node reserve is outside that total. Spendable balances count toward circulating supply. A cached supply figure alone cannot establish a payment or identify its block.</p>
+      <p className="ml-text">WRFCoin is not independently audited yet.</p>
+
       <WrfCard component="section" aria-label="How WRF is earned" className="fc-section" header={<div className="fc-section-head"><h2>How WRF is earned</h2></div>}>
         <p className="ml-text">
-          New WRF will be created only as block rewards, under an emission schedule that will be published before launch.
-          The planned reward categories are: weather work (station readings and forecast jobs), the attesters who check
-          readings, the block producers, and bonded nodes. The exact amounts, the split and which work qualifies will be in
-          that schedule. The &ldquo;How WRF is earned and verified&rdquo; document will set out what your own node can and
-          cannot check.
+          Registering a station and submitting a reading do not guarantee a reward. To confirm a payment, match the accepted work to a positive credit for the registered owner in a finalized block. Check the spendable balance separately before sending WRF.
         </p>
         <p className="ml-text" data-testid="mainnet-team-share">
-          At launch the block producers and attesters are all run by the project, so their rewards will be paid to
+          Under the current plan, block producers and attesters are all run by the project. Their rewards would go to
           project-run keys. The team-run keys document, to be published before launch, will list them.
         </p>
         <ul className="ml-paths" data-testid="mainnet-reward-paths">
