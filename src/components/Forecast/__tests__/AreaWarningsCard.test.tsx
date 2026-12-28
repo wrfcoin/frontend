@@ -56,6 +56,33 @@ describe('what is in force', () => {
       expect(await screen.findByText(/could not be checked just now/)).toBeTruthy();
       expect(screen.queryByText(/No official/)).toBeNull();
     });
+  it.each<[string, Record<string, unknown>]>([
+    ['a different square', { square: '11.0,-140.1' }],
+    ['the wrong official page', { officialUrl: base.officialUrl.replace('10.0', '11.0') }],
+    ['missing channel information', { notify: null }],
+    ['a damaged warning', { warnings: [null] }],
+    ['a numeric timestamp string', { checkedAt: '0' }],
+    ['an impossible check date', { checkedAt: '2026-02-30T12:00:00Z' }],
+    ['a numeric expiry string', { warnings: [{ ...WARNING, endsAt: '0' }] }],
+    ['a warning outside coverage', { covered: false, warnings: [WARNING] }],
+    ['an expired warning', { warnings: [{ ...WARNING, endsAt: '2026-07-01T11:59:59Z' }] }],
+    ['a warning ending at the check', { warnings: [{ ...WARNING, endsAt: base.checkedAt }] }],
+    ['an invalid timestamp', { checkedAt: 0 }],
+    ['an invalid expiry time', { warnings: [{ ...WARNING, endsAt: 0 }] }],
+    ['an invalid delivery server', { notify: { ...base.notify, ntfyServer: {} } }],
+    ['an invalid polling interval', { notify: { ...base.notify, checkEveryMinutes: {} } }],
+  ])('rejects %s before displaying a result', async (_label, over) => {
+    serve(() => ({ body: { ...base, ...over } }));
+    const { getAreaWarnings } = await import('../../../services/areaWarnings');
+    expect((await getAreaWarnings(SQUARE)).ok).toBe(false);
+  });
+  it('shows the official result without sign-up controls when delivery is disabled', async () => {
+    serve(() => ({ body: { ...base, warnings: [WARNING], notify: { ...base.notify, ntfyServer: null } } }));
+    render(<AreaWarningsCard square={SQUARE} />);
+    expect(await screen.findByText('Flash Flood Warning')).toBeTruthy();
+    expect(screen.queryByText(/Tell me about new warnings/)).toBeNull();
+    expect(calls.map(c => c.method)).toEqual(['GET']);
+  });
   it('outside the U.S. it says so and offers no sign-up', async () => {
     serve(() => ({ body: { ...base, covered: false } }));
     render(<AreaWarningsCard square={SQUARE} />);
