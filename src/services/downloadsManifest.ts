@@ -31,6 +31,7 @@ export interface DownloadArtifact {
   sha256: string | null;
   /** Source commit (git, or the commit a file was built from). */
   commit: string | null;
+  /** Source tag. The manifest release identifies the distribution. */
   tag: string | null;
   /** owner/name of the source repository (git, or source repository for a file). */
   repo: string | null;
@@ -62,7 +63,8 @@ const COMMIT_RE = /^[0-9a-f]{7,40}$/;
 const TAG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
 const GH_FILE_PATH_RE = /^\/wrfcoin\/([A-Za-z0-9._-]+)\/releases\/download\/([A-Za-z0-9][A-Za-z0-9._-]*)\/([A-Za-z0-9][A-Za-z0-9._+-]*)$/;
-const GH_GIT_PATH_RE = /^\/wrfcoin\/([A-Za-z0-9._-]+)$/;
+const REPO_RE = /^wrfcoin\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const GH_GIT_PATH_RE = /^\/wrfcoin\/([A-Za-z0-9][A-Za-z0-9._-]*)(?:\/tree\/([0-9a-f]{40}))?$/;
 const WIN_FILE_COMMIT_RE = /^wrfcoin-node-([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.]+)?)-g([0-9a-f]{7,40})-windows-x86_64-setup\.exe$/;
 const WIN_FILE_PLAIN_RE = /^wrfcoin-node-([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.]+)?)-windows-x86_64-setup\.exe$/;
 const APK_FILE_RE = /^wrfcoin-[A-Za-z0-9._-]+\.apk$/;
@@ -79,6 +81,7 @@ interface ParsedCanonicalUrl {
   repo: string | null;
   tag: string | null;
   fileName: string | null;
+  treeCommit?: string;
 }
 
 function str(value: unknown): string | null {
@@ -144,7 +147,7 @@ function parseCanonicalUrl(raw: unknown, kind: ArtifactKind): ParsedCanonicalUrl
     if (host !== 'github.com') return null;
     const match = GH_GIT_PATH_RE.exec(pathname);
     if (!match) return null;
-    return { url: parsed.toString(), host, repo: `wrfcoin/${match[1]}`, tag: null, fileName: null };
+    return { url: parsed.toString(), host, repo: `wrfcoin/${match[1]}`, tag: null, fileName: null, treeCommit: match[2] };
   } catch {
     return null;
   }
@@ -169,59 +172,37 @@ function demoteArtifact(artifact: DownloadArtifact): DownloadArtifact {
   };
 }
 
-function checkWindowsIdentity(
-  raw: Record<string, unknown>,
-  parsedUrl: ParsedCanonicalUrl,
-  commit: string | null,
-  tag: string | null,
-  sha256: string | null,
-): boolean {
-  if (exactStr(raw.repo) !== 'wrfcoin/core4') return false;
-  if (!sha256 || !posInt(raw.size) || !commit || !tag || !TAG_RE.test(tag)) return false;
-  if (parsedUrl.host === 'github.com') {
-    if (parsedUrl.repo !== 'wrfcoin/core4' || parsedUrl.tag !== tag) return false;
-  }
-  const fileName = parsedUrl.fileName;
-  if (!fileName) return false;
-  const commitMatch = WIN_FILE_COMMIT_RE.exec(fileName);
-  if (commitMatch) {
-    return commit.startsWith(commitMatch[2]);
-  }
-  return WIN_FILE_PLAIN_RE.test(fileName);
+function checkWindowsName(fileName: string, commit: string): boolean {
+  const stamped = WIN_FILE_COMMIT_RE.exec(fileName);
+  // A malformed -g stamp must not fall through as a prerelease suffix.
+  if (stamped) return !/-g/i.test(stamped[1]) && commit.startsWith(stamped[2]);
+  return !/-g/i.test(fileName) && WIN_FILE_PLAIN_RE.test(fileName);
 }
 
-function checkAndroidIdentity(
-  raw: Record<string, unknown>,
-  parsedUrl: ParsedCanonicalUrl,
+function checkAndroidName(
+  fileName: string,
   commit: string | null,
-  tag: string | null,
-  sha256: string | null,
+  sourceTag: string | null,
+  distributionTag: string | null,
+  tool: boolean,
 ): boolean {
-  const repoRaw = raw.repo === undefined || raw.repo === null ? null : exactStr(raw.repo);
-  if (raw.repo !== undefined && raw.repo !== null && repoRaw !== 'wrfcoin/mobile') return false;
-  if (!sha256 || !posInt(raw.size)) return false;
-  if (tag !== null && !TAG_RE.test(tag)) return false;
-  if (parsedUrl.host === 'github.com') {
-    if (parsedUrl.repo !== 'wrfcoin/mobile') return false;
-    if (tag !== null && parsedUrl.tag !== tag) return false;
-  }
-  const fileName = parsedUrl.fileName;
-  if (!fileName || !APK_FILE_RE.test(fileName)) return false;
+  if (!APK_FILE_RE.test(fileName)) return false;
   const stamped = APK_COMMIT_FILE_RE.exec(fileName);
-  if (stamped) {
-    const [, , buildNum, commitPrefix] = stamped;
-    if (Number(buildNum) < 1) return false;
-    if (!commit || !commit.startsWith(commitPrefix)) return false;
-    return true;
-  }
-  if (parsedUrl.host === 'github.com' && parsedUrl.tag) {
-    return fileName.includes(parsedUrl.tag);
-  }
-  return false;
+  if (!stamped) return distributionTag !== null && fileName === `wrfcoin-${distributionTag}.apk`;
+  const [, version, buildNum, prefix] = stamped;
+  if (!posInt(Number(buildNum)) || !commit?.startsWith(prefix)) return false;
+  // Independent bundle tags need not be versions. A version claim must agree.
+  return [sourceTag, distributionTag].every(tag =>
+    !tag || (tool && !/^v?\d+\.\d+\.\d+$/i.test(tag)) || tag === version || tag === `v${version}`,
+  );
 }
 
-/** One manifest entry, normalised; null when it has no usable id or kind. */
+/** One standalone entry. A tool-generated file requires its enclosing release. */
 export function parseArtifact(raw: unknown): DownloadArtifact | null {
+  return parseEntry(raw, null);
+}
+
+function parseEntry(raw: unknown, release: string | null): DownloadArtifact | null {
   if (!isRecord(raw)) return null;
   const id = str(raw.id);
   const kind = raw.kind === 'git' || raw.kind === 'file' ? raw.kind : null;
@@ -229,13 +210,18 @@ export function parseArtifact(raw: unknown): DownloadArtifact | null {
 
   const parsedUrl = parseCanonicalUrl(raw.url, kind);
   const url = parsedUrl?.url ?? null;
-  const repo = str(raw.repo);
+  // public_release.py uses repository for source identity, even when the
+  // distribution is hosted by infra. Legacy repo-only rows bind tag to URL.
+  const tool = raw.repository !== undefined;
+  const repo = exactStr(tool ? raw.repository : raw.repo);
+  const repoValid = (repo !== null && REPO_RE.test(repo)) || (!tool && raw.repo == null);
+  const aliasesAgree = !tool || raw.repo === undefined || raw.repo === repo;
   const tagPresent = raw.tag !== undefined && raw.tag !== null;
   const tag = tagPresent ? exactStr(raw.tag) : null;
   const tagInvalid = tagPresent && (!tag || !TAG_RE.test(tag));
   const strictProfile = id === WINDOWS_NODE_ID || id === ANDROID_APK_ID;
 
-  let sha256: string | null = null;
+  let sha256: string | null;
   if (strictProfile) {
     const exactSha = exactStr(raw.sha256);
     sha256 = exactSha && SHA256_RE.test(exactSha) && nonPlaceholderHex(exactSha) ? exactSha : null;
@@ -253,24 +239,35 @@ export function parseArtifact(raw: unknown): DownloadArtifact | null {
 
   const claimsPublished = raw.published === true;
   let verifiable = false;
-  if (claimsPublished && !tagInvalid) {
+  const sourceValid = !tool || (repo && tag && tag.length <= 128 && commit?.length === 40 && commitRaw === commit);
+  if (claimsPublished && !tagInvalid && repoValid && aliasesAgree && sourceValid) {
     if (strictProfile && kind !== 'file') {
       verifiable = false;
-    } else if (kind === 'file' && parsedUrl && sha256) {
-      if (id === WINDOWS_NODE_ID) {
-        verifiable = checkWindowsIdentity(raw, parsedUrl, commit, tag, sha256);
-      } else if (id === ANDROID_APK_ID) {
-        verifiable = checkAndroidIdentity(raw, parsedUrl, commit, tag, sha256);
-      } else {
-        const repoOk = !parsedUrl.repo || repo === null || repo === parsedUrl.repo;
-        const tagOk = !parsedUrl.tag || tag === null || tag === parsedUrl.tag;
-        verifiable = repoOk && tagOk;
+    } else if (kind === 'file' && parsedUrl?.fileName && sha256) {
+      const distributionValid = tool
+        ? release !== null && release.length <= 128 && TAG_RE.test(release) && parsedUrl.tag === release &&
+          (parsedUrl.repo === repo || parsedUrl.repo === 'wrfcoin/infra')
+        : (!parsedUrl.repo || repo === null || repo === parsedUrl.repo) &&
+          (!parsedUrl.tag || tag === null || tag === parsedUrl.tag);
+      if (distributionValid) {
+        if (id === WINDOWS_NODE_ID) {
+          verifiable = repo === 'wrfcoin/core4' && !!tag && !!commit && !!posInt(raw.size) &&
+            checkWindowsName(parsedUrl.fileName, commit);
+        } else if (id === ANDROID_APK_ID) {
+          verifiable = (!repo || repo === 'wrfcoin/mobile') &&
+            (tool || !parsedUrl.repo || parsedUrl.repo === 'wrfcoin/mobile') && !!posInt(raw.size) &&
+            checkAndroidName(parsedUrl.fileName, commit, tag, parsedUrl.tag, tool);
+        } else {
+          verifiable = true;
+        }
       }
     } else if (kind === 'git' && commit) {
-      if (raw.url === undefined || raw.url === null) {
+      if (!tool && raw.url == null) {
         verifiable = true;
       } else if (parsedUrl) {
-        verifiable = repo === null || repo === parsedUrl.repo;
+        verifiable = (!repo || repo === parsedUrl.repo) &&
+          (id !== 'node-source' || parsedUrl.repo === 'wrfcoin/core4') &&
+          (parsedUrl.treeCommit ? parsedUrl.treeCommit === commitRaw : !tool);
       }
     }
   }
@@ -297,7 +294,7 @@ export function parseManifest(raw: unknown): DownloadsManifest {
 
   const grouped = new Map<string, Array<{ artifact: DownloadArtifact; claimsPublished: boolean }>>();
   for (const entry of list) {
-    const artifact = parseArtifact(entry);
+    const artifact = parseEntry(entry, exactStr(record.release));
     if (!artifact) continue;
     const claimsPublished = isRecord(entry) && entry.published === true;
     const bucket = grouped.get(artifact.id) ?? [];

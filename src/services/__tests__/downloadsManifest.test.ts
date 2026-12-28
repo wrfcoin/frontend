@@ -223,3 +223,78 @@ describe('downloadsManifest identity checks', () => {
     expect(trust.note.toLowerCase()).toContain('not authenticated');
   });
 });
+
+// Synthetic output of infra/testnet/scripts/public_release.py build(..., published=True).
+// The checkout paths are private inputs. The output has source repository/tag on each
+// row, a separate distribution tag at the top level, and no distribution repo field.
+const TOOL = JSON.parse(
+  fs.readFileSync(new URL('./fixtures/public-release.json', import.meta.url), 'utf8'),
+);
+const [SOURCE, WINDOWS, ANDROID] = TOOL.artifacts;
+
+describe('public release catalog compatibility', () => {
+  const visible = (entry: Record<string, unknown>, release: unknown = TOOL.release) =>
+    parseManifest({ release, artifacts: [entry] }).artifacts[0]?.published;
+
+  it('accepts the release tool shape without treating the distribution tag as the source tag', () => {
+    const entries = parseManifest(TOOL).artifacts;
+    expect(entries.map(a => [a.id, a.repo, a.tag, a.published])).toEqual([
+      ['node-source', 'wrfcoin/core4', 'core-r1', true],
+      ['node-windows-x86_64', 'wrfcoin/core4', 'core-r1', true],
+      ['android-apk', 'wrfcoin/mobile', 'v0.3.0', true],
+    ]);
+    expect(visible({ ...WINDOWS, repo: WINDOWS.repository })).toBe(true);
+    expect(visible({ ...WINDOWS, url: WINDOWS.url.replace('/infra/', '/core4/') })).toBe(true);
+    expect(visible({ ...ANDROID, url: ANDROID.url.replace('/infra/', '/mobile/') })).toBe(true);
+    expect(describeManifestTrust(parseManifest(TOOL)).authenticity).toBe('unverified');
+  });
+
+  it('requires the exact full source tree commit and consistent source repository aliases', () => {
+    expect(parseArtifact({ ...SOURCE, repository: undefined, repo: SOURCE.repository })?.published).toBe(true);
+    for (const entry of [
+      { ...SOURCE, url: SOURCE.url.slice(0, -1) },
+      { ...SOURCE, url: SOURCE.url.replace(SOURCE.commit, ANDROID.commit) },
+      { ...SOURCE, url: SOURCE.url.replace('/core4/', '/mobile/') },
+      { ...SOURCE, commit: SOURCE.commit.toUpperCase() },
+      { ...SOURCE, commit: SOURCE.commit.slice(0, 12) },
+      { ...SOURCE, repo: 'wrfcoin/mobile' },
+      { ...SOURCE, repository: 'wrfcoin/mobile', url: SOURCE.url.replace('/core4/', '/mobile/') },
+      { ...SOURCE, repository: ' wrfcoin/core4' },
+      { ...WINDOWS, repo: 'wrfcoin/mobile' },
+      { ...WIN_BASE, repository: 'wrfcoin/infra' },
+      { ...APK_BASE, repository: 'wrfcoin/core4' },
+    ]) expect(visible(entry)).toBe(false);
+  });
+
+  it('binds tool files to the distribution URL while keeping legacy URL identity strict', () => {
+    for (const row of [WINDOWS, ANDROID]) {
+      for (const release of [null, '', ' bundle-7', 'Bundle-7', 'other', 7]) expect(visible(row, release)).toBe(false);
+      expect(visible({ ...row, tag: null })).toBe(false);
+      expect(visible({ ...row, commit: row.commit.slice(0, 12) })).toBe(false);
+      expect(visible({ ...row, url: row.url.replace('/infra/', '/other/') })).toBe(false);
+      expect(visible({ ...row, url: row.url.replace('bundle-7', row.tag) })).toBe(false);
+    }
+    expect(visible({ ...WIN_BASE, tag: 'different' }, WIN_BASE.tag)).toBe(false);
+    expect(visible({ ...WIN_BASE, url: WIN_BASE.url.replace('/core4/', '/infra/') }, WIN_BASE.tag)).toBe(false);
+  });
+
+  it.each(['gzzzzzzzz', 'gA2C83BBC', 'ga2c83b', 'g', 'gBAD-gf1fc7adb'])(
+    'rejects malformed Windows stamp %s instead of accepting it as a prerelease',
+    stamp => {
+      const url = WIN_BASE.url.replace('gf1fc7adb', stamp);
+      expect(parseArtifact({ ...WIN_BASE, url })?.published).toBe(false);
+    },
+  );
+
+  it('matches complete APK names or version tags, never substrings', () => {
+    for (const [tag, name] of [['testnet-r2', 'testnet-r21'], ['a', 'anything'], ['r21', 'testnet-r21']]) {
+      const url = `https://github.com/wrfcoin/mobile/releases/download/${tag}/wrfcoin-${name}.apk`;
+      expect(parseArtifact({ ...ALT_APK, tag, url })?.published).toBe(false);
+    }
+    const url = 'https://github.com/wrfcoin/mobile/releases/download/v0.2.0/' + APK_BASE.url.split('/').pop();
+    expect(parseArtifact({ ...APK_BASE, url })?.published).toBe(true);
+    expect(parseArtifact({ ...APK_BASE, url: url.replace('v0.2.0', 'v0.1.5') })?.published).toBe(false);
+    expect(visible({ ...ANDROID, tag: 'v0.1.5' })).toBe(false);
+    expect(visible({ ...ANDROID, url: ANDROID.url.replace('bundle-7', 'v0.1.5') }, 'v0.1.5')).toBe(false);
+  });
+});
