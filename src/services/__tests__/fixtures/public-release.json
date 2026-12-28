@@ -1,0 +1,39 @@
+{
+  "generated": "2026-12-28T12:00:00+00:00",
+  "release": "bundle-7",
+  "artifacts": [
+    {
+      "id": "node-source",
+      "kind": "git",
+      "repository": "wrfcoin/core4",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "tag": "core-r1",
+      "published": true,
+      "size": null,
+      "sha256": null,
+      "url": "https://github.com/wrfcoin/core4/tree/0123456789abcdef0123456789abcdef01234567"
+    },
+    {
+      "id": "node-windows-x86_64",
+      "kind": "file",
+      "repository": "wrfcoin/core4",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "tag": "core-r1",
+      "published": true,
+      "size": 72,
+      "sha256": "4ed249caa0e873c1d6644d736da7f6e6e7d03394cd73192fe647e376760b1328",
+      "url": "https://github.com/wrfcoin/infra/releases/download/bundle-7/wrfcoin-node-0.3.0-g01234567-windows-x86_64-setup.exe"
+    },
+    {
+      "id": "android-apk",
+      "kind": "file",
+      "repository": "wrfcoin/mobile",
+      "commit": "fedcba9876543210fedcba9876543210fedcba98",
+      "tag": "v0.3.0",
+      "published": true,
+      "size": 48,
+      "sha256": "984aa09b6b27f21245ece690941495e1e14576b7954e355eadcbe2b9149c6e52",
+      "url": "https://github.com/wrfcoin/infra/releases/download/bundle-7/wrfcoin-0.3.0-17-fedcba98.apk"
+    }
+  ]
+}
