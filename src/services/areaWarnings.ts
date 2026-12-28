@@ -32,22 +32,30 @@ async function call<T>(path: string, body?: unknown, signal?: globalThis.AbortSi
 /** The official page only: never open an address the API might have been tricked into sending. */
 export const isOfficialUrl = (url: unknown): url is string => typeof url === 'string' && url.startsWith('https://forecast.weather.gov/');
 
+// Date.parse alone accepts numeric strings and normalizes impossible calendar days.
+function isWarningTime(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(value);
+  if (!match || !Number.isFinite(Date.parse(value))) return false;
+  return new Date(match[1] + 'T00:00:00Z').toISOString().slice(0, 10) === match[1];
+}
+
 export async function getAreaWarnings(square: string, signal?: globalThis.AbortSignal): Promise<AreaResult<AreaWarnings>> {
   const r = await call<AreaWarnings>(square, undefined, signal);
   // An answer that is not clearly a checked list is a failed check, never "no warnings".
   const [lat, lon] = square.split(',');
   if (r.ok && (
     r.value.square !== square || typeof r.value.covered !== 'boolean' ||
-    typeof r.value.checkedAt !== 'string' || !Number.isFinite(Date.parse(r.value.checkedAt)) ||
+    !isWarningTime(r.value.checkedAt) ||
     !isOfficialUrl(r.value.officialUrl) ||
     r.value.officialUrl !== `https://forecast.weather.gov/MapClick.php?lat=${lat}&lon=${lon}` ||
     !r.value.notify || typeof r.value.notify !== 'object' ||
     (r.value.notify.ntfyServer !== null && typeof r.value.notify.ntfyServer !== 'string') ||
     (r.value.notify.webPushPublicKey !== null && typeof r.value.notify.webPushPublicKey !== 'string') ||
     !Number.isFinite(r.value.notify.checkEveryMinutes) || r.value.notify.checkEveryMinutes <= 0 ||
-    !Array.isArray(r.value.warnings) || !r.value.warnings.every(w =>
+    !Array.isArray(r.value.warnings) || (!r.value.covered && r.value.warnings.length > 0) || !r.value.warnings.every(w =>
       w && typeof w.event === 'string' && w.event.trim() && typeof w.headline === 'string' &&
-      typeof w.office === 'string' && typeof w.endsAt === 'string' && Number.isFinite(Date.parse(w.endsAt)))
+      typeof w.office === 'string' && isWarningTime(w.endsAt))
   )) {
     return { ok: false, status: 200, code: null };
   }
