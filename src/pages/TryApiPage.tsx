@@ -7,10 +7,12 @@ import './PublicForecastersPage.css';
 import './TryApiPage.css';
 
 /** The words for every answer that is not data. */
-export function tryMessage(result: Exclude<TryResult, { kind: 'ok' }>, isBlock: boolean): string {
+export function tryMessage(result: Exclude<TryResult, { kind: 'ok' }>, read: TryRead): string {
   switch (result.kind) {
   case 'empty': return 'The site answered, but the answer is empty.';
-  case 'off': return isBlock ? 'There is no block with this number yet, or this read is not switched on here.' : 'This read is not switched on on this site.';
+  case 'off':
+    if (read.id === 'supply') return 'Supply figures are not published on this site.';
+    return read.input?.kind === 'block' ? 'There is no block with this number yet, or this read is not switched on here.' : 'This site does not offer this read.';
   case 'none_yet': return 'There is no competition for this week yet.';
   case 'busy': return 'The site is busy with reads from your internet address. Wait for the countdown, then try again.';
   case 'not_sent': return 'Nothing was sent. Wait for the countdown, then try again.';
@@ -98,7 +100,7 @@ function ReadCard({ read, blocked, onSent }: { read: TryRead; blocked: boolean; 
               <pre tabIndex={0} aria-label={`Answer for ${read.title}`}>{result.text}</pre>
             </div>
           )}
-          {result && result.kind !== 'ok' && <WrfAlert severity={result.kind === 'offline' || result.kind === 'error' ? 'error' : 'info'}>{tryMessage(result, isBlock)}</WrfAlert>}
+          {result && result.kind !== 'ok' && <WrfAlert severity={result.kind === 'offline' || result.kind === 'error' ? 'error' : 'info'}>{tryMessage(result, read)}</WrfAlert>}
         </div>
       </WrfCard>
     </li>

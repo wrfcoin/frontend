@@ -170,7 +170,7 @@ export async function sendTry(id: string, input = '', signal?: globalThis.AbortS
     if (id === 'competition' && response.status === 404 && (await errorCode(response)) === 'COMPETITION_NOT_FOUND') return { kind: 'none_yet' };
     if (response.status === 503 && OFF_CODE[id] && (await errorCode(response)) === OFF_CODE[id]) return { kind: 'off' };
     // A site without this read answers 404, or with its own start page.
-    if (response.status === 404 || (response.headers.get('Content-Type') ?? '').includes('text/html')) return { kind: 'off' };
+    if (response.status === 404 || (response.ok && (response.headers.get('Content-Type') ?? '').includes('text/html'))) return { kind: 'off' };
     if (!response.ok) return { kind: 'error', status: response.status };
     const body = await response.text();
     if (!body.trim()) return { kind: 'empty' };
