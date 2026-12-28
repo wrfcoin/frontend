@@ -115,7 +115,7 @@ it('treats a published flag without a verifiable hash or commit as not published
       { id: 'cli-linux-x86_64', kind: 'file', url: 'https://wrfcoin.com/downloads/z.tar.gz', sha256: 'abc123', published: true },
       { id: 'node-source', kind: 'git', commit: '', published: true },
       { id: 'ok', kind: 'file', url: 'https://wrfcoin.com/downloads/ok.bin', size: 1536, sha256: APK_SHA.toUpperCase(), published: true },
-      { id: 'same-origin', kind: 'file', url: '/downloads/ok.bin', size: 10, sha256: APK_SHA, published: true },
+      { id: 'same-origin', kind: 'file', url: '/downloads/same-origin.bin', size: 10, sha256: '1'.repeat(63) + '2', published: true },
       { id: 'js-url', kind: 'file', url: 'javascript:alert(1)', size: 10, sha256: APK_SHA, published: true },
       { id: 'data-url', kind: 'file', url: 'data:text/html,hi', size: 10, sha256: APK_SHA, published: true },
       { id: 'http-url', kind: 'file', url: 'http://wrfcoin.com/downloads/ok.bin', size: 10, sha256: APK_SHA, published: true },
@@ -123,8 +123,8 @@ it('treats a published flag without a verifiable hash or commit as not published
       { id: 'evil-gh', kind: 'file', url: 'https://github.com/other/repo/releases/download/v1/x.bin', size: 10, sha256: APK_SHA, published: true },
       { id: 'traversal', kind: 'file', url: '/downloads/../secret', size: 10, sha256: APK_SHA, published: true },
       { id: 'userinfo', kind: 'file', url: 'https://user:pass@wrfcoin.com/downloads/ok.bin', size: 10, sha256: APK_SHA, published: true },
-      { id: 'float-size', kind: 'file', url: 'https://wrfcoin.com/downloads/f.bin', size: 12.5, sha256: APK_SHA, published: true },
-      { id: 'unsafe-size', kind: 'file', url: 'https://wrfcoin.com/downloads/u.bin', size: Number.MAX_SAFE_INTEGER + 1, sha256: APK_SHA, published: true },
+      { id: 'float-size', kind: 'file', url: 'https://wrfcoin.com/downloads/f.bin', size: 12.5, sha256: '3'.repeat(63) + '4', published: true },
+      { id: 'unsafe-size', kind: 'file', url: 'https://wrfcoin.com/downloads/u.bin', size: Number.MAX_SAFE_INTEGER + 1, sha256: '5'.repeat(63) + '6', published: true },
       { id: 'dup', kind: 'file', published: false }, { id: 'dup', kind: 'file', published: false },
       { kind: 'file', published: true }, 'junk', null,
     ],
@@ -135,7 +135,7 @@ it('treats a published flag without a verifiable hash or commit as not published
     ['cli-linux-x86_64', false, null],
     ['node-source', false, null],
     ['ok', true, APK_SHA],
-    ['same-origin', true, APK_SHA],
+    ['same-origin', true, '1'.repeat(63) + '2'],
     ['js-url', false, null],
     ['data-url', false, null],
     ['http-url', false, null],
@@ -143,8 +143,8 @@ it('treats a published flag without a verifiable hash or commit as not published
     ['evil-gh', false, null],
     ['traversal', false, null],
     ['userinfo', false, null],
-    ['float-size', true, APK_SHA],
-    ['unsafe-size', true, APK_SHA],
+    ['float-size', true, '3'.repeat(63) + '4'],
+    ['unsafe-size', true, '5'.repeat(63) + '6'],
     ['dup', false, null],
   ]);
   expect(parsed.artifacts.find(a => a.id === 'float-size').size).toBeNull();
@@ -431,8 +431,9 @@ it('approves exactly the file this site lists', () => {
 
 it.each([
   ['sha256', { sha256: `0${WIN_SHA.slice(1)}` }],
-  ['commit', { commit: COMMIT }],
-  ['url', { url: WIN_URL.replace('preview-12', 'preview-13') }],
+  ['commit', { commit: COMMIT, url: WIN_URL.replace('-gf1fc7adb-', `-g${COMMIT.slice(0, 8)}-`) }],
+  ['url', { tag: 'v888-windows-preview-13', url: WIN_URL.replace('preview-12', 'preview-13') }],
+  ['version under same tag', { url: WIN_URL.replace('0.12.0', '0.13.0') }],
 ])('does not offer a Windows installer whose %s differs from the approved one, even when it is published', async (_field, change) => {
   mockManifest(withWindows(change));
   mount();
@@ -444,6 +445,19 @@ it.each([
   expect(screen.queryByRole('link', { name: /Download (testnet node )?for Windows/ })).toBeNull();
   expect(document.querySelector('a[href$=".exe"]')).toBeNull();
   expect(screen.getByRole('link', { name: 'Download APK' })).toHaveAttribute('href', APK_SHIPPED_URL);
+});
+
+it.each([
+  ['commit', { commit: COMMIT }],
+  ['url', { url: WIN_URL.replace('preview-12', 'preview-13') }],
+])('demotes a Windows installer whose %s is inconsistent with its filename or tag', async (_field, change) => {
+  mockManifest(withWindows(change));
+  mount();
+  await screen.findByTestId('manifest-json');
+  expect(screen.getByTestId('windows-node-note')).toHaveTextContent('It is not available yet.');
+  expect(screen.queryByRole('link', { name: /Download (testnet node )?for Windows/ })).toBeNull();
+  expect(document.querySelector('a[href$=".exe"]')).toBeNull();
+  expect(releaseText()).not.toContain(WIN_SHA);
 });
 
 it('describes the developer links as core4 does: the node API file, and an SDK that is not for the testnet node', async () => {
