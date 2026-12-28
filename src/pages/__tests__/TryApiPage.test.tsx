@@ -169,6 +169,13 @@ it.each([
   await waitFor(() => expect(card(id).getByText(words)).toBeInTheDocument());
 });
 
+it('keeps an HTML service failure distinct from an unpublished supply figure', async () => {
+  send.mockResolvedValue(answer(503, '<!doctype html>', { 'Content-Type': 'text/html' }));
+  open();
+  await tryIt('supply');
+  await waitFor(() => expect(card('supply').getByText(/error 503/)).toBeInTheDocument());
+});
+
 it('no connection is said as such', async () => {
   send.mockRejectedValue(new TypeError('failed'));
   open();
