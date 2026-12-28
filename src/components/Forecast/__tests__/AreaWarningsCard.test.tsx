@@ -65,6 +65,8 @@ describe('what is in force', () => {
     ['an impossible check date', { checkedAt: '2026-02-30T12:00:00Z' }],
     ['a numeric expiry string', { warnings: [{ ...WARNING, endsAt: '0' }] }],
     ['a warning outside coverage', { covered: false, warnings: [WARNING] }],
+    ['an expired warning', { warnings: [{ ...WARNING, endsAt: '2026-07-01T11:59:59Z' }] }],
+    ['a warning ending at the check', { warnings: [{ ...WARNING, endsAt: base.checkedAt }] }],
     ['an invalid timestamp', { checkedAt: 0 }],
     ['an invalid expiry time', { warnings: [{ ...WARNING, endsAt: 0 }] }],
     ['an invalid delivery server', { notify: { ...base.notify, ntfyServer: {} } }],

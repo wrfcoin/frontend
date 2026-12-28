@@ -55,7 +55,7 @@ export async function getAreaWarnings(square: string, signal?: globalThis.AbortS
     !Number.isFinite(r.value.notify.checkEveryMinutes) || r.value.notify.checkEveryMinutes <= 0 ||
     !Array.isArray(r.value.warnings) || (!r.value.covered && r.value.warnings.length > 0) || !r.value.warnings.every(w =>
       w && typeof w.event === 'string' && w.event.trim() && typeof w.headline === 'string' &&
-      typeof w.office === 'string' && isWarningTime(w.endsAt))
+      typeof w.office === 'string' && isWarningTime(w.endsAt) && Date.parse(w.endsAt) > Date.parse(r.value.checkedAt))
   )) {
     return { ok: false, status: 200, code: null };
   }
