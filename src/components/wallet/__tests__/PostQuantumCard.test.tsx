@@ -8,6 +8,7 @@ import { jest } from '@jest/globals';
 import React from 'react';
 import { normalizeMyStations } from '../../../services/apiClient/stationRegistrationService';
 import { ownsServerStation } from '../../../services/myStationsCheck';
+import { ApiError } from '../../../utils/apiError';
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
@@ -27,6 +28,7 @@ const {
   PQ_STATION_NOTHING_TO_DO, PQ_HELP_URL, PQ_ONE_PHRASE_NOTICE,
   PQ_STATION_CHECKING_NOTICE, PQ_ALLOWLIST_TITLE, PQ_ALLOWLIST_NOTICE, PQ_ALLOWLIST_CONFIRM_LABEL,
   PQ_NODE_BOND_TITLE, PQ_NODE_BOND_NOTICE, PQ_NODE_BOND_CONFIRM_LABEL,
+  PQ_UPGRADE_GUARD_OWNER_ERROR, PQ_UPGRADE_GUARD_RECIPIENT_ERROR,
 } = await import('../PostQuantumCard');
 const { markStationBound } = await import('../../../services/stationBoundWallets');
 
@@ -256,5 +258,71 @@ describe('PostQuantumCard claims', () => {
     expect(document.body.textContent).toMatch(/optional and cannot be undone/);
     expect(document.body.textContent).not.toMatch(/12[- ]word/);
     expect(document.body.textContent).not.toMatch(/quantum-(proof|safe|resistant)|unbreakable|fully secure/i);
+  });
+
+  it('translates real structured 409/422 refusal codes through ApiError.fromResponse and preserves unrelated prose', async () => {
+    const makeApiError = (status: number, code: string, message: string) =>
+      ApiError.fromResponse({
+        status,
+        json: async () => ({
+          ok: false,
+          data: null,
+          error: { code, message, correlation_id: null },
+          meta: { request_id: 'req-test', api_version: 'v1' },
+        }),
+      } as unknown as Response);
+
+    const ownerCases: Array<[number, string, string]> = [
+      [409, 'TAGGED_KEY_UPGRADE_STATION_OWNER', 'this upgrade would disable signing for registered station owner actions'],
+      [422, 'SP_STATION_OWNER_UPGRADE_REFUSED', 'station owner upgrade refused'],
+    ];
+    for (const [status, code, message] of ownerCases) {
+      submitTaggedKeyUpgrade.mockRejectedValueOnce(await makeApiError(status, code, message));
+      await mount();
+      await openConfirm();
+      await tickAccountNotices();
+      typePassword();
+      await act(async () => { fireEvent.click(submit()); });
+      expect(document.body.textContent).toContain(PQ_UPGRADE_GUARD_OWNER_ERROR);
+      expect(document.body.textContent).not.toContain(code);
+      cleanup();
+    }
+
+    submitTaggedKeyUpgrade.mockRejectedValueOnce(
+      await makeApiError(422, 'SP_STATION_UPGRADED_RECIPIENT', 'recipient already upgraded'),
+    );
+    await mount();
+    await openConfirm();
+    await tickAccountNotices();
+    typePassword();
+    await act(async () => { fireEvent.click(submit()); });
+    expect(document.body.textContent).toContain(PQ_UPGRADE_GUARD_RECIPIENT_ERROR);
+    expect(document.body.textContent).not.toContain('SP_STATION_UPGRADED_RECIPIENT');
+    cleanup();
+
+    // Unrelated Error text mentioning a code must stay verbatim.
+    const proseError = 'Upstream note mentioned TAGGED_KEY_UPGRADE_STATION_OWNER while timing out';
+    submitTaggedKeyUpgrade.mockRejectedValueOnce(new Error(proseError));
+    await mount();
+    await openConfirm();
+    await tickAccountNotices();
+    typePassword();
+    await act(async () => { fireEvent.click(submit()); });
+    expect(document.body.textContent).toContain(proseError);
+    expect(document.body.textContent).not.toContain(PQ_UPGRADE_GUARD_OWNER_ERROR);
+    cleanup();
+
+    // Non-409/422 structured status must not claim "Nothing was changed".
+    const serverErrorMsg = 'node unavailable during submission';
+    submitTaggedKeyUpgrade.mockRejectedValueOnce(
+      await makeApiError(500, 'TAGGED_KEY_UPGRADE_STATION_OWNER', serverErrorMsg),
+    );
+    await mount();
+    await openConfirm();
+    await tickAccountNotices();
+    typePassword();
+    await act(async () => { fireEvent.click(submit()); });
+    expect(document.body.textContent).toContain(serverErrorMsg);
+    expect(document.body.textContent).not.toContain(PQ_UPGRADE_GUARD_OWNER_ERROR);
   });
 });
