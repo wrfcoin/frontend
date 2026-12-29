@@ -18,6 +18,7 @@ import {
 } from '../../services/walletCrypto/pqWalletClient';
 import { IS_MAINNET } from '../../config/network';
 import { stationBound } from '../../services/stationBoundWallets';
+import { ApiError } from '../../utils/apiError';
 
 export const PQ_UPGRADE_WARNING =
   'Upgrading derives a FIPS 204 ML-DSA-65 post-quantum key from your existing recovery phrase — your address and backup phrase stay the same. Once active on-chain, classical Ed25519-only signatures are permanently disabled for this address and any existing device session keys are revoked.';
@@ -43,18 +44,21 @@ export const PQ_UPGRADE_GUARD_OWNER_ERROR =
   'This wallet cannot upgrade to post-quantum signing yet because it owns a weather station or is named on a pending station recovery. Nothing was changed; keep using this wallet as it is.';
 export const PQ_UPGRADE_GUARD_RECIPIENT_ERROR =
   'This wallet has already upgraded to post-quantum signing, so it cannot receive a weather station or pending recovery right now. Use a wallet that has not upgraded yet.';
-/** Translate chain guard refusal codes into plain language (never echo raw codes). */
+/** Translate structured chain guard refusal codes (never message substrings) into plain language. */
 export function formatPqUpgradeError(err: unknown): string {
+  if (err instanceof ApiError && (err.status === 409 || err.status === 422)) {
+    const code = typeof err.details?.code === 'string' ? err.details.code : undefined;
+    if (
+      code === 'TAGGED_KEY_UPGRADE_STATION_OWNER' ||
+      code === 'SP_STATION_OWNER_UPGRADE_REFUSED'
+    ) {
+      return PQ_UPGRADE_GUARD_OWNER_ERROR;
+    }
+    if (code === 'SP_STATION_UPGRADED_RECIPIENT') {
+      return PQ_UPGRADE_GUARD_RECIPIENT_ERROR;
+    }
+  }
   const message = err instanceof Error ? err.message : '';
-  if (
-    message.includes('TAGGED_KEY_UPGRADE_STATION_OWNER') ||
-    message.includes('SP_STATION_OWNER_UPGRADE_REFUSED')
-  ) {
-    return PQ_UPGRADE_GUARD_OWNER_ERROR;
-  }
-  if (message.includes('SP_STATION_UPGRADED_RECIPIENT')) {
-    return PQ_UPGRADE_GUARD_RECIPIENT_ERROR;
-  }
   return message || 'Unable to submit post-quantum upgrade.';
 }
 export const PQ_HELP_URL = 'https://github.com/wrfcoin/testnet-support/issues/new/choose';

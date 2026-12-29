@@ -8,6 +8,7 @@ import { jest } from '@jest/globals';
 import React from 'react';
 import { normalizeMyStations } from '../../../services/apiClient/stationRegistrationService';
 import { ownsServerStation } from '../../../services/myStationsCheck';
+import { ApiError } from '../../../utils/apiError';
 import '@testing-library/jest-dom';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
@@ -259,9 +260,24 @@ describe('PostQuantumCard claims', () => {
     expect(document.body.textContent).not.toMatch(/quantum-(proof|safe|resistant)|unbreakable|fully secure/i);
   });
 
-  it('translates guard refusal codes into plain language without echoing raw codes', async () => {
-    for (const code of ['TAGGED_KEY_UPGRADE_STATION_OWNER', 'SP_STATION_OWNER_UPGRADE_REFUSED']) {
-      submitTaggedKeyUpgrade.mockRejectedValueOnce(new Error(code));
+  it('translates real structured 409/422 refusal codes through ApiError.fromResponse and preserves unrelated prose', async () => {
+    const makeApiError = (status: number, code: string, message: string) =>
+      ApiError.fromResponse({
+        status,
+        json: async () => ({
+          ok: false,
+          data: null,
+          error: { code, message, correlation_id: null },
+          meta: { request_id: 'req-test', api_version: 'v1' },
+        }),
+      } as unknown as Response);
+
+    const ownerCases: Array<[number, string, string]> = [
+      [409, 'TAGGED_KEY_UPGRADE_STATION_OWNER', 'this upgrade would disable signing for registered station owner actions'],
+      [422, 'SP_STATION_OWNER_UPGRADE_REFUSED', 'station owner upgrade refused'],
+    ];
+    for (const [status, code, message] of ownerCases) {
+      submitTaggedKeyUpgrade.mockRejectedValueOnce(await makeApiError(status, code, message));
       await mount();
       await openConfirm();
       await tickAccountNotices();
@@ -271,7 +287,10 @@ describe('PostQuantumCard claims', () => {
       expect(document.body.textContent).not.toContain(code);
       cleanup();
     }
-    submitTaggedKeyUpgrade.mockRejectedValueOnce(new Error('SP_STATION_UPGRADED_RECIPIENT'));
+
+    submitTaggedKeyUpgrade.mockRejectedValueOnce(
+      await makeApiError(422, 'SP_STATION_UPGRADED_RECIPIENT', 'recipient already upgraded'),
+    );
     await mount();
     await openConfirm();
     await tickAccountNotices();
@@ -279,5 +298,31 @@ describe('PostQuantumCard claims', () => {
     await act(async () => { fireEvent.click(submit()); });
     expect(document.body.textContent).toContain(PQ_UPGRADE_GUARD_RECIPIENT_ERROR);
     expect(document.body.textContent).not.toContain('SP_STATION_UPGRADED_RECIPIENT');
+    cleanup();
+
+    // Unrelated Error text mentioning a code must stay verbatim.
+    const proseError = 'Upstream note mentioned TAGGED_KEY_UPGRADE_STATION_OWNER while timing out';
+    submitTaggedKeyUpgrade.mockRejectedValueOnce(new Error(proseError));
+    await mount();
+    await openConfirm();
+    await tickAccountNotices();
+    typePassword();
+    await act(async () => { fireEvent.click(submit()); });
+    expect(document.body.textContent).toContain(proseError);
+    expect(document.body.textContent).not.toContain(PQ_UPGRADE_GUARD_OWNER_ERROR);
+    cleanup();
+
+    // Non-409/422 structured status must not claim "Nothing was changed".
+    const serverErrorMsg = 'node unavailable during submission';
+    submitTaggedKeyUpgrade.mockRejectedValueOnce(
+      await makeApiError(500, 'TAGGED_KEY_UPGRADE_STATION_OWNER', serverErrorMsg),
+    );
+    await mount();
+    await openConfirm();
+    await tickAccountNotices();
+    typePassword();
+    await act(async () => { fireEvent.click(submit()); });
+    expect(document.body.textContent).toContain(serverErrorMsg);
+    expect(document.body.textContent).not.toContain(PQ_UPGRADE_GUARD_OWNER_ERROR);
   });
 });
