@@ -142,7 +142,7 @@ const AchievementBadgeSystemSample = () => {
           id: 'security_quantum_ready',
           category: 'security',
           name: 'Quantum Shield',
-          description: 'Enable quantum-resistant cryptography on your wallet',
+          description: 'Choose hybrid signing for an eligible wallet once the chain enables it',
           icon: '🛡️',
           rarity: 'rare',
           requirements: { quantumCrypto: true },
