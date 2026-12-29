@@ -92,7 +92,8 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     try {
       if (!Mnemonic.isValidMnemonic(normalize(words))) throw new Error('The saved recovery phrase is invalid.');
       // Preserve any old tab record BEFORE writing a vault or connecting.
-      returnOldWalletRecord();
+      // Nothing in the tab is cleared at this point, so reuse an identical stored copy.
+      returnOldWalletRecord({ keepInTab: true });
       const info = expectedAddress
         ? await walletManager.recoverWalletForAddress(words, expectedAddress)
         : await walletManager.createWalletFromMnemonic(normalize(words));

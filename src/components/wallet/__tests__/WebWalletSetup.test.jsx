@@ -763,6 +763,23 @@ describe('an old saved wallet record', () => {
       expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBeNull();
     });
 
+    it('old record in imported tab key: 5 connects and 5 failed setups leave at most one stored copy', async () => {
+      secureStorage.setSecureImportedWallet(moved('with words'));
+      for (let i = 0; i < 5; i += 1) {
+        secureStorage.setSecureWallet({ address: vector.address, publicKey: `ab${i}` });
+      }
+      await saveVault(vector.mnemonic, vector.address, password);
+      login.mockRejectedValue(new Error('synthetic login failure'));
+      mount();
+      for (let i = 0; i < 5; i += 1) {
+        fireEvent.change(screen.getByLabelText('Browser password'), { target: { value: password } });
+        fireEvent.click(screen.getByRole('button', { name: 'Unlock Wallet' }));
+        await screen.findByRole('alert');
+      }
+      expect(keptOldRecordKeys()).toHaveLength(1);
+      expect(localStorage.getItem(keptOldRecordKeys()[0])).toBe(JSON.stringify(moved('with words')));
+    });
+
     it('storage full: stops before rendering setup or writing a vault, keeps tab data and secret, and advises freeing space', async () => {
       secureStorage.setSecureWallet(moved('with words'));
       const secret = sessionStorage.getItem('wrfcoin_wallet_session_secret');

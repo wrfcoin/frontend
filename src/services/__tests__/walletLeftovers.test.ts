@@ -310,3 +310,15 @@ it('keeps undecodable and empty-string tab payloads and session secret untouched
   expect(sessionStorage.getItem('wrfcoin_wallet_imported_secure')).toBe('{broken-imported');
   expect(sessionStorage.getItem('wrfcoin_wallet_session_secret')).toBe('wrfcoin_keep_secret');
 });
+
+it('does not pile up duplicate copies when an old record sits in the imported tab key across 5 connects and 5 keepInTab checks', () => {
+  setSecureImportedWallet(OLD);
+  for (let i = 0; i < 5; i += 1) {
+    setSecureWallet({ address: A, publicKey: `ab${i}` });
+    returnOldWalletRecord({ keepInTab: true });
+    forgetWalletInTab(B);
+  }
+  expect(keptOldRecordKeys()).toHaveLength(1);
+  expect(localStorage.getItem(keptOldRecordKeys()[0])).toBe(JSON.stringify(OLD));
+  expect(sessionStorage.getItem('wrfcoin_wallet_imported_secure')).not.toBeNull();
+});

@@ -135,7 +135,8 @@ export function returnOldWalletRecord({ keepInTab = false } = {}): void {
  */
 export function setSecureWallet(payload: unknown): void {
   if (!canUseStorage()) return;
-  returnOldWalletRecord();
+  preserveOldRecordInKey(WALLET_KEY, false);
+  preserveOldRecordInKey(IMPORTED_KEY, true);
   sessionStorage.setItem(WALLET_KEY, encryptPayload(payload));
 }
 
@@ -192,7 +193,7 @@ export function forgetWalletInTab(address: string): void {
     if (copy === null) continue; // Undecodable tab payload: keep untouched.
     if (String(copy?.address ?? '').toLowerCase() !== address.toLowerCase()) continue;
     if (!isOldWalletRecord(copy)) sessionStorage.removeItem(key);
-    else try { preserveOldRecordInKey(key, false); } catch { /* The browser refuses: the tab keeps it. */ }
+    else try { preserveOldRecordInKey(key, true); } catch { /* The browser refuses: the tab keeps it. */ }
   }
 }
 
