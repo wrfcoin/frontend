@@ -53,6 +53,7 @@ await jest.unstable_mockModule('../../services/apiClient', () => ({
 }));
 
 const { ConfirmStep, StationRewardProgressPanel, useHeldOwnershipSigner, OWNERSHIP_SIGNER_MAX_MS } = await import('../ConnectStationPage');
+const { setAuthToken, clearAuthToken } = await import('../../services/authTokenStore');
 
 const progress = (chainRegistration?: unknown) => ({
   schemaVersion: 1, stationId: STATION, ownerAddress: OWNER, state: 'AWAITING_OBSERVATION',
@@ -69,8 +70,9 @@ const FORM = {
 describe('connect wizard: on-chain registration status', () => {
   beforeEach(() => {
     for (const mock of [registerStation, getStationRewardProgress, submitStationOwnershipProof]) mock.mockReset();
+    setAuthToken('fixture.' + btoa(JSON.stringify({ sub: OWNER })) + '.fixture');
   });
-  afterEach(() => cleanup());
+  afterEach(() => { cleanup(); clearAuthToken(); });
 
   it('until the station is registered on chain, the registration notice stands alone: no reward claim under it', async () => {
     for (const [r, testid] of [

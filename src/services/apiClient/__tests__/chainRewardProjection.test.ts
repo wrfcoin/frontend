@@ -187,4 +187,71 @@ describe('unpinned testnet 888 display exception', () => {
     expect(() => norm(clone(fixture.paid), station)).toThrow();
     expect(() => norm(clone(fixture.paid, { chain: { chainId: '888', networkId: 'testnet', genesisHash: 'ee'.repeat(32) } }), station)).toThrow();
   });
+
+  it('refuses a non-null genesisHash on a stored VERIFYING state when unpinned 888/testnet has no pin', async () => {
+    const norm = await loadWithEnv(unpinnedEnv);
+    const withHash = storedVerifying();
+    (withHash.chain as any).genesisHash = 'ab'.repeat(32);
+    expect(() => norm(withHash, station)).toThrow();
+  });
+
+  it('refuses stored chain states with wrong network, wrong owner, or pinned genesis mismatch', async () => {
+    const unpinned = await loadWithEnv(unpinnedEnv);
+    const wrongNet = storedVerifying();
+    wrongNet.chain.networkId = 'mainnet';
+    expect(() => unpinned(wrongNet, station)).toThrow();
+
+    const pin = 'cd'.repeat(32);
+    const pinned = await loadWithEnv({ ...unpinnedEnv, VITE_WRFCOIN_GENESIS_HASH: pin });
+    const badPin = storedVerifying();
+    (badPin.chain as any).genesisHash = 'ee'.repeat(32);
+    expect(() => pinned(badPin, station)).toThrow();
+    const okPin = storedVerifying();
+    (okPin.chain as any).genesisHash = `0x${pin}`;
+    expect(pinned(okPin, station).state).toBe('VERIFYING');
+  });
+
+  it.each(['AWAITING_OBSERVATION', 'OBSERVATION_RECEIVED', 'UNKNOWN'])('refuses ordinary %s when active wallet does not match owner or is missing', async state => {
+    const base: Record<string, any> = {
+      schemaVersion: 1,
+      stationId: station,
+      ownerAddress: wallet,
+      state,
+      asOf: '2027-01-15T08:02:00.000Z',
+      evidenceFresh: state !== 'UNKNOWN',
+      registration: { state: 'REGISTERED', registeredAt: '2027-01-15T08:00:00.000Z' },
+      chain: null,
+      observation: state === 'OBSERVATION_RECEIVED'
+        ? { id: 'obs-1', digest: 'a'.repeat(64), observedAt: '2027-01-15T08:00:00.000Z', acceptedAt: '2027-01-15T08:00:01.000Z' }
+        : null,
+      contribution: null,
+      reward: null,
+      diagnostic: null,
+    };
+    const rightOwner = await loadWithEnv(unpinnedEnv, jwt(wallet));
+    expect(rightOwner(base, station).state).toBe(state);
+    const wrongOwner = await loadWithEnv(unpinnedEnv, jwt('0x' + '33'.repeat(20)));
+    expect(() => wrongOwner(base, station)).toThrow();
+    const noToken = await loadWithEnv(unpinnedEnv, '');
+    expect(() => noToken(base, station)).toThrow();
+  });
+
+  it('compares validated hex addresses case-insensitively on reward evidence and owner match', async () => {
+    const norm = await loadWithEnv(unpinnedEnv, jwt(wallet.toUpperCase().replace('0X', '0x')));
+    const paid = clone(fixture.paid);
+    paid.ownerAddress = '0x' + '11'.repeat(20);
+    paid.reward.address = '0x' + 'Aa'.repeat(0) + '11'.repeat(20);
+    // Use mixed-case letters to prove case-insensitive comparison.
+    const mixed = '0x' + 'AbCdEf'.repeat(6) + '1234';
+    const mixedNorm = await loadWithEnv(unpinnedEnv, jwt(mixed.toLowerCase()));
+    const mixedPaid = clone(fixture.paid);
+    mixedPaid.ownerAddress = mixed;
+    mixedPaid.reward.address = mixed.toUpperCase().replace('0X', '0x');
+    expect(mixedNorm(mixedPaid, station).state).toBe('REWARDED');
+    // A different address is still refused.
+    mixedPaid.reward.address = '0x' + '22'.repeat(20);
+    expect(() => mixedNorm(mixedPaid, station)).toThrow();
+    // Keep lint clean on norm/paid usage.
+    expect(norm(paid, station).state).toBe('REWARDED');
+  });
 });
