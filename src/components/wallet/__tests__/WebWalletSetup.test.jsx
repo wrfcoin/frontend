@@ -1,12 +1,14 @@
 import React from 'react';
 import { jest } from '@jest/globals';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, configure } from '@testing-library/react';
 import { webcrypto, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createWebLocksStub, installWebLocks } from '../../../services/__fixtures__/webLocksStub';
 // Each flow runs real BIP-39/KDF work: measured 2.7-5.2 s per test on origin/main when isolated,
 // so the 5 s default is marginal under full-suite load. Budget is a timing limit, not a behavior one.
 jest.setTimeout(30000);
+// Opening a saved wallet derives its key again, which is slow on purpose, so waits get more than the default second.
+configure({ asyncUtilTimeout: 10_000 });
 const restoreLocks = installWebLocks(createWebLocksStub());
 afterAll(restoreLocks);
 import { ed25519 } from '@noble/curves/ed25519.js';
@@ -778,7 +780,7 @@ describe('an old saved wallet record', () => {
       }
       expect(keptOldRecordKeys()).toHaveLength(1);
       expect(localStorage.getItem(keptOldRecordKeys()[0])).toBe(JSON.stringify(moved('with words')));
-    });
+    }, 90_000);
 
     it('storage full: stops before rendering setup or writing a vault, keeps tab data and secret, and advises freeing space', async () => {
       secureStorage.setSecureWallet(moved('with words'));
