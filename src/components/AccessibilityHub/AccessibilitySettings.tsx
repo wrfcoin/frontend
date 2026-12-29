@@ -457,7 +457,7 @@ const AccessibilitySettings: React.FC = () => {
                   fontSize: '0.85rem', color: colors.text.primary,
                   letterSpacing: prefs.letterSpacing === 0 ? 'normal' : `${prefs.letterSpacing}em`,
                 }}>
-                  Preview text: optional hybrid Ed25519 + ML-DSA-65 signatures are for wallets without a station, once the chain switches them on.
+                  WRFCoin weather stations share their readings and forecasts with everyone.
                 </Typography>
               </Box>
             </Box>
