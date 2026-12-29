@@ -27,6 +27,7 @@ const {
   PQ_STATION_NOTHING_TO_DO, PQ_HELP_URL, PQ_ONE_PHRASE_NOTICE,
   PQ_STATION_CHECKING_NOTICE, PQ_ALLOWLIST_TITLE, PQ_ALLOWLIST_NOTICE, PQ_ALLOWLIST_CONFIRM_LABEL,
   PQ_NODE_BOND_TITLE, PQ_NODE_BOND_NOTICE, PQ_NODE_BOND_CONFIRM_LABEL,
+  PQ_UPGRADE_GUARD_OWNER_ERROR, PQ_UPGRADE_GUARD_RECIPIENT_ERROR,
 } = await import('../PostQuantumCard');
 const { markStationBound } = await import('../../../services/stationBoundWallets');
 
@@ -256,5 +257,27 @@ describe('PostQuantumCard claims', () => {
     expect(document.body.textContent).toMatch(/optional and cannot be undone/);
     expect(document.body.textContent).not.toMatch(/12[- ]word/);
     expect(document.body.textContent).not.toMatch(/quantum-(proof|safe|resistant)|unbreakable|fully secure/i);
+  });
+
+  it('translates guard refusal codes into plain language without echoing raw codes', async () => {
+    for (const code of ['TAGGED_KEY_UPGRADE_STATION_OWNER', 'SP_STATION_OWNER_UPGRADE_REFUSED']) {
+      submitTaggedKeyUpgrade.mockRejectedValueOnce(new Error(code));
+      await mount();
+      await openConfirm();
+      await tickAccountNotices();
+      typePassword();
+      await act(async () => { fireEvent.click(submit()); });
+      expect(document.body.textContent).toContain(PQ_UPGRADE_GUARD_OWNER_ERROR);
+      expect(document.body.textContent).not.toContain(code);
+      cleanup();
+    }
+    submitTaggedKeyUpgrade.mockRejectedValueOnce(new Error('SP_STATION_UPGRADED_RECIPIENT'));
+    await mount();
+    await openConfirm();
+    await tickAccountNotices();
+    typePassword();
+    await act(async () => { fireEvent.click(submit()); });
+    expect(document.body.textContent).toContain(PQ_UPGRADE_GUARD_RECIPIENT_ERROR);
+    expect(document.body.textContent).not.toContain('SP_STATION_UPGRADED_RECIPIENT');
   });
 });

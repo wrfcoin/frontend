@@ -39,6 +39,24 @@ export const PQ_STATION_UNKNOWN_NOTICE =
 export const PQ_STATION_CHECKING_NOTICE = 'Checking whether this account owns a weather station…';
 export const PQ_STATION_NOTHING_TO_DO =
   'You do not need to do anything. Your wallet, your station and your recovery words keep working as they do now.';
+export const PQ_UPGRADE_GUARD_OWNER_ERROR =
+  'This wallet cannot upgrade to post-quantum signing yet because it owns a weather station or is named on a pending station recovery. Nothing was changed; keep using this wallet as it is.';
+export const PQ_UPGRADE_GUARD_RECIPIENT_ERROR =
+  'This wallet has already upgraded to post-quantum signing, so it cannot receive a weather station or pending recovery right now. Use a wallet that has not upgraded yet.';
+/** Translate chain guard refusal codes into plain language (never echo raw codes). */
+export function formatPqUpgradeError(err: unknown): string {
+  const message = err instanceof Error ? err.message : '';
+  if (
+    message.includes('TAGGED_KEY_UPGRADE_STATION_OWNER') ||
+    message.includes('SP_STATION_OWNER_UPGRADE_REFUSED')
+  ) {
+    return PQ_UPGRADE_GUARD_OWNER_ERROR;
+  }
+  if (message.includes('SP_STATION_UPGRADED_RECIPIENT')) {
+    return PQ_UPGRADE_GUARD_RECIPIENT_ERROR;
+  }
+  return message || 'Unable to submit post-quantum upgrade.';
+}
 export const PQ_HELP_URL = 'https://github.com/wrfcoin/testnet-support/issues/new/choose';
 
 /** Both signing keys come from one recovery phrase, so the upgrade adds no second way to recover the wallet. */
@@ -178,7 +196,7 @@ export default function PostQuantumCard({ ownerAddress, hasPhoneStation, hasServ
       setConfirming(false);
       void load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to submit post-quantum upgrade.');
+      setError(formatPqUpgradeError(e));
     } finally {
       if (passwordRef.current) passwordRef.current.value = '';
       setBusy(false);
