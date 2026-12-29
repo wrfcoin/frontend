@@ -243,7 +243,7 @@ export interface StationRewardProgress {
   chain: {
     networkId: string;
     chainId: string;
-    genesisHash: string;
+    genesisHash: string | null;
   } | null;
   observation: {
     id: string;
@@ -315,6 +315,26 @@ function isUnsignedBaseUnits(value: unknown, nonzero = false): value is string {
   return !nonzero || value !== '0';
 }
 
+/**
+ * Display-only exception matching backend unpinned testnet reads: accepted
+ * only when raw build settings explicitly declare chain 888 and network
+ * testnet with VITE_WRFCOIN_GENESIS_HASH absent (undefined, not empty or
+ * malformed), and the response declares the same chain, network, and explicit
+ * genesisHash null.
+ */
+function isUnpinnedTestnetDisplay(chain: unknown): boolean {
+  const env = import.meta.env;
+  return (
+    env?.VITE_WRFCOIN_CHAIN_ID === '888' &&
+    env?.VITE_WRFCOIN_NETWORK_ID === 'testnet' &&
+    env?.VITE_WRFCOIN_GENESIS_HASH === undefined &&
+    isRecord(chain) &&
+    chain.chainId === '888' &&
+    chain.networkId === 'testnet' &&
+    chain.genesisHash === null
+  );
+}
+
 function isChainEvidence(value: unknown): boolean {
   return (
     isRecord(value) &&
@@ -322,8 +342,8 @@ function isChainEvidence(value: unknown): boolean {
     value.networkId.trim() !== '' &&
     typeof value.chainId === 'string' &&
     value.chainId.trim() !== '' &&
-    typeof value.genesisHash === 'string' &&
-    value.genesisHash.trim() !== ''
+    ((typeof value.genesisHash === 'string' && value.genesisHash.trim() !== '') ||
+      isUnpinnedTestnetDisplay(value))
   );
 }
 
@@ -354,6 +374,15 @@ function isContributionEvidence(value: unknown): boolean {
   );
 }
 
+function ownerMatchesActiveWallet(ownerAddress: unknown): boolean {
+  const wallet = readJwtSubject(getAuthToken());
+  return (
+    typeof ownerAddress === 'string' &&
+    /^0x[0-9a-fA-F]{40}$/.test(ownerAddress) &&
+    wallet?.toLowerCase() === ownerAddress.toLowerCase()
+  );
+}
+
 function hasExactRewardEvidence(
   reward: unknown,
   ownerAddress: string,
@@ -363,7 +392,9 @@ function hasExactRewardEvidence(
   if (
     !isRecord(reward) ||
     !isUnsignedBaseUnits(reward.amountBaseUnits, true) ||
-    reward.address !== ownerAddress ||
+    typeof reward.address !== 'string' ||
+    !/^0x[0-9a-fA-F]{40}$/.test(reward.address) ||
+    reward.address.toLowerCase() !== ownerAddress.toLowerCase() ||
     reward.reason !== `contribution:${contribution.commitId}` ||
     !isUnsignedInteger(reward.blockHeight) ||
     typeof reward.blockHash !== 'string' ||
@@ -393,13 +424,20 @@ function hashPin(value: unknown): string | null {
 }
 
 function matchesRelease(raw: Record<string, any>): boolean {
-  const genesis = hashPin(import.meta.env?.VITE_WRFCOIN_GENESIS_HASH);
-  const wallet = readJwtSubject(getAuthToken());
-  return NETWORK_CONFIG_ERROR === null && WRFCOIN_CHAIN_ID !== null && genesis !== null
-    && (WRFCOIN_NETWORK_ID !== 'mainnet' || WRFCOIN_CHAIN_ID === '111')
-    && raw.chain?.chainId === WRFCOIN_CHAIN_ID && raw.chain?.networkId === WRFCOIN_NETWORK_ID
-    && hashPin(raw.chain.genesisHash) === genesis && /^0x[0-9a-fA-F]{40}$/.test(raw.ownerAddress)
-    && wallet?.toLowerCase() === raw.ownerAddress.toLowerCase();
+  const rawGenesis = import.meta.env?.VITE_WRFCOIN_GENESIS_HASH;
+  if (!ownerMatchesActiveWallet(raw.ownerAddress) || NETWORK_CONFIG_ERROR !== null) return false;
+  if (rawGenesis === undefined) {
+    return isUnpinnedTestnetDisplay(raw.chain);
+  }
+  const genesis = hashPin(rawGenesis);
+  return (
+    WRFCOIN_CHAIN_ID !== null &&
+    genesis !== null &&
+    (WRFCOIN_NETWORK_ID !== 'mainnet' || WRFCOIN_CHAIN_ID === '111') &&
+    raw.chain?.chainId === WRFCOIN_CHAIN_ID &&
+    raw.chain?.networkId === WRFCOIN_NETWORK_ID &&
+    hashPin(raw.chain?.genesisHash) === genesis
+  );
 }
 
 // The authenticated node projection carries a durable decision and raw BFT
@@ -439,8 +477,7 @@ export function normalizeStationRewardProgress(
     !isRecord(raw) ||
     raw.schemaVersion !== 1 ||
     raw.stationId !== expectedStationId ||
-    typeof raw.ownerAddress !== 'string' ||
-    raw.ownerAddress.trim() === '' ||
+    !ownerMatchesActiveWallet(raw.ownerAddress) ||
     !REWARD_PROGRESS_STATES.has(raw.state) ||
     !isIsoTimestamp(raw.asOf) ||
     typeof raw.evidenceFresh !== 'boolean' ||
@@ -469,8 +506,9 @@ export function normalizeStationRewardProgress(
   ) {
     if (
       raw.evidenceFresh !== true ||
+      !matchesRelease(raw) ||
       ((WRFCOIN_NETWORK_ID === 'mainnet' || raw.chain?.chainId === '111')
-        && (!matchesRelease(raw) || (state === 'REWARDED' && raw.reward?.finalityPolicy !== 'BFT'))) ||
+        && state === 'REWARDED' && raw.reward?.finalityPolicy !== 'BFT') ||
       !isChainEvidence(raw.chain) ||
       !isObservationEvidence(raw.observation) ||
       !isContributionEvidence(raw.contribution)
