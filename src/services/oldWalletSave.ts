@@ -99,7 +99,10 @@ export async function saveAndOpenOldWallet(item: WalletLeftover, password: strin
   let same: boolean;
   try {
     const opened = await unlockVault(password);
-    same = opened.mnemonic.trim().toLowerCase().replace(/\s+/g, ' ') === proven.words.toLowerCase();
+    const { walletManager } = await import('../utils/walletUtils');
+    const recovered = await walletManager.recoverWalletForAddress(opened.mnemonic, proven.address);
+    same = recovered.address.toLowerCase() === proven.address
+      && opened.mnemonic.trim().replace(/\s+/g, ' ') === proven.words;
   } catch {
     throw new OldWalletSaveError(isNew ? 'not-saved' : 'wrong-password');
   }

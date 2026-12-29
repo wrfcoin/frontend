@@ -18,6 +18,8 @@
  * Web Locks, like WebCrypto, exists in every current browser in a secure context (https or localhost).
  */
 
+import { keptOldRecordKeys } from './oldWalletRecord';
+
 export const VAULT_KEY = 'wrfcoin_wallet_vault_v1';
 export const VAULT_ITERATIONS = 600_000;
 const SCHEME = 'ed25519-slip10-master-v1';
@@ -101,6 +103,7 @@ const PHRASE_RECORDS = {
 export function holdsNoPhraseWallet(): boolean {
   try {
     return PHRASE_RECORDS.localStorage.every(key => localStorage.getItem(key) === null)
+      && keptOldRecordKeys().length === 0
       && unreadableCopies().length === 0
       && PHRASE_RECORDS.sessionStorage.every(key => sessionStorage.getItem(key) === null);
   } catch {

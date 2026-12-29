@@ -359,7 +359,14 @@ function WalletSetupStep({ completeStep }: WalletSetupStepProps) {
       }
       // The words must still derive the address the vault was saved for; a copy that does not is never used.
       const { walletManager } = await import('../utils/walletUtils.ts');
-      const info = await walletManager.createWalletFromMnemonic(words.mnemonic);
+      let info;
+      try {
+        info = await walletManager.recoverWalletForAddress(words.mnemonic, words.address);
+      } catch {
+        words.mnemonic = '';
+        setUnlockError('The copy in this browser does not match its address. Restore from your written words in the app.');
+        return;
+      }
       words.mnemonic = '';
       if (info.address.toLowerCase() !== words.address.toLowerCase()) {
         setUnlockError('The copy in this browser does not match its address. Restore from your written words in the app.');

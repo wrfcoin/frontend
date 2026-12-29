@@ -68,6 +68,14 @@ it('does not rescue a record that names another address', async () => {
   expect(await oldWalletState(item(other))).toBe('unproven');
 });
 
+it('refuses to confirm deletion when the stored vault holds lowercased words that do not match the mixed-case address', async () => {
+  const record = item(old.address);
+  localStorage.setItem(record.name, record.raw);
+  // Simulate a vault that wrongly stored lowercased words for the legacy exact-case address.
+  await saveVault(plain, old.address, PASSWORD);
+  await expect(saveAndOpenOldWallet(record, PASSWORD, false)).rejects.toMatchObject({ code: 'wrong-password' });
+});
+
 it('connects such a wallet as one that can sign, and any other address as receive-only', async () => {
   expect((await connect(old.address)).receiveOnly).toBe(false);
   expect((await connect(other)).receiveOnly).toBe(true);
