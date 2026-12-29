@@ -457,7 +457,7 @@ const AccessibilitySettings: React.FC = () => {
                   fontSize: '0.85rem', color: colors.text.primary,
                   letterSpacing: prefs.letterSpacing === 0 ? 'normal' : `${prefs.letterSpacing}em`,
                 }}>
-                  WRFCoin weather stations share their readings and forecasts with everyone.
+                  Weather stations share their readings with everyone.
                 </Typography>
               </Box>
             </Box>

@@ -142,7 +142,7 @@ const AchievementBadgeSystemSample = () => {
           id: 'security_quantum_ready',
           category: 'security',
           name: 'Quantum Shield',
-          description: 'Opt in to hybrid (Ed25519 + ML-DSA-65) signing on a wallet without a station, once the chain switches it on',
+          description: 'Choose hybrid signing for an eligible wallet once the chain enables it',
           icon: '🛡️',
           rarity: 'rare',
           requirements: { quantumCrypto: true },
