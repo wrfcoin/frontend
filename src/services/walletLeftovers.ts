@@ -94,4 +94,3 @@ export function removeWalletLeftover(item: WalletLeftover, onlyIf: () => boolean
     return true;
   });
 }
-
