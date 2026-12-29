@@ -142,7 +142,9 @@ describe('ConnectStationPage registration evidence boundary', () => {
     registerStationMock.mockReset();
     getStationRewardProgressMock.mockReset();
     navigateMock.mockReset();
+    setAuthToken('fixture.' + btoa(JSON.stringify({ sub: `0x${'a'.repeat(40)}` })) + '.fixture');
   });
+  afterEach(() => act(() => clearAuthToken()));
 
   it('renders registration and awaiting-observation facts without claiming earnings', async () => {
     registerStationMock.mockResolvedValue({
@@ -308,5 +310,34 @@ describe('authenticated node reward card', () => {
     expect(await screen.findByText(/The node recorded your observation/)).toBeInTheDocument();
     expect(screen.queryByText(/base units/)).toBeNull();
     expect(screen.queryByText('Rewarded')).toBeNull();
+  });
+
+  it.each(['logout', 'account change'])('hides a stored (non-node-evidence) reward immediately on %s while refresh is pending', async event => {
+    const storedReward = {
+      schemaVersion: 1,
+      stationId: 'station-stored',
+      ownerAddress: fixture.paid.ownerAddress,
+      state: 'REWARDED',
+      asOf: '2027-01-15T08:02:00.000Z',
+      evidenceFresh: true,
+      registration: { state: 'REGISTERED', registeredAt: '2027-01-15T08:00:00.000Z' },
+      chain: { networkId: 'testnet', chainId: '888', genesisHash: null },
+      observation: { id: 'obs-1', digest: 'a'.repeat(64), observedAt: '2027-01-15T08:00:00.000Z', acceptedAt: '2027-01-15T08:00:01.000Z' },
+      contribution: { commitId: 'commit-1', commitMinedHeight: 101, commitMinedHash: '0xcommit', approvals: 2, rejections: 0, requiredQuorum: 2, revealMinedHeight: 102, revealMinedHash: '0xreveal' },
+      reward: { amountBaseUnits: '998877', address: fixture.paid.ownerAddress, reason: 'contribution:commit-1', blockHeight: 102, blockHash: '0xreward', blockTime: '2027-01-15T08:01:00.000Z', accountEarnedAfter: '998877', finalityPolicy: 'BFT', authoritativeFinalizedHeight: 102, canonicalHashCheckedAt: '2027-01-15T08:01:30.000Z', finalizedAt: '2027-01-15T08:01:45.000Z' },
+      diagnostic: null,
+    };
+    getStationRewardProgressMock
+      .mockResolvedValueOnce(storedReward)
+      .mockImplementationOnce(() => new Promise(() => {}));
+    render(<StationRewardProgressPanel stationId="station-stored" />);
+    expect(await screen.findByText('998877 base units')).toBeInTheDocument();
+
+    act(() => {
+      if (event === 'logout') clearAuthToken();
+      else setAuthToken('fixture.' + btoa(JSON.stringify({ sub: '0x' + '99'.repeat(20) })) + '.fixture');
+    });
+    expect(screen.queryByText('998877 base units')).toBeNull();
+    expect(await screen.findByText('Reward progress unavailable')).toBeInTheDocument();
   });
 });

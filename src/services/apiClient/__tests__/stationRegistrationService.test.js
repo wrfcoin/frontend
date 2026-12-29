@@ -1,12 +1,21 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { StationRegistrationService } from '../stationRegistrationService';
-import { buildWalletLoginMessage } from '../../walletAuthService';
-import { getAuthToken, clearAuthToken } from '../../authTokenStore';
+const TEST_OWNER = '0x' + 'aa'.repeat(20);
+const TEST_GENESIS = 'cd'.repeat(32);
+globalThis.__VITE_ENV__ = {
+  ...(globalThis.__VITE_ENV__ || {}),
+  VITE_WRFCOIN_CHAIN_ID: '777',
+  VITE_WRFCOIN_NETWORK_ID: 'testnet',
+  VITE_WRFCOIN_GENESIS_HASH: TEST_GENESIS,
+};
+const { StationRegistrationService } = await import('../stationRegistrationService');
+const { buildWalletLoginMessage } = await import('../../walletAuthService');
+const { getAuthToken, setAuthToken, clearAuthToken } = await import('../../authTokenStore');
 import * as crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { bytesToHex, deriveAccount } from '../../walletCrypto/firstPartyKeys';
-import { ed25519LoginSigner } from '../../walletCrypto/firstPartyLoginSigner';
+const { bytesToHex, deriveAccount } = await import('../../walletCrypto/firstPartyKeys');
+const { ed25519LoginSigner } = await import('../../walletCrypto/firstPartyLoginSigner');
+const testJwt = (sub = TEST_OWNER) => 'fixture.' + btoa(JSON.stringify({ sub })) + '.fixture';
 
 // Challenge timestamps relative to now: the client refuses expired challenges.
 const ISSUED_AT = new Date(Date.now() - 1_000).toISOString();
@@ -205,12 +214,13 @@ describe('StationRegistrationService', () => {
   });
 
   it('getStationRewardProgress accepts a complete awaiting-observation projection', async () => {
+    setAuthToken(testJwt());
     const service = new StationRegistrationService(serviceUrls);
     global.fetch.mockResolvedValueOnce(
       jsonResponse({
         schemaVersion: 1,
         stationId: 'station-2456',
-        ownerAddress: '0xowner',
+        ownerAddress: TEST_OWNER,
         state: 'AWAITING_OBSERVATION',
         asOf: '2026-07-28T12:00:00.000Z',
         evidenceFresh: true,
@@ -239,7 +249,7 @@ describe('StationRegistrationService', () => {
   const awaitingProjection = (extra = {}) => ({
     schemaVersion: 1,
     stationId: 'station-2456',
-    ownerAddress: '0xowner',
+    ownerAddress: TEST_OWNER,
     state: 'AWAITING_OBSERVATION',
     asOf: '2026-07-28T12:00:00.000Z',
     evidenceFresh: true,
@@ -253,6 +263,7 @@ describe('StationRegistrationService', () => {
   });
 
   it('getStationRewardProgress passes on a known on-chain registration state, with the chain, and nothing else', async () => {
+    setAuthToken(testJwt());
     const service = new StationRegistrationService(serviceUrls);
     const chain = { chainId: '888', networkId: 'testnet' };
     for (const [sent, got] of [
@@ -398,12 +409,13 @@ describe('StationRegistrationService', () => {
   });
 
   it('getStationRewardProgress accepts only an exact finalized reward claim', async () => {
+    setAuthToken(testJwt());
     const service = new StationRegistrationService(serviceUrls);
     global.fetch.mockResolvedValueOnce(
       jsonResponse({
         schemaVersion: 1,
         stationId: 'station-2456',
-        ownerAddress: '0xowner',
+        ownerAddress: TEST_OWNER,
         state: 'REWARDED',
         asOf: '2026-07-28T12:00:00.000Z',
         evidenceFresh: true,
@@ -414,7 +426,7 @@ describe('StationRegistrationService', () => {
         chain: {
           networkId: 'testnet',
           chainId: '777',
-          genesisHash: '0xgenesis',
+          genesisHash: `0x${TEST_GENESIS}`,
         },
         observation: {
           id: 'observation-1',
@@ -434,7 +446,7 @@ describe('StationRegistrationService', () => {
         },
         reward: {
           amountBaseUnits: '800',
-          address: '0xowner',
+          address: TEST_OWNER,
           reason: 'contribution:commit-1',
           blockHeight: 102,
           blockHash: '0xreward',

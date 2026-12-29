@@ -1302,10 +1302,10 @@ export function StationRewardProgressPanel({
     return () => { request.current += 1; };
   }, [refresh, activeOwner]);
 
-  // Hide the previous owner's card immediately, including during a new
-  // request or a late response from the old authenticated session.
-  const differentOwner = progress?.nodeEvidenceVersion === 1
-    && (!activeOwner || progress.ownerAddress.toLowerCase() !== activeOwner.toLowerCase());
+  // Hide the previous owner's card immediately for ALL progress records,
+  // including during a new request or a late response from an old session.
+  const differentOwner = Boolean(progress)
+    && (!activeOwner || progress!.ownerAddress.toLowerCase() !== activeOwner.toLowerCase());
 
   if (loading && !progress) {
     return (
