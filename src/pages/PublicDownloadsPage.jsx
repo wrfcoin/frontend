@@ -368,7 +368,7 @@ export default function PublicDownloadsPage() {
       badge: <Badge status="info" label="Runs on your node" dot />,
       body: (
         <>
-          <p className="dl-secondary">Your node serves its own dashboard: chain height, sync, peers, host load and version, refreshed every ten seconds.</p>
+          <p className="dl-secondary">Your node serves its own dashboard: chain height, sync, peers, host load and version. It normally refreshes every ten seconds while the page is visible.</p>
           <p className="dl-req">Open <span className="dl-mono">{STATUS_PAGE_URL}</span> in a browser on the same machine. The Windows preview installer opens it for you from the Start menu. A Docker node serves it once its node build includes the dashboard (core4 main does).</p>
           <WrfAlert severity="info" role="note" className="dl-alert">
             The dashboard only reads your own node. It is not a public status page for the network.

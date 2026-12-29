@@ -277,7 +277,7 @@ it('shows the real testnet genesis hash on the command-line wallet card, never a
   expect(within(desktop).getByRole('button', { name: 'Coming soon' })).toBeDisabled();
   expect(within(desktop).getByRole('link', { name: 'Read the quickstart' })).toHaveAttribute('href', LINKS.quickstart);
   expect(within(desktop).queryByRole('link', { name: 'Launch status' })).toBeNull();
-  expect(screen.getByTestId('download-node-status')).toHaveTextContent('refreshed every ten seconds');
+  expect(screen.getByTestId('download-node-status')).toHaveTextContent('normally refreshes every ten seconds while the page is visible');
   expect(cli).not.toHaveTextContent('compare with the manifest entry for your platform');
   expect(within(cli).getByRole('button', { name: 'Copy the testnet genesis hash' })).toBeInTheDocument();
   expect(screen.getByTestId('public-downloads').textContent).not.toMatch(/placeholder|genesis-hash>|<888/i);
