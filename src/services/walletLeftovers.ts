@@ -1,4 +1,4 @@
-import { OLD_RECORD_KEY, isKeptOldRecordKey, keptOldRecordKeys } from './oldWalletRecord';
+import { OLD_RECORD_KEY, canonicalRecordKey, isKeptOldRecordKey, keptOldRecordKeys } from './oldWalletRecord';
 import { forgetOldRecordInTab, returnOldWalletRecord } from './secureWalletStorage';
 import { UNREADABLE_COPY_NAME, VAULT_KEY, readUnreadableVault, unreadableCopies, withVaultLock } from './walletVault';
 
@@ -32,12 +32,19 @@ function addressIn(raw: string): string | null {
 
 export function walletLeftovers(): WalletLeftover[] {
   const all: WalletLeftover[] = [];
+  const seenPrimaryOrKept = new Set<string>();
   try {
     const unreadable = readUnreadableVault();
     if (unreadable) all.push({ kind: 'unreadable', name: VAULT_KEY, ...unreadable, keptOn: null });
     for (const name of [...OLD_RECORD_KEYS, ...keptOldRecordKeys()]) {
       const raw = localStorage.getItem(name);
-      if (raw !== null) all.push({ kind: 'old', name, raw, address: addressIn(raw), keptOn: null });
+      if (raw === null) continue;
+      if (name === OLD_RECORD_KEY || isKeptOldRecordKey(name)) {
+        const canonical = canonicalRecordKey(raw);
+        if (seenPrimaryOrKept.has(canonical)) continue;
+        seenPrimaryOrKept.add(canonical);
+      }
+      all.push({ kind: 'old', name, raw, address: addressIn(raw), keptOn: null });
     }
     for (const name of unreadableCopies()) {
       const raw = localStorage.getItem(name);
@@ -47,9 +54,9 @@ export function walletLeftovers(): WalletLeftover[] {
   return all;
 }
 
-/** An old record that only this tab holds goes back to the browser first, so that it can be seen and deleted. */
+/** An old record that only this tab holds is written to the browser first (reusing an identical copy since the tab keeps it). */
 export function findWalletLeftovers(): WalletLeftover[] {
-  try { returnOldWalletRecord(); } catch { /* the browser refuses: the tab keeps it */ }
+  try { returnOldWalletRecord({ keepInTab: true }); } catch { /* the browser refuses: the tab keeps it */ }
   return walletLeftovers();
 }
 
@@ -58,7 +65,8 @@ export const leftoverConfirmText = (item: WalletLeftover): string => (item.addre
 
 /**
  * Delete one of them, after the person chose exactly that. Nothing happens, and the answer is false, when the stored
- * text is no longer the one they were shown. An old record goes from this tab as well: the tab would put it back.
+ * text is no longer the one they were shown. Deleting an old record under `wrfcoin_wallet` or a kept UUID key removes
+ * all identical copies (including this tab's) while leaving different records untouched.
  * `onlyIf` is one more condition, asked under the same lock right before the record goes.
  */
 export function removeWalletLeftover(item: WalletLeftover, onlyIf: () => boolean = () => true): Promise<boolean> {
@@ -71,7 +79,17 @@ export function removeWalletLeftover(item: WalletLeftover, onlyIf: () => boolean
     // Same text, so still the damaged record; a wallet that can be read is never deleted here.
     if (item.kind === 'unreadable' && readUnreadableVault()?.raw !== item.raw) return false;
     if (!onlyIf()) return false;
-    if (item.name === OLD_RECORD_KEY || isKeptOldRecordKey(item.name)) forgetOldRecordInTab(item.raw);
+    if (item.name === OLD_RECORD_KEY || isKeptOldRecordKey(item.name)) {
+      const target = canonicalRecordKey(item.raw);
+      forgetOldRecordInTab(item.raw);
+      for (const key of [OLD_RECORD_KEY, ...keptOldRecordKeys()]) {
+        const stored = localStorage.getItem(key);
+        if (stored !== null && canonicalRecordKey(stored) === target) {
+          localStorage.removeItem(key);
+        }
+      }
+      return true;
+    }
     localStorage.removeItem(item.name);
     return true;
   });

@@ -26,6 +26,7 @@ await jest.unstable_mockModule('../../services/walletCrypto/deviceKeyStore', () 
 await jest.unstable_mockModule('../../components/wallet/VaultSend', () => ({ default: () => null }));
 const { default: OwnWalletAddress } = await import('../OwnWalletAddress');
 const { getSecureWallet, setSecureWallet } = await import('../../services/secureWalletStorage');
+const { keptOldRecordKeys } = await import('../../services/oldWalletRecord');
 const { holdsNoPhraseWallet } = await import('../../services/walletVault');
 const { markStationBound } = await import('../../services/stationBoundWallets');
 const { clearAuthToken, getAuthToken, setAuthToken } = await import('../../services/authTokenStore');
@@ -116,7 +117,9 @@ describe('wallet page: remove the 12-word wallet from this browser', () => {
   ])('an old record with the same address, only in this tab (%s): it is written back, not deleted', async (_kind, old) => {
     setSecureWallet(old);
     await removeIt();
-    expect(localStorage.getItem('wrfcoin_wallet') === JSON.stringify(old)).toBe(true);
+    const kept = keptOldRecordKeys();
+    expect(kept.length).toBeGreaterThanOrEqual(1);
+    expect(kept.every(key => localStorage.getItem(key) === JSON.stringify(old))).toBe(true);
     expect(holdsNoPhraseWallet()).toBe(false);
   });
 

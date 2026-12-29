@@ -3,7 +3,14 @@ import React, { useState } from 'react';
 import { Mnemonic } from 'ethers';
 import { walletManager } from '../../utils/walletUtils';
 import { readUnreadableVault, readVault, replaceUnreadableVault, saveVault, unlockVault, vaultSupported, VAULT_UNSUPPORTED_MESSAGE, isPasswordSaltedLegacyRecord, LEGACY_PASSWORD_WALLET_NOTICE } from '../../services/walletVault';
-import { getSecureWallet, setSecureWallet } from '../../services/secureWalletStorage';
+import {
+  TAB_UNREADABLE_MESSAGE,
+  TabPreserveError,
+  getSecureWallet,
+  hasUnreadableTabWallet,
+  returnOldWalletRecord,
+  setSecureWallet,
+} from '../../services/secureWalletStorage';
 import { holdsReadableWords } from '../../services/oldWalletSave';
 import { walletLeftovers } from '../../services/walletLeftovers';
 import { clearWalletAuthSession } from '../../services/walletAuthService';
@@ -31,6 +38,7 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
   const { connectWallet, disconnectWallet } = useWallet();
   const [legacyNotice] = useState(() => vaultSupported() && isPasswordSaltedLegacyRecord(getSecureWallet()) ? LEGACY_PASSWORD_WALLET_NOTICE : null);
   const [readableOld] = useState(() => vaultSupported() && walletLeftovers().some(holdsReadableWords));
+  const [tabUnreadable, setTabUnreadable] = useState(() => hasUnreadableTabWallet());
   const [mode, setMode] = useState<Mode>(firstMode);
   // The damaged record the visitor was shown and decides about; a save is refused if it changed since.
   const [damaged, setDamaged] = useState(readUnreadableVault);
@@ -83,6 +91,8 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     setBusy(true); setError('');
     try {
       if (!Mnemonic.isValidMnemonic(normalize(words))) throw new Error('The saved recovery phrase is invalid.');
+      // Preserve any old tab record BEFORE writing a vault or connecting.
+      returnOldWalletRecord();
       const info = expectedAddress
         ? await walletManager.recoverWalletForAddress(words, expectedAddress)
         : await walletManager.createWalletFromMnemonic(normalize(words));
@@ -110,8 +120,22 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     } catch (err) {
       if (connecting) await disconnectWallet().catch(() => {});
       walletManager.lockWallet();
+      if (err instanceof TabPreserveError && err.code === 'unreadable') {
+        resetSecrets();
+        setTabUnreadable(true);
+        setError(err.message);
+        return;
+      }
       startOver();
-      setError((err as { name?: string })?.name === 'QuotaExceededError' ? STORAGE_FULL : err instanceof Error ? err.message : 'Cannot connect this wallet.');
+      setError(
+        err instanceof TabPreserveError
+          ? err.message
+          : (err as { name?: string })?.name === 'QuotaExceededError'
+            ? STORAGE_FULL
+            : err instanceof Error
+              ? err.message
+              : 'Cannot connect this wallet.',
+      );
     } finally { setBusy(false); }
   };
 
@@ -132,6 +156,11 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
       resetSecrets(); setError(vaultSupported() ? `Unable to unlock this wallet. Check your password. ${MAYBE_DAMAGED}` : VAULT_UNSUPPORTED_MESSAGE);
     } finally { setBusy(false); }
   };
+
+  if (tabUnreadable) return <section aria-label="Web wallet setup">
+    <h2>Your WRFCoin wallet</h2>
+    <p role="alert">{TAB_UNREADABLE_MESSAGE}</p>
+  </section>;
 
   if (!vaultSupported()) return <section aria-label="Web wallet setup">
     <h2>Your WRFCoin wallet</h2>
