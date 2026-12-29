@@ -13,6 +13,7 @@ import { IS_MAINNET } from '../../config/network';
 import { useWallet } from '../../contexts/WalletContext.jsx';
 
 const normalize = (words: string) => words.trim().toLowerCase().replace(/\s+/g, ' ');
+const normalizeSpacing = (words: string) => words.trim().replace(/\s+/g, ' ');
 
 export const DAMAGED_TITLE = 'A saved wallet is here but can\'t be read';
 /** The one plain sentence a person agrees to before anything takes the place of a damaged record. */
@@ -81,8 +82,10 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     let connecting = false;
     setBusy(true); setError('');
     try {
-      if (!Mnemonic.isValidMnemonic(words)) throw new Error('The saved recovery phrase is invalid.');
-      const info = await walletManager.createWalletFromMnemonic(words);
+      if (!Mnemonic.isValidMnemonic(normalize(words))) throw new Error('The saved recovery phrase is invalid.');
+      const info = expectedAddress
+        ? await walletManager.recoverWalletForAddress(words, expectedAddress)
+        : await walletManager.createWalletFromMnemonic(normalize(words));
       if (expectedAddress && expectedAddress.toLowerCase() !== info.address.toLowerCase()) {
         throw new Error('The saved address does not match these recovery words.');
       }
@@ -124,7 +127,7 @@ export default function WebWalletSetup({ onComplete }: { onComplete: (address: s
     setBusy(true); setError('');
     try {
       const saved = await unlockVault(password);
-      await activate(normalize(saved.mnemonic), saved.address);
+      await activate(normalizeSpacing(saved.mnemonic), saved.address);
     } catch {
       resetSecrets(); setError(vaultSupported() ? `Unable to unlock this wallet. Check your password. ${MAYBE_DAMAGED}` : VAULT_UNSUPPORTED_MESSAGE);
     } finally { setBusy(false); }

@@ -1,10 +1,18 @@
 import EncryptionService from './encryptionService';
-import { OLD_RECORD_KEY, isOldWalletRecord } from './oldWalletRecord';
+import {
+  KEPT_OLD_RECORD_PREFIX,
+  OLD_RECORD_KEY,
+  isOldWalletRecord,
+  keptOldRecordKeys,
+} from './oldWalletRecord';
 
 const WALLET_KEY = 'wrfcoin_wallet_secure';
 const IMPORTED_KEY = 'wrfcoin_wallet_imported_secure';
 const SESSION_SECRET_KEY = 'wrfcoin_wallet_session_secret';
 const ACTIVE_PROVIDER_KEY = 'wrfcoin_active_provider';
+
+export const CANNOT_MAKE_ROOM_MESSAGE =
+  'This browser could not safely keep the old wallet record in this tab, so nothing was cleared or replaced. Free some browser storage and try again.';
 
 function canUseStorage(): boolean {
   return typeof window !== 'undefined' && !!window.sessionStorage;
@@ -27,9 +35,10 @@ function encryptPayload(payload: unknown): string {
 }
 
 function decryptPayload<T>(raw: string | null): T | null {
-  if (!raw) return null;
+  if (!raw || !canUseStorage()) return null;
   try {
-    const secret = getSessionSecret();
+    const secret = sessionStorage.getItem(SESSION_SECRET_KEY);
+    if (!secret) return null;
     const encrypted = JSON.parse(raw);
     return JSON.parse(EncryptionService.decrypt(encrypted, secret)) as T;
   } catch {
@@ -37,15 +46,69 @@ function decryptPayload<T>(raw: string | null): T | null {
   }
 }
 
+function canonicalJson(raw: string): string | null {
+  try {
+    return JSON.stringify(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Durably stores an old wallet record without overwriting an occupied slot and
+ * without duplicating an already-preserved identical record. Verifies exact
+ * read-back before returning; throws on any refusal or quota error.
+ */
+function storeOldRecordDurably(serialized: string): string {
+  try {
+    const candidates = [OLD_RECORD_KEY, ...keptOldRecordKeys()];
+    for (const key of candidates) {
+      const existing = localStorage.getItem(key);
+      if (existing !== null && (existing === serialized || canonicalJson(existing) === serialized)) {
+        return key;
+      }
+    }
+    let target = OLD_RECORD_KEY;
+    if (localStorage.getItem(OLD_RECORD_KEY) !== null) {
+      // Destination occupied by a different record: keep beside it under a separate listed key.
+      let nextIndex = 1;
+      while (localStorage.getItem(`${KEPT_OLD_RECORD_PREFIX}${nextIndex}`) !== null) {
+        nextIndex += 1;
+      }
+      target = `${KEPT_OLD_RECORD_PREFIX}${nextIndex}`;
+    }
+    localStorage.setItem(target, serialized);
+    if (localStorage.getItem(target) !== serialized) {
+      throw new Error(CANNOT_MAKE_ROOM_MESSAGE);
+    }
+    return target;
+  } catch {
+    throw new Error(CANNOT_MAKE_ROOM_MESSAGE);
+  }
+}
+
+function preserveOldRecordInKey(key: string): void {
+  const rawInTab = sessionStorage.getItem(key);
+  if (!rawInTab) return;
+  const copy = decryptPayload<Record<string, unknown>>(rawInTab);
+  if (copy === null) {
+    throw new Error(CANNOT_MAKE_ROOM_MESSAGE);
+  }
+  if (!isOldWalletRecord(copy)) return;
+  storeOldRecordDurably(JSON.stringify(copy));
+}
+
 /**
  * Before this file stopped moving it, an old saved wallet record ended up in the tab, sometimes the only copy there
- * is. Puts it back where it was, unless a record is there already. Called before the tab's copy is replaced or
- * cleared; throws when the browser refuses, and the tab must then keep its copy.
+ * is. Puts it back durably — into `wrfcoin_wallet` if free, or beside an occupied record under a separate listed
+ * `wrfcoin_wallet_kept_N` key. Throws when the tab payload cannot be decoded or storage refuses, and the tab must
+ * then keep its copy and session secret.
  */
 export function returnOldWalletRecord(): void {
   if (!canUseStorage()) return;
-  const copy = decryptPayload<Record<string, unknown>>(sessionStorage.getItem(WALLET_KEY));
-  if (isOldWalletRecord(copy) && localStorage.getItem(OLD_RECORD_KEY) === null) localStorage.setItem(OLD_RECORD_KEY, JSON.stringify(copy));
+  for (const key of [WALLET_KEY, IMPORTED_KEY]) {
+    preserveOldRecordInKey(key);
+  }
 }
 
 /**
@@ -78,6 +141,7 @@ export function getSecureWallet<T = Record<string, unknown>>({ tabOnly = false }
 
 export function setSecureImportedWallet(payload: unknown): void {
   if (!canUseStorage()) return;
+  preserveOldRecordInKey(IMPORTED_KEY);
   sessionStorage.setItem(IMPORTED_KEY, encryptPayload(payload));
 }
 
@@ -93,10 +157,13 @@ export function getSecureImportedWallet<T = Record<string, unknown>>(): T | null
 export function forgetWalletInTab(address: string): void {
   if (!canUseStorage()) return;
   for (const key of [WALLET_KEY, IMPORTED_KEY]) {
-    const copy = decryptPayload<{ address?: unknown }>(sessionStorage.getItem(key));
+    const raw = sessionStorage.getItem(key);
+    if (!raw) continue;
+    const copy = decryptPayload<{ address?: unknown }>(raw);
+    if (copy === null) continue; // Undecodable tab payload: keep untouched.
     if (String(copy?.address ?? '').toLowerCase() !== address.toLowerCase()) continue;
     if (!isOldWalletRecord(copy)) sessionStorage.removeItem(key);
-    else try { returnOldWalletRecord(); } catch { /* The browser refuses: the tab keeps it. */ }
+    else try { preserveOldRecordInKey(key); } catch { /* The browser refuses: the tab keeps it. */ }
   }
 }
 
@@ -106,11 +173,15 @@ export function forgetWalletInTab(address: string): void {
  */
 export function forgetOldRecordInTab(raw: string): void {
   if (!canUseStorage()) return;
-  const copy = decryptPayload<Record<string, unknown>>(sessionStorage.getItem(WALLET_KEY));
-  if (!isOldWalletRecord(copy)) return;
-  let same = false;
-  try { same = JSON.stringify(JSON.parse(raw)) === JSON.stringify(copy); } catch { /* a damaged record is no copy of it */ }
-  if (same) sessionStorage.removeItem(WALLET_KEY);
+  const target = canonicalJson(raw);
+  if (target === null) return;
+  for (const key of [WALLET_KEY, IMPORTED_KEY]) {
+    const rawInTab = sessionStorage.getItem(key);
+    if (!rawInTab) continue;
+    const copy = decryptPayload<Record<string, unknown>>(rawInTab);
+    if (!isOldWalletRecord(copy)) continue;
+    if (target === JSON.stringify(copy)) sessionStorage.removeItem(key);
+  }
 }
 
 export function setActiveProvider(providerType: string): void {

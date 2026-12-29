@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it, jest } from '@jest/globals';
 
 const { findWalletLeftovers, leftoverConfirmText, removeWalletLeftover, walletLeftovers } = await import('../walletLeftovers.ts');
-const { getSecureWallet, setSecureWallet } = await import('../secureWalletStorage.ts');
+const { CANNOT_MAKE_ROOM_MESSAGE, forgetOldRecordInTab, forgetWalletInTab, getSecureWallet, returnOldWalletRecord, setSecureImportedWallet, setSecureWallet } = await import('../secureWalletStorage.ts');
 const { holdsNoPhraseWallet } = await import('../walletVault.ts');
 const { createWebLocksStub, installWebLocks } = await import('../__fixtures__/webLocksStub.ts');
 let uninstall: () => void = () => {};
@@ -96,4 +96,114 @@ it('a kept copy counts as a trace of a phrase wallet, so /wallet stays on the pa
   expect(holdsNoPhraseWallet()).toBe(true);
   localStorage.setItem(COPY, '{broken');
   expect(holdsNoPhraseWallet()).toBe(false);
+});
+
+it('keeps both records when the tab holds old record A and wrfcoin_wallet holds different record B', () => {
+  const C = `0x${'c3'.repeat(20)}`;
+  const rawB = JSON.stringify({ type: 'created', address: B, mnemonic: 'record b words' });
+  const rawA = JSON.stringify({ type: 'imported', address: A, mnemonic: 'record a words' });
+  localStorage.setItem('wrfcoin_wallet', rawB);
+  // Seed tab directly without calling returnOldWalletRecord on B first.
+  setSecureWallet({ address: C, publicKey: '00' });
+  const secret = sessionStorage.getItem('wrfcoin_wallet_session_secret')!;
+  const enc = (obj: unknown) => {
+    // Use setSecureWallet on an empty destination first, then restore B.
+    localStorage.removeItem('wrfcoin_wallet');
+    setSecureWallet(obj);
+    const out = sessionStorage.getItem('wrfcoin_wallet_secure')!;
+    localStorage.setItem('wrfcoin_wallet', rawB);
+    return out;
+  };
+  sessionStorage.setItem('wrfcoin_wallet_secure', enc(JSON.parse(rawA)));
+  expect(sessionStorage.getItem('wrfcoin_wallet_session_secret')).not.toBeNull();
+  const found = findWalletLeftovers();
+  expect(found.map(i => [i.kind, i.name, i.address])).toEqual([
+    ['old', 'wrfcoin_wallet', B],
+    ['old', 'wrfcoin_wallet_kept_1', A],
+  ]);
+  expect(localStorage.getItem('wrfcoin_wallet')).toBe(rawB);
+  expect(localStorage.getItem('wrfcoin_wallet_kept_1')).toBe(rawA);
+  expect(holdsNoPhraseWallet()).toBe(false);
+  expect(secret.length).toBeGreaterThan(0);
+});
+
+it('preserves three old records under wrfcoin_wallet and wrfcoin_wallet_kept_N without duplicates', async () => {
+  const C = `0x${'c3'.repeat(20)}`;
+  const rawB = JSON.stringify({ type: 'created', address: B, mnemonic: 'record b' });
+  const rawC = JSON.stringify({ type: 'created', address: C, mnemonic: 'record c' });
+  const rawA = JSON.stringify({ type: 'imported', address: A, mnemonic: 'record a' });
+  setSecureWallet(JSON.parse(rawA));
+  const tabA = sessionStorage.getItem('wrfcoin_wallet_secure')!;
+  localStorage.setItem('wrfcoin_wallet', rawB);
+  localStorage.setItem('wrfcoin_wallet_kept_1', rawC);
+
+  const first = findWalletLeftovers();
+  expect(first.map(i => [i.name, i.address])).toEqual([
+    ['wrfcoin_wallet', B],
+    ['wrfcoin_wallet_kept_1', C],
+    ['wrfcoin_wallet_kept_2', A],
+  ]);
+  // Returning the same record again creates no duplicate.
+  sessionStorage.setItem('wrfcoin_wallet_secure', tabA);
+  expect(findWalletLeftovers().map(i => i.name)).toEqual([
+    'wrfcoin_wallet',
+    'wrfcoin_wallet_kept_1',
+    'wrfcoin_wallet_kept_2',
+  ]);
+  // Deleting one kept record clears only that record (and its matching tab copy), leaving B and C intact.
+  const kept2 = first.find(i => i.name === 'wrfcoin_wallet_kept_2')!;
+  await expect(removeWalletLeftover(kept2)).resolves.toBe(true);
+  expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBeNull();
+  expect(localStorage.getItem('wrfcoin_wallet')).toBe(rawB);
+  expect(localStorage.getItem('wrfcoin_wallet_kept_1')).toBe(rawC);
+  expect(localStorage.getItem('wrfcoin_wallet_kept_2')).toBeNull();
+  // Removing wrfcoin_wallet leaves kept_1, and holdsNoPhraseWallet stays false.
+  await expect(removeWalletLeftover(first[0])).resolves.toBe(true);
+  expect(holdsNoPhraseWallet()).toBe(false);
+});
+
+it('refuses to clear or replace tab copy when storage refuses or read-back mismatches', () => {
+  const rawB = JSON.stringify({ type: 'created', address: B });
+  setSecureWallet(OLD);
+  const tabPayload = sessionStorage.getItem('wrfcoin_wallet_secure');
+  const secret = sessionStorage.getItem('wrfcoin_wallet_session_secret');
+  localStorage.setItem('wrfcoin_wallet', rawB);
+
+  const realSet = Storage.prototype.setItem;
+  const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+    if (key.startsWith('wrfcoin_wallet_kept_')) throw Object.assign(new Error('quota'), { name: 'QuotaExceededError' });
+    realSet.call(this, key, value);
+  });
+  expect(() => returnOldWalletRecord()).toThrow(CANNOT_MAKE_ROOM_MESSAGE);
+  expect(() => setSecureWallet({ address: A, publicKey: '00' })).toThrow(CANNOT_MAKE_ROOM_MESSAGE);
+  expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBe(tabPayload);
+  expect(sessionStorage.getItem('wrfcoin_wallet_session_secret')).toBe(secret);
+  expect(localStorage.getItem('wrfcoin_wallet')).toBe(rawB);
+
+  // Read-back mismatch is also refused.
+  spy.mockImplementation(function (this: Storage, key: string, value: string) {
+    if (key.startsWith('wrfcoin_wallet_kept_')) return realSet.call(this, key, 'corrupted');
+    return realSet.call(this, key, value);
+  });
+  expect(() => returnOldWalletRecord()).toThrow(CANNOT_MAKE_ROOM_MESSAGE);
+  expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBe(tabPayload);
+  expect(sessionStorage.getItem('wrfcoin_wallet_session_secret')).toBe(secret);
+});
+
+it('keeps undecodable tab payloads and session secret untouched across all storage helpers', () => {
+  sessionStorage.setItem('wrfcoin_wallet_session_secret', 'wrfcoin_keep_secret');
+  sessionStorage.setItem('wrfcoin_wallet_secure', '{broken');
+  expect(() => returnOldWalletRecord()).toThrow(CANNOT_MAKE_ROOM_MESSAGE);
+  expect(() => setSecureWallet({ address: A, publicKey: '00' })).toThrow(CANNOT_MAKE_ROOM_MESSAGE);
+  forgetWalletInTab(A);
+  forgetOldRecordInTab(JSON.stringify(OLD));
+  expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBe('{broken');
+  expect(sessionStorage.getItem('wrfcoin_wallet_session_secret')).toBe('wrfcoin_keep_secret');
+
+  sessionStorage.removeItem('wrfcoin_wallet_secure');
+  sessionStorage.setItem('wrfcoin_wallet_imported_secure', '{broken-imported');
+  expect(() => returnOldWalletRecord()).toThrow(CANNOT_MAKE_ROOM_MESSAGE);
+  expect(() => setSecureImportedWallet({ address: A, publicKey: '00' })).toThrow(CANNOT_MAKE_ROOM_MESSAGE);
+  expect(sessionStorage.getItem('wrfcoin_wallet_imported_secure')).toBe('{broken-imported');
+  expect(sessionStorage.getItem('wrfcoin_wallet_session_secret')).toBe('wrfcoin_keep_secret');
 });

@@ -1,4 +1,4 @@
-import { OLD_RECORD_KEY } from './oldWalletRecord';
+import { OLD_RECORD_KEY, isKeptOldRecordKey, keptOldRecordKeys } from './oldWalletRecord';
 import { forgetOldRecordInTab, returnOldWalletRecord } from './secureWalletStorage';
 import { UNREADABLE_COPY_NAME, VAULT_KEY, readUnreadableVault, unreadableCopies, withVaultLock } from './walletVault';
 
@@ -35,7 +35,7 @@ export function walletLeftovers(): WalletLeftover[] {
   try {
     const unreadable = readUnreadableVault();
     if (unreadable) all.push({ kind: 'unreadable', name: VAULT_KEY, ...unreadable, keptOn: null });
-    for (const name of OLD_RECORD_KEYS) {
+    for (const name of [...OLD_RECORD_KEYS, ...keptOldRecordKeys()]) {
       const raw = localStorage.getItem(name);
       if (raw !== null) all.push({ kind: 'old', name, raw, address: addressIn(raw), keptOn: null });
     }
@@ -64,14 +64,14 @@ export const leftoverConfirmText = (item: WalletLeftover): string => (item.addre
 export function removeWalletLeftover(item: WalletLeftover, onlyIf: () => boolean = () => true): Promise<boolean> {
   const known = item.kind === 'unreadable' ? item.name === VAULT_KEY
     : item.kind === 'copy' ? UNREADABLE_COPY_NAME.test(item.name)
-      : (OLD_RECORD_KEYS as readonly string[]).includes(item.name);
+      : (OLD_RECORD_KEYS as readonly string[]).includes(item.name) || isKeptOldRecordKey(item.name);
   if (!known) return Promise.resolve(false);
   return withVaultLock(async () => {
     if (localStorage.getItem(item.name) !== item.raw) return false;
     // Same text, so still the damaged record; a wallet that can be read is never deleted here.
     if (item.kind === 'unreadable' && readUnreadableVault()?.raw !== item.raw) return false;
     if (!onlyIf()) return false;
-    if (item.name === OLD_RECORD_KEY) forgetOldRecordInTab(item.raw);
+    if (item.name === OLD_RECORD_KEY || isKeptOldRecordKey(item.name)) forgetOldRecordInTab(item.raw);
     localStorage.removeItem(item.name);
     return true;
   });

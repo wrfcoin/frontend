@@ -277,6 +277,21 @@ describe('onboarding unlocks the wallet saved in this browser (frontend#438 revi
     expect(connected).toEqual([]);
   }, 30000);
 
+  it('a saved legacy mixed-case wallet unlocks with its exact-case address', async () => {
+    const { deriveLegacyMixedCaseAccount } = await import('../../services/walletCrypto/firstPartyKeys.ts');
+    const mixed = `Abandon ${'abandon '.repeat(10)}ABOUT`;
+    const legacy = deriveLegacyMixedCaseAccount(mixed);
+    try {
+      await saveVault(mixed, legacy.address, 'correct horse 1');
+      await unlockWith('correct horse 1');
+      await waitFor(() => expect(connected).toEqual([{ type: 'custom', address: legacy.address, mnemonic: mixed }]),
+        { timeout: 15000 });
+      expect(screen.getByText(legacy.address)).toBeInTheDocument();
+    } finally {
+      legacy.destroy?.();
+    }
+  }, 30000);
+
   it('a refused sign-in after unlocking says so and connects nothing', async () => {
     await saveVault(VECTOR.mnemonic, VECTOR.address, 'correct horse 1');
     loginFails = true;

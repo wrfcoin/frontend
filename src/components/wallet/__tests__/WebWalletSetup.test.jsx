@@ -33,7 +33,10 @@ const { walletManager } = await import('../../../utils/walletUtils.ts');
 const { readVault, saveVault, unlockVault, VAULT_UNSUPPORTED_MESSAGE } = await import('../../../services/walletVault');
 const secureStorage = await import('../../../services/secureWalletStorage');
 const { getSecureWallet } = secureStorage;
-const { isOldWalletRecord } = await import('../../../services/oldWalletRecord');
+const { isOldWalletRecord, keptOldRecordKeys } = await import('../../../services/oldWalletRecord');
+const { walletLeftovers } = await import('../../../services/walletLeftovers');
+const { deleteSavedOldRecord, saveAndOpenOldWallet } = await import('../../../services/oldWalletSave');
+const { bytesToHex, deriveLegacyMixedCaseAccount } = await import('../../../services/walletCrypto/firstPartyKeys');
 const { default: EncryptionService } = await import('../../../services/encryptionService');
 let storageWrites;
 const realSetItem = Storage.prototype.setItem;
@@ -691,11 +694,48 @@ describe('an old saved wallet record', () => {
       expect(walletProviderManager.getLoginIdentity().address).toBe(vector.address);
     });
 
-    it('a record that is still in its place is never replaced by the tab\'s copy', async () => {
+    it('a record that is still in its place is never replaced by the tab\'s copy; both are kept and listed after setup and after a new connection', async () => {
       localStorage.setItem(OLD_KEY, RECORDS['without words']);
       secureStorage.setSecureWallet(moved('with words'));
       await setup('Create New Wallet');
       isUntouched('without words');
+      const kept = keptOldRecordKeys();
+      expect(kept).toEqual(['wrfcoin_wallet_kept_1']);
+      expect(localStorage.getItem('wrfcoin_wallet_kept_1')).toBe(JSON.stringify(moved('with words')));
+      expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBeNull();
+      expect(walletLeftovers().map(item => [item.name, item.address])).toEqual([
+        [OLD_KEY, JSON.parse(RECORDS['without words']).address],
+        ['wrfcoin_wallet_kept_1', vector24.address],
+      ]);
+      // The setup page shows the readable old-wallet notice because kept_1 holds words (alongside the legacy notice for B).
+      const notes = screen.getAllByRole('note').map(el => el.textContent);
+      expect(notes.some(text => /without a password/.test(text))).toBe(true);
+      // After a new connection to another wallet, both old records remain recoverable.
+      await prepare('import'); verify(); fireEvent.click(screen.getByRole('button', { name: 'Save and Connect Wallet' }));
+      await waitFor(() => expect(done).toHaveBeenCalledWith(vector.address));
+      cleanup();
+      await walletPage();
+      expect(walletProviderManager.getLoginIdentity().address).toBe(vector.address);
+      isUntouched('without words');
+      expect(localStorage.getItem('wrfcoin_wallet_kept_1')).toBe(JSON.stringify(moved('with words')));
+    });
+
+    it('three old records (wrfcoin_wallet, kept_1, and tab copy) are all kept with no duplicates', async () => {
+      const third = { type: 'created', address: `0x${'66'.repeat(20)}` };
+      secureStorage.setSecureWallet(moved('with words'));
+      const tabPayload = sessionStorage.getItem('wrfcoin_wallet_secure');
+      localStorage.setItem(OLD_KEY, RECORDS['without words']);
+      localStorage.setItem('wrfcoin_wallet_kept_1', JSON.stringify(third));
+      await setup('Create New Wallet');
+      isUntouched('without words');
+      expect(localStorage.getItem('wrfcoin_wallet_kept_1')).toBe(JSON.stringify(third));
+      expect(localStorage.getItem('wrfcoin_wallet_kept_2')).toBe(JSON.stringify(moved('with words')));
+      expect(walletLeftovers().map(item => item.name)).toEqual([OLD_KEY, 'wrfcoin_wallet_kept_1', 'wrfcoin_wallet_kept_2']);
+      // Same record returned again creates no duplicate.
+      cleanup();
+      sessionStorage.setItem('wrfcoin_wallet_secure', tabPayload);
+      await setup('Create New Wallet');
+      expect(keptOldRecordKeys()).toEqual(['wrfcoin_wallet_kept_1', 'wrfcoin_wallet_kept_2']);
     });
 
     it('today\'s copy, address and public key only, is not written back', async () => {
@@ -705,14 +745,63 @@ describe('an old saved wallet record', () => {
       expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBeNull();
     });
 
-    it('it cannot be written back: the tab keeps it', async () => {
+    it('it cannot be written back: the tab keeps it and its session secret, and shows the plain alert', async () => {
       secureStorage.setSecureWallet(moved('with words'));
+      const secret = sessionStorage.getItem('wrfcoin_wallet_session_secret');
       storageWrites.mockImplementation(function set(key, value) {
         if (key === OLD_KEY) throw new Error('full');
         return realSetItem.call(this, key, value);
       });
       await setup('Create New Wallet');
       expect(getSecureWallet()?.address === vector24.address).toBe(true);
+      expect(sessionStorage.getItem('wrfcoin_wallet_session_secret')).toBe(secret);
+      expect((await screen.findByRole('alert')).textContent).toBe(secureStorage.CANNOT_MAKE_ROOM_MESSAGE);
+    });
+
+    it('an undecodable tab payload is kept with its session secret and shows the plain alert', async () => {
+      sessionStorage.setItem('wrfcoin_wallet_session_secret', 'wrfcoin_keep_me');
+      sessionStorage.setItem('wrfcoin_wallet_secure', '{broken');
+      await setup('Create New Wallet');
+      expect(sessionStorage.getItem('wrfcoin_wallet_secure')).toBe('{broken');
+      expect(sessionStorage.getItem('wrfcoin_wallet_session_secret')).toBe('wrfcoin_keep_me');
+      expect((await screen.findByRole('alert')).textContent).toBe(secureStorage.CANNOT_MAKE_ROOM_MESSAGE);
+    });
+
+    it('legacy mixed-case old wallet: save, consent delete, reload, setup unlock, and sign with its exact-case key', async () => {
+      const mixed = `Abandon ${'abandon '.repeat(10)}ABOUT`;
+      const legacy = deriveLegacyMixedCaseAccount(mixed);
+      const record = { kind: 'old', name: OLD_KEY, address: legacy.address, raw: JSON.stringify({ type: 'imported', address: legacy.address, mnemonic: mixed }) };
+      localStorage.setItem(OLD_KEY, record.raw);
+
+      const opened = await saveAndOpenOldWallet(record, password, true);
+      expect(await deleteSavedOldRecord(record, opened)).toBe(true);
+      expect(localStorage.getItem(OLD_KEY)).toBeNull();
+
+      // Reload: clear memory & tab storage, keep only the encrypted vault.
+      await newTab();
+      await setup('Unlock Wallet');
+      fireEvent.change(screen.getByLabelText('Browser password'), { target: { value: password } });
+      fireEvent.click(screen.getByRole('button', { name: 'Unlock Wallet' }));
+
+      await waitFor(() => expect(done).toHaveBeenCalledWith(legacy.address));
+      expect(login).toHaveBeenCalledTimes(1);
+      expect(login.mock.calls[0][0]).toBe(legacy.address);
+      expect(login.mock.calls[0][1]).toBe(bytesToHex(legacy.publicKey));
+      expect(walletProviderManager.getLoginIdentity().address).toBe(legacy.address);
+      expect(getSecureWallet({ tabOnly: true })).toEqual({ address: legacy.address, publicKey: bytesToHex(legacy.publicKey) });
+      legacy.destroy?.();
+    });
+
+    it('wrong address on unlock is refused even when mixed-case words are valid', async () => {
+      const mixed = `Abandon ${'abandon '.repeat(10)}ABOUT`;
+      const wrongAddress = `0x${'99'.repeat(20)}`;
+      await saveVault(mixed, wrongAddress, password);
+      await setup('Unlock Wallet');
+      fireEvent.change(screen.getByLabelText('Browser password'), { target: { value: password } });
+      fireEvent.click(screen.getByRole('button', { name: 'Unlock Wallet' }));
+      expect((await screen.findByRole('alert')).textContent).toMatch(/Unable to unlock|does not match/i);
+      expect(login).not.toHaveBeenCalled();
+      expect(done).not.toHaveBeenCalled();
     });
   });
 
