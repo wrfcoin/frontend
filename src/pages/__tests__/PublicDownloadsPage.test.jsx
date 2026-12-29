@@ -239,12 +239,19 @@ it('renders each per-OS checksum command as its own one-line copyable code box w
   await screen.findByTestId('manifest-json');
   const cmds = screen.getByTestId('verify-commands');
   const codes = [...cmds.querySelectorAll('code')].map(c => c.textContent);
-  expect(codes).toEqual(['sha256sum -c SHA256SUMS', 'shasum -a 256 -c SHA256SUMS', 'certutil -hashfile <file> SHA256']);
+  expect(codes).toEqual([
+    'sha256sum "wrfcoin-app.apk"',
+    'shasum -a 256 "wrfcoin-app.apk"',
+    'Get-FileHash "wrfcoin-node-setup.exe" -Algorithm SHA256',
+    'certutil -hashfile "wrfcoin-node-setup.exe" SHA256',
+  ]);
   for (const box of cmds.querySelectorAll('.dl-cmd')) expect(box).toHaveClass('dl-cmd--nowrap');
   expect(cmds.textContent).not.toMatch(/SHA256\./);
+  expect(screen.getByRole('link', { name: 'SHA256SUMS' })).toHaveAttribute('href', '/downloads/SHA256SUMS');
+  expect(screen.getByTestId('public-downloads')).toHaveTextContent('only when every file listed in SHA256SUMS is in the same folder');
   fireEvent.click(within(cmds).getByRole('button', { name: 'Copy the Windows command' }));
-  await waitFor(() => expect(writeText).toHaveBeenCalledWith('certutil -hashfile <file> SHA256'));
-  expect(VERIFY_COMMANDS.map(v => v.os)).toEqual(['Linux', 'macOS', 'Windows']);
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('certutil -hashfile "wrfcoin-node-setup.exe" SHA256'));
+  expect(VERIFY_COMMANDS.map(v => v.os)).toEqual(['Linux', 'macOS', 'Windows (PowerShell)', 'Windows']);
   // The nowrap modifier keeps the command on one line; the base rule still wraps long commands.
   const css = (await import('node:fs')).readFileSync(new URL('../PublicDownloadsPage.css', import.meta.url), 'utf8');
   const rule = css.match(/\.dl-cmd--nowrap code \{[^}]*\}/)[0];
@@ -268,6 +275,10 @@ it('shows the real testnet genesis hash on the command-line wallet card, never a
   expect(desktop).toHaveTextContent('separate from the Sync node');
   expect(desktop).toHaveTextContent('do not earn WRF today');
   expect(within(desktop).getByRole('button', { name: 'Coming soon' })).toBeDisabled();
+  expect(within(desktop).getByRole('link', { name: 'Read the quickstart' })).toHaveAttribute('href', LINKS.quickstart);
+  expect(within(desktop).queryByRole('link', { name: 'Launch status' })).toBeNull();
+  expect(screen.getByTestId('download-node-status')).toHaveTextContent('refreshed every ten seconds');
+  expect(cli).not.toHaveTextContent('compare with the manifest entry for your platform');
   expect(within(cli).getByRole('button', { name: 'Copy the testnet genesis hash' })).toBeInTheDocument();
   expect(screen.getByTestId('public-downloads').textContent).not.toMatch(/placeholder|genesis-hash>|<888/i);
 });

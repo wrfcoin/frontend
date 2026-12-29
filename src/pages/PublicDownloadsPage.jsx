@@ -89,6 +89,7 @@ export const CLI_QUICKSTART_COMMANDS = [
   { label: 'Check your balance', command: 'wrfcoin wallet balance --json' },
 ];
 export const MANIFEST_URL = `https://wrfcoin.com${DOWNLOADS_MANIFEST_PATH}`;
+export const SHA256SUMS_PATH = '/downloads/SHA256SUMS';
 
 /**
  * The testnet (chain 888) genesis block hash, unprefixed. Source of truth: infra
@@ -98,11 +99,12 @@ export const MANIFEST_URL = `https://wrfcoin.com${DOWNLOADS_MANIFEST_PATH}`;
 export const TESTNET_CHAIN_ID = '888';
 export const TESTNET_GENESIS_HASH = '553a3758386d9631037d7469686acb4a121ced81dcf5cde256e2d05667c5f332';
 
-/** Per-OS checksum commands. Each renders as its own one-line, copyable code box. */
+/** Per-OS single-file checksum commands (quoted example names, no angle brackets). */
 export const VERIFY_COMMANDS = [
-  { os: 'Linux', command: 'sha256sum -c SHA256SUMS' },
-  { os: 'macOS', command: 'shasum -a 256 -c SHA256SUMS' },
-  { os: 'Windows', command: 'certutil -hashfile <file> SHA256' },
+  { os: 'Linux', command: 'sha256sum "wrfcoin-app.apk"' },
+  { os: 'macOS', command: 'shasum -a 256 "wrfcoin-app.apk"' },
+  { os: 'Windows (PowerShell)', command: 'Get-FileHash "wrfcoin-node-setup.exe" -Algorithm SHA256' },
+  { os: 'Windows', command: 'certutil -hashfile "wrfcoin-node-setup.exe" SHA256' },
 ];
 
 /** Manifest id of the native Windows sync-node installer (wrfcoin/core4 release asset). */
@@ -130,7 +132,7 @@ export function nodePlatforms(windowsPublished) {
 /** The Windows checksum command from VERIFY_COMMANDS, with the downloaded file's name filled in. */
 export function windowsVerifyCommand(fileName) {
   const template = VERIFY_COMMANDS.find(v => v.os === 'Windows').command;
-  return fileName ? template.replace('<file>', fileName) : template;
+  return fileName ? template.replace('"wrfcoin-node-setup.exe"', fileName) : template;
 }
 
 const ANDROID_PLATFORMS = [
@@ -366,7 +368,7 @@ export default function PublicDownloadsPage() {
       badge: <Badge status="info" label="Runs on your node" dot />,
       body: (
         <>
-          <p className="dl-secondary">Your node serves its own dashboard: chain height, sync, peers, host load and version, refreshed every few seconds.</p>
+          <p className="dl-secondary">Your node serves its own dashboard: chain height, sync, peers, host load and version, refreshed every ten seconds.</p>
           <p className="dl-req">Open <span className="dl-mono">{STATUS_PAGE_URL}</span> in a browser on the same machine. The Windows preview installer opens it for you from the Start menu. A Docker node serves it once its node build includes the dashboard (core4 main does).</p>
           <WrfAlert severity="info" role="note" className="dl-alert">
             The dashboard only reads your own node. It is not a public status page for the network.
@@ -422,7 +424,9 @@ export default function PublicDownloadsPage() {
       footer: (
         <>
           <WrfButton variant="primary" disabled>Coming soon</WrfButton>
-          <WrfButton variant="outline" component={Link} to="/mainnet">Launch status</WrfButton>
+          {IS_MAINNET
+            ? <WrfButton variant="outline" component={Link} to="/mainnet">Launch status</WrfButton>
+            : <WrfButton variant="outline" component="a" href={LINKS.quickstart} target="_blank" rel="noopener noreferrer">Read the quickstart</WrfButton>}
         </>
       ),
     },
@@ -447,7 +451,7 @@ export default function PublicDownloadsPage() {
           <p className="dl-req"><strong>Needs</strong> a Rust toolchain. For the testnet, set <span className="dl-mono">WRFCOIN_CHAIN_ID={IS_MAINNET ? TESTNET_CHAIN_ID : (WRFCOIN_CHAIN_ID ?? '<published-chain-id>')}</span> and <span className="dl-mono">WRFCOIN_NETWORK_ID=testnet</span> before sending. Your testnet node should report this testnet genesis hash:</p>
           <CommandLine text={TESTNET_GENESIS_HASH} label="Copy the testnet genesis hash" />
           {IS_MAINNET && <p className="dl-req" data-testid="cli-mainnet-pending">Mainnet settings for the CLI and the mainnet genesis hash are published at launch; until then these instructions are for the testnet.</p>}
-          {facts('cli-source', { verifyHint: { command: 'sha256sum target/release/wrfcoin', text: 'compare with the manifest entry for your platform' } })}
+          {facts('cli-source', { verifyHint: { command: 'git rev-parse HEAD', text: 'confirm your checkout matches the source commit above before building' } })}
           {byId.has('cli-linux-x86_64') ? facts('cli-linux-x86_64') : null}
           <p className="dl-rel-note">Release hashes appear only when they are available in the manifest.</p>
         </>
@@ -574,7 +578,7 @@ export default function PublicDownloadsPage() {
           </div>
           <div>
             <h3>2 · Compare the hash</h3>
-            <p className="dl-secondary">After downloading, hash the file and compare with the manifest entry. One line, no account, no network:</p>
+            <p className="dl-secondary">To check one downloaded file, replace the quoted example filename with the exact name you downloaded and compare the full output with the published hash (or <a href={SHA256SUMS_PATH}>SHA256SUMS</a>):</p>
             <dl className="dl-verify-cmds" data-testid="verify-commands">
               {VERIFY_COMMANDS.map(({ os, command }) => (
                 <div key={os}>
@@ -583,6 +587,7 @@ export default function PublicDownloadsPage() {
                 </div>
               ))}
             </dl>
+            <p className="dl-rel-note">Use <span className="dl-mono">sha256sum -c SHA256SUMS</span> (Linux) or <span className="dl-mono">shasum -a 256 -c SHA256SUMS</span> (macOS) only when every file listed in <span className="dl-mono">SHA256SUMS</span> is in the same folder.</p>
           </div>
           <div>
             <h3>3 · Trust the source</h3>
