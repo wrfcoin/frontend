@@ -322,3 +322,15 @@ it('does not pile up duplicate copies when an old record sits in the imported ta
   expect(localStorage.getItem(keptOldRecordKeys()[0])).toBe(JSON.stringify(OLD));
   expect(sessionStorage.getItem('wrfcoin_wallet_imported_secure')).not.toBeNull();
 });
+
+it('writes zero kept copies when the primary tab key is readable and the imported tab key is corrupt', () => {
+  setSecureWallet(OLD);
+  sessionStorage.setItem('wrfcoin_wallet_imported_secure', '{corrupt-imported');
+  for (let i = 0; i < 5; i += 1) {
+    expect(() => returnOldWalletRecord()).toThrow(TAB_UNREADABLE_MESSAGE);
+    expect(() => setSecureWallet({ address: A, publicKey: `ab${i}` })).toThrow(TAB_UNREADABLE_MESSAGE);
+  }
+  expect(keptOldRecordKeys()).toHaveLength(0);
+  expect(getSecureWallet({ tabOnly: true })).toEqual(OLD);
+  expect(sessionStorage.getItem('wrfcoin_wallet_imported_secure')).toBe('{corrupt-imported');
+});

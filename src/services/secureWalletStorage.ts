@@ -105,15 +105,37 @@ function storeOldRecordDurably(serialized: string, allowReuseExisting: boolean):
   }
 }
 
-function preserveOldRecordInKey(key: string, allowReuseExisting: boolean): void {
+function decodeOldRecordInKey(key: string): string | null {
   const rawInTab = sessionStorage.getItem(key);
-  if (rawInTab === null) return;
+  if (rawInTab === null) return null;
   const copy = decryptPayload<Record<string, unknown>>(rawInTab);
   if (copy === null) {
     throw new TabPreserveError('unreadable', TAB_UNREADABLE_MESSAGE);
   }
-  if (!isOldWalletRecord(copy)) return;
-  storeOldRecordDurably(JSON.stringify(copy), allowReuseExisting);
+  if (!isOldWalletRecord(copy)) return null;
+  return JSON.stringify(copy);
+}
+
+function preserveOldRecordInKey(key: string, allowReuseExisting: boolean): void {
+  const serialized = decodeOldRecordInKey(key);
+  if (serialized === null) return;
+  storeOldRecordDurably(serialized, allowReuseExisting);
+}
+
+/**
+ * Preflights decoding for every listed tab key BEFORE writing any kept copy to
+ * `localStorage`, so a corrupt secondary key cannot pile up UUID copies across
+ * repeated failed attempts.
+ */
+function preserveOldRecords(entries: readonly { key: string; allowReuseExisting: boolean }[]): void {
+  const pending: { serialized: string; allowReuseExisting: boolean }[] = [];
+  for (const { key, allowReuseExisting } of entries) {
+    const serialized = decodeOldRecordInKey(key);
+    if (serialized !== null) pending.push({ serialized, allowReuseExisting });
+  }
+  for (const { serialized, allowReuseExisting } of pending) {
+    storeOldRecordDurably(serialized, allowReuseExisting);
+  }
 }
 
 /**
@@ -123,9 +145,10 @@ function preserveOldRecordInKey(key: string, allowReuseExisting: boolean): void 
  */
 export function returnOldWalletRecord({ keepInTab = false } = {}): void {
   if (!canUseStorage()) return;
-  for (const key of [WALLET_KEY, IMPORTED_KEY]) {
-    preserveOldRecordInKey(key, keepInTab);
-  }
+  preserveOldRecords([
+    { key: WALLET_KEY, allowReuseExisting: keepInTab },
+    { key: IMPORTED_KEY, allowReuseExisting: keepInTab },
+  ]);
 }
 
 /**
@@ -135,8 +158,10 @@ export function returnOldWalletRecord({ keepInTab = false } = {}): void {
  */
 export function setSecureWallet(payload: unknown): void {
   if (!canUseStorage()) return;
-  preserveOldRecordInKey(WALLET_KEY, false);
-  preserveOldRecordInKey(IMPORTED_KEY, true);
+  preserveOldRecords([
+    { key: WALLET_KEY, allowReuseExisting: false },
+    { key: IMPORTED_KEY, allowReuseExisting: true },
+  ]);
   sessionStorage.setItem(WALLET_KEY, encryptPayload(payload));
 }
 
