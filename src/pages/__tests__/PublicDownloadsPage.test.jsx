@@ -292,18 +292,18 @@ const APK_SHIPPED_URL = 'https://wrfcoin.com/downloads/wrfcoin-0.2.0-10-a2f3fb6f
 const APK_SIGNER_CERT = 'dbd87b38345d8fe967e3e9db112cbfc354ae554de73e01b457799460e59f3578';
 const APK_SIGNED_BY = `WRFCoin release key (certificate SHA-256 ${APK_SIGNER_CERT})`;
 const SHIPPED = JSON.parse(fs.readFileSync(new URL('../../../public/downloads/manifest.json', import.meta.url), 'utf8'));
-const WIN_URL = 'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-12/wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe';
-const WIN_SHA = '1957c0622a273be5794aca702c2a1e20eacc3686b9d3c541b60a820835b919c2';
+const WIN_URL = 'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-14/wrfcoin-node-0.14.0-g788d5b05-windows-x86_64-setup.exe';
+const WIN_SHA = 'abd3f1bd4b9059c9144304053d5758182016f646b8fca8ab5fd630d0af7bc358';
 
 // The public core4 source revision. Keep it equal to the source pins in wrfcoin/infra.
-const CORE4_SOURCE_PIN = '7b0d8e2ba966db82b4c41853d4a7ae29b41ba1c6';
+const CORE4_SOURCE_PIN = '788d5b05ab184b308893d7dda5541b46990fdc8d';
 
 it('ships a manifest whose verifiable published files are the Windows node installer and the signed Android APK', () => {
   expect(Number.isNaN(Date.parse(SHIPPED.generated))).toBe(false);
   const win = SHIPPED.artifacts.find(a => a.id === WINDOWS_NODE_ID);
   expect(win).toEqual({
-    id: 'node-windows-x86_64', kind: 'file', repo: 'wrfcoin/core4', url: WIN_URL, size: 14512701, sha256: WIN_SHA,
-    tag: 'v888-windows-preview-12', commit: 'f1fc7adb72d0a63e0b96151e3275344cd3cbf1bf', signedBy: null, published: true,
+    id: 'node-windows-x86_64', kind: 'file', repo: 'wrfcoin/core4', url: WIN_URL, size: 14714477, sha256: WIN_SHA,
+    tag: 'v888-windows-preview-14', commit: '788d5b05ab184b308893d7dda5541b46990fdc8d', signedBy: null, published: true,
   });
   // The tag and commit in the URL agree with the entry.
   expect(win.url).toContain(`/download/${win.tag}/`);
@@ -340,14 +340,14 @@ it('offers the current Windows preview from the manifest: link, size, SHA-256 ne
   expect(within(node).queryByText('Not available yet')).toBeNull();
   expect(screen.queryByTestId('windows-node-note')).toBeNull();
 
-  const download = within(win).getByRole('link', { name: 'Download for Windows (13.8 MB)' });
+  const download = within(win).getByRole('link', { name: 'Download for Windows (14.0 MB)' });
   expect(download).toHaveAttribute('href', WIN_URL);
   expect(download).toHaveAttribute('rel', 'noopener noreferrer');
   const facts = within(win).getByTestId(`release-${WINDOWS_NODE_ID}`);
-  expect(facts).toHaveTextContent('wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe · 13.8 MB');
+  expect(facts).toHaveTextContent('wrfcoin-node-0.14.0-g788d5b05-windows-x86_64-setup.exe · 14.0 MB');
   expect(facts).toHaveTextContent(WIN_SHA);
-  expect(facts).toHaveTextContent('v888-windows-preview-12');
-  expect(facts).toHaveTextContent('f1fc7adb72…');
+  expect(facts).toHaveTextContent('v888-windows-preview-14');
+  expect(facts).toHaveTextContent('788d5b05ab…');
   // The hash sits in the same step as the download button.
   expect(download.closest('li')).toContainElement(facts);
 
@@ -355,7 +355,7 @@ it('offers the current Windows preview from the manifest: link, size, SHA-256 ne
   expect(steps.map(li => li.querySelector('.dl-step-title').textContent)).toEqual([
     'Download the installer', 'Check the file before you run it', 'Run the setup',
   ]);
-  const check = 'certutil -hashfile wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe SHA256';
+  const check = 'certutil -hashfile wrfcoin-node-0.14.0-g788d5b05-windows-x86_64-setup.exe SHA256';
   expect(steps[1].querySelector('code').textContent).toBe(check);
   fireEvent.click(within(steps[1]).getByRole('button', { name: 'Copy the Windows check command' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(check));
@@ -442,9 +442,9 @@ it('approves exactly the file this site lists', () => {
 
 it.each([
   ['sha256', { sha256: `0${WIN_SHA.slice(1)}` }],
-  ['commit', { commit: COMMIT, url: WIN_URL.replace('-gf1fc7adb-', `-g${COMMIT.slice(0, 8)}-`) }],
-  ['url', { tag: 'v888-windows-preview-13', url: WIN_URL.replace('preview-12', 'preview-13') }],
-  ['version under same tag', { url: WIN_URL.replace('0.12.0', '0.13.0') }],
+  ['commit', { commit: COMMIT, url: WIN_URL.replace('-g788d5b05-', `-g${COMMIT.slice(0, 8)}-`) }],
+  ['url', { tag: 'v888-windows-preview-15', url: WIN_URL.replace('preview-14', 'preview-15') }],
+  ['version under same tag', { url: WIN_URL.replace('0.14.0', '0.15.0') }],
 ])('does not offer a Windows installer whose %s differs from the approved one, even when it is published', async (_field, change) => {
   mockManifest(withWindows(change));
   mount();
@@ -460,7 +460,7 @@ it.each([
 
 it.each([
   ['commit', { commit: COMMIT }],
-  ['url', { url: WIN_URL.replace('preview-12', 'preview-13') }],
+  ['url', { url: WIN_URL.replace('preview-14', 'preview-15') }],
 ])('demotes a Windows installer whose %s is inconsistent with its filename or tag', async (_field, change) => {
   mockManifest(withWindows(change));
   mount();

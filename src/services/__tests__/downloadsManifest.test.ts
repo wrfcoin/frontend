@@ -52,7 +52,7 @@ describe('downloadsManifest identity checks', () => {
       ['missing commit', { commit: null }],
       ['wrong arch in filename', { url: WIN_BASE.url.replace('windows-x86_64', 'windows-arm64') }],
       ['wrong extension', { url: WIN_BASE.url.replace('.exe', '.zip') }],
-      ['invalid version in filename', { url: WIN_BASE.url.replace('0.12.0', 'badver') }],
+      ['invalid version in filename', { url: WIN_BASE.url.replace('0.14.0', 'badver') }],
       ['uppercase sha256', { sha256: WIN_BASE.sha256.toUpperCase() }],
       ['padded sha256', { sha256: ` ${WIN_BASE.sha256} ` }],
       ['all-zero sha256', { sha256: '0'.repeat(64) }],
@@ -115,13 +115,13 @@ describe('downloadsManifest identity checks', () => {
       '/downloads/a?x=1',
       '/downloads/a#frag',
       '/downloads/sub/wrfcoin-0.2.0-10-a2f3fb6f9c83.apk',
-      'https://github.com/wrfcoin/core4/blob/main/wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe',
-      'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-12/wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe?download=1',
-      'https://github.com:444/wrfcoin/core4/releases/download/v888-windows-preview-12/wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe',
-      'https://github.com:443/wrfcoin/core4/releases/download/v888-windows-preview-12/wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe',
-      'https://github.com/removed/../wrfcoin/core4/releases/download/v888-windows-preview-12/wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe',
-      'https://github.com/./wrfcoin/core4/releases/download/v888-windows-preview-12/wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe',
-      'https://GITHUB.COM/wrfcoin/core4/releases/download/v888-windows-preview-12/wrfcoin-node-0.12.0-gf1fc7adb-windows-x86_64-setup.exe',
+      'https://github.com/wrfcoin/core4/blob/main/wrfcoin-node-0.14.0-g788d5b05-windows-x86_64-setup.exe',
+      'https://github.com/wrfcoin/core4/releases/download/v888-windows-preview-14/wrfcoin-node-0.14.0-g788d5b05-windows-x86_64-setup.exe?download=1',
+      'https://github.com:444/wrfcoin/core4/releases/download/v888-windows-preview-14/wrfcoin-node-0.14.0-g788d5b05-windows-x86_64-setup.exe',
+      'https://github.com:443/wrfcoin/core4/releases/download/v888-windows-preview-14/wrfcoin-node-0.14.0-g788d5b05-windows-x86_64-setup.exe',
+      'https://github.com/removed/../wrfcoin/core4/releases/download/v888-windows-preview-14/wrfcoin-node-0.14.0-g788d5b05-windows-x86_64-setup.exe',
+      'https://github.com/./wrfcoin/core4/releases/download/v888-windows-preview-14/wrfcoin-node-0.14.0-g788d5b05-windows-x86_64-setup.exe',
+      'https://GITHUB.COM/wrfcoin/core4/releases/download/v888-windows-preview-14/wrfcoin-node-0.14.0-g788d5b05-windows-x86_64-setup.exe',
       'https://wrfcoin.com:443/downloads/wrfcoin-0.2.0-10-a2f3fb6f9c83.apk',
       'https://WRFCOIN.COM/downloads/wrfcoin-0.2.0-10-a2f3fb6f9c83.apk',
       'http://wrfcoin.com/downloads/wrfcoin-0.2.0-10-a2f3fb6f9c83.apk',
@@ -278,10 +278,10 @@ describe('public release catalog compatibility', () => {
     expect(visible({ ...WIN_BASE, url: WIN_BASE.url.replace('/core4/', '/infra/') }, WIN_BASE.tag)).toBe(false);
   });
 
-  it.each(['gzzzzzzzz', 'gA2C83BBC', 'ga2c83b', 'g', 'gBAD-gf1fc7adb'])(
+  it.each(['gzzzzzzzz', 'gA2C83BBC', 'ga2c83b', 'g', 'gBAD-g788d5b05'])(
     'rejects malformed Windows stamp %s instead of accepting it as a prerelease',
     stamp => {
-      const url = WIN_BASE.url.replace('gf1fc7adb', stamp);
+      const url = WIN_BASE.url.replace('g788d5b05', stamp);
       expect(parseArtifact({ ...WIN_BASE, url })?.published).toBe(false);
     },
   );
